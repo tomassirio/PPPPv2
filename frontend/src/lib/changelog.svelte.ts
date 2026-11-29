@@ -6,13 +6,28 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
-		version: '2.2.12',
+		version: '2.2.14',
 		date: '2026-11-29',
 		items: [
-			'Chat without the mouse: press M to type, Enter to send (or Esc to leave), and your keys play the game again. Change the key in Settings → Keyboard.',
+			'Type @ in the chat to pick who to mention: ↑ ↓ to choose, Tab or Enter to put them in.',
+			'↑ in an empty chat box brings back your last message.',
+			'The chat no longer greys out while you are linked by cable.'
+		]
+	},
+	{
+		version: '2.2.13',
+		date: '2026-11-29',
+		items: [
 			'Field moves ask in one word and go: "Surf?", "Cut?", "Strength?", "Headbutt?", "Rock Smash?", "Whirlpool?", "Waterfall?".',
 			'Changing a PC box asks "Change box and save?".',
 			'Click someone in the "N online" list to open their profile.'
+		]
+	},
+	{
+		version: '2.2.12',
+		date: '2026-11-29',
+		items: [
+			'Chat without the mouse: press M to type, Enter to send (or Esc to leave), and your keys play the game again. Change the key in Settings → Keyboard.'
 		]
 	},
 	{

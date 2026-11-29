@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bubble, isEmote, letters, mentions, plainText, type BubbleContext } from './bubble';
+import { bubble, handleFor, isEmote, letters, mentionAt, mentions, plainText, type BubbleContext } from './bubble';
 
 const ctx: BubbleContext = {
 	players: [{ id: 'ash@x.y', handles: ['ash', 'Ashy'] }],
@@ -90,5 +90,19 @@ describe('chat bubbles', () => {
 
 	it('splits letters without breaking emoji', () => {
 		expect(letters('hé🔥')).toEqual(['h', 'é', '🔥']);
+	});
+});
+
+describe('mention suggestions', () => {
+	it('finds the @word before the cursor', () => {
+		expect(mentionAt('hi @va', 6)).toEqual({ start: 3, query: 'va' });
+		expect(mentionAt('@', 1)).toEqual({ start: 0, query: '' });
+		expect(mentionAt('hi @valen there', 9)).toEqual({ start: 3, query: 'valen' });
+		expect(mentionAt('mail@x', 6)).toBeNull(); // inside a word
+		expect(mentionAt('hi @va there', 12)).toBeNull(); // cursor past it
+	});
+	it('writes the nickname without spaces, else the username', () => {
+		expect(handleFor('Sifón de Soda', 'sifon')).toBe('SifóndeSoda');
+		expect(handleFor('🔥 Blaze', 'blaze')).toBe('blaze');
 	});
 });

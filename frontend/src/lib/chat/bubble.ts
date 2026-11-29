@@ -154,5 +154,17 @@ export function mentions(text: string, handles: string[]): boolean {
 	return false;
 }
 
+/** The @word being typed just before the cursor: where its @ is and what follows it, or null. */
+export function mentionAt(text: string, cursor: number): { start: number; query: string } | null {
+	const m = /(^|[^\p{L}\p{N}])@([\p{L}\p{N}._-]*)$/u.exec(text.slice(0, cursor));
+	return m ? { start: cursor - m[2].length - 1, query: m[2] } : null;
+}
+
+/** What to write after the @ for a player: their nickname without spaces, else (emoji, symbols) their username. */
+export const handleFor = (nickname: string, username: string) => {
+	const nick = nickname.replace(/\s+/g, '');
+	return /^[\p{L}\p{N}._-]+$/u.test(nick) ? nick : username;
+};
+
 /** The letters of a segment, one element each (emoji and accented letters kept whole). */
 export const letters = (text: string) => Array.from(text);
