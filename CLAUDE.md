@@ -83,7 +83,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Short receptionists (`PokecenterDig.shortReceptionists`): "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
   "Would you like to ...?" (the intro's yesorno + iffalse become an sjump), then "Please save your game." (Yes/No kept).
   Short nurse (`PokecenterDig.shortNurse`, all three games): no greeting, "Heal?" (Yes/No), "Healing...", no "fully
-  healed" line, then her goodbye (`NurseTest` on data/'s ROMs).
+  healed" line, then her goodbye (`NurseTest` on data/'s ROMs). Short save (`PokecenterDig.shortSave`): the Start
+  menu's "Save?" (Yes/No) and "Saving..."; "<PLAYER> saved the game." stays.
   Pictures: sameboy_jni.c copies the frame at vblank (`frame`) and hands out only that; linked consoles run past their
   vblank while the peer catches up and draw every frame (half-drawn frames showed as torn or doubled screens).
   The friend in TradeCenter/Colosseum walks as the peer's chosen sprite and colour: `PlayerConsoles.link` patches both friend
@@ -282,7 +283,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   once" (event flags 2046/2047, unused), AAAA "AY LMAOCHAMP" until beaten, then the thanks (stage from the calls that
   rang, patched at insert and when an AAAA call rings). Dev only: `GET /dev/call?user=&call=<id>|forget`.
   `AaaaCallsTest` rings them on the parked games in data/.
-- Done: weekly report (`WeeklyReport`, `GET /api/v1/weekly`: this week (from Monday 00:00 Amsterdam) of `pibs:events`,
+- Done: weekly report (`WeeklyReport`, `GET /api/v1/weekly`: a snapshot at Sunday 10:00 Amsterdam, served until the
+  next one (string `pibs:weekly:{sunday}`, JSON, 60 days, made by the first request), of Monday 00:00 to then in `pibs:events`,
   top 3 by points, totals, active players from `pibs:active:*`, rarest achievement, blackouts: count, most blacked out,
   deadliest foe from sorted set `pibs:blackouts` (stain JSON by time, 40 days; `BloodstainRepository.save` logs each));
   `WeeklyReport.svelte` (podium, stat tiles, blackouts and rarest cards) opens on /play on Sundays from 10:00 Amsterdam
@@ -323,8 +325,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (a /ws/screen socket open to close, SLO buckets 1m-4h). The Redis-heavy gauges are built at most once a minute. Scraped by turing-pi-server's Prometheus (job
   `ppppv2-backend-prod`, labels project=ppppv2 ...); Grafana dashboard `services/grafana/dashboards/ppppv2.json` there.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
-  ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi, README
-  (still describes v1).
+  ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
   bump; `#minor`/`#major` in the commit message; first 2.0.0), arm64 images `ghcr.io/tomassirio/ppppv2-{backend,
   frontend}:{version,sha,latest}`, both charts as OCI packages `oci://ghcr.io/tomassirio/charts/ppppv2-*` (image tag

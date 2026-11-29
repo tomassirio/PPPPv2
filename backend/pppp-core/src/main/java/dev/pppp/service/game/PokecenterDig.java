@@ -291,6 +291,7 @@ public class PokecenterDig {
         if (game.at == CRYSTAL) keepLook(out);
         shortReceptionists(out);
         shortNurse(out);
+        shortSave(out);
         return out;
     }
 
@@ -330,6 +331,16 @@ public class PokecenterDig {
         }
         rewrite(rom, text("We can heal your", LINE), text("Heal?", DONE));
         rewrite(rom, text("OK, may I see your", LINE), text("Healing...", DONE));
+    }
+
+    /**
+     * The Start menu's save, as short as the nurse: "Would you like to save the game?" becomes "Save?" (Yes/No kept)
+     * and "SAVING… DON'T TURN OFF THE POWER." "Saving..." (data/text/common_3.asm, the same in all three games;
+     * "SAVING RECORD…" of the link is another text). "<PLAYER> saved the game." stays.
+     */
+    static void shortSave(byte[] rom) {
+        rewrite(rom, text("Would you like to", LINE, "save the game?", DONE), text("Save?", DONE));
+        rewrite(rom, text("SAVING", 0x75, " DON"), text("Saving...", DONE));
     }
 
     private static boolean button(byte b) {

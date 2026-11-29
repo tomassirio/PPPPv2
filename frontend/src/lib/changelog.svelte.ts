@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.11',
+		date: '2026-11-29',
+		items: [
+			'The weekly report is taken on Sunday at 10:00 and stays the same until the next Sunday.',
+			'Saving is as quick as healing: "Save?", then "Saving...".'
+		]
+	},
+	{
 		version: '2.2.10',
 		date: '2026-11-29',
 		items: [
