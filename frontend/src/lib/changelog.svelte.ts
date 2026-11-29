@@ -11,7 +11,8 @@ export const CHANGELOG: Release[] = [
 		items: [
 			'Chat without the mouse: press M to type, Enter to send (or Esc to leave), and your keys play the game again. Change the key in Settings → Keyboard.',
 			'Field moves ask in one word and go: "Surf?", "Cut?", "Strength?", "Headbutt?", "Rock Smash?", "Whirlpool?", "Waterfall?".',
-			'Changing a PC box asks "Change box and save?".'
+			'Changing a PC box asks "Change box and save?".',
+			'Click someone in the "N online" list to open their profile.'
 		]
 	},
 	{
