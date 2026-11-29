@@ -16,6 +16,9 @@ export const daily = $state<{ data: Days | null; open: boolean; /** today's rewa
 	sent: null
 });
 
+/** The weekly report (WeeklyReport.svelte): set open to show it again, e.g. from the daily rewards dialog. */
+export const weekly = $state({ open: false });
+
 export async function loadDays(): Promise<Days | null> {
 	try {
 		daily.data = await api<Days>('GET', '/me/days');

@@ -1,0 +1,32 @@
+package dev.pppp.service.game;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import dev.pppp.model.ScoreEvent;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class WeeklyReportTest {
+    @Test
+    void ranksByPointsAndCountsTheWeek() {
+        var r = WeeklyReport.build(List.of(
+                new ScoreEvent("a", "CAUGHT", "Pidgey", 5, 1),
+                new ScoreEvent("b", "BADGE", "Zephyr", 50, 2),
+                new ScoreEvent("c", "ACHIEVEMENT", "Plugged In", 3, 3),
+                new ScoreEvent("c", "ACHIEVEMENT", "Champion", 25, 4),
+                new ScoreEvent("d", "SEEN", "Rattata", 1, 5),
+                new ScoreEvent("e", "TITLE", "Rookie (F)", 0, 6)), List.of(
+                new dev.pppp.model.Bloodstain("1", "a", "m", 0, 0, "Leader Whitney's Miltank Lv 20", 1),
+                new dev.pppp.model.Bloodstain("2", "a", "m", 0, 0, "Leader Whitney's Miltank Lv 19", 2),
+                new dev.pppp.model.Bloodstain("3", "b", "m", 0, 0, "a wild Geodude Lv 7", 3)), 0, 10, 4);
+        assertEquals(List.of("b", "c", "a"), r.top().stream().map(WeeklyReport.Top::user).toList());
+        assertEquals(2, r.top().get(1).achievements());
+        assertEquals(1, r.totals().get("caught"));
+        assertEquals(2, r.totals().get("achievements"));
+        assertEquals("Champion", r.rarest().name());
+        assertEquals(4, r.players());
+        assertEquals(3, r.totals().get("blackouts"));
+        assertEquals(new WeeklyReport.Count("a", 2), r.mostBlackouts());
+        assertEquals(new WeeklyReport.Count("Leader Whitney's Miltank", 2), r.deadliest());
+    }
+}

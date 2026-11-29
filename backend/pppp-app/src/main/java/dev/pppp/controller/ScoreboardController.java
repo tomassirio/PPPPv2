@@ -24,9 +24,19 @@ class ScoreboardController {
 
     private final dev.pppp.repository.RankRepository ranks;
 
-    ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks) {
+    private final dev.pppp.service.game.WeeklyReport weekly;
+
+    ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks,
+                         dev.pppp.service.game.WeeklyReport weekly) {
         this.tracker = tracker;
         this.ranks = ranks;
+        this.weekly = weekly;
+    }
+
+    /** This week (from Monday, Amsterdam time): the top 3 by points scored, the totals, active players, the rarest achievement (Sundays' report). */
+    @GetMapping("/weekly")
+    dev.pppp.service.game.WeeklyReport.Report weekly() {
+        return weekly.report();
     }
 
     /** Each player's rank when today began (UTC): the scoreboard's up / down arrows compare with it. */

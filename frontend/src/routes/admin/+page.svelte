@@ -2,9 +2,9 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { isAdmin, loadMe, session } from '#lib/session.svelte.ts';
-	import { notice } from '#lib/components/admin/admin.svelte.ts';
+	import { act, notice } from '#lib/components/admin/admin.svelte.ts';
+	import { api } from '#lib/api.ts';
 	import CartridgesPanel from '#lib/components/admin/CartridgesPanel.svelte';
-	import SettingsPanel from '#lib/components/admin/SettingsPanel.svelte';
 	import GiftsPanel from '#lib/components/admin/GiftsPanel.svelte';
 	import PeoplePanel from '#lib/components/admin/PeoplePanel.svelte';
 	import AccessRequestsPanel from '#lib/components/admin/AccessRequestsPanel.svelte';
@@ -12,6 +12,15 @@
 	import '#lib/components/admin/admin.css';
 
 	let loadFailed = $state(false);
+	let gifts = $state<HTMLDialogElement>();
+
+	function clearSystem() {
+		act(
+			'Clear system messages',
+			() => api('DELETE', '/admin/chat/system-messages'),
+			'Remove every System and Admin message from chat for everyone? Players’ own messages stay. This cannot be undone.'
+		);
+	}
 
 	onMount(() => {
 		loadMe().then(
@@ -56,25 +65,129 @@
 				</p>
 			{/if}
 		</div>
-		<main>
-			<!-- The short panels stacked on the left; the tall gift picker on its own on the right. -->
-			<div class="column">
-				<h2 class="group">Game, access &amp; settings</h2>
-				<CartridgesPanel />
+		<!-- Everyday actions in one row; People is the page; the rarely touched panels sit beside it (under it on phones). -->
+		<nav class="toolbar" aria-label="Admin actions">
+			<a class="tool" href="/admin/watch" aria-label="Watch everyone">
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+					><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg
+				>Watch<span class="long"> everyone</span></a
+			>
+			<button type="button" class="tool" aria-label="Mystery Gift" onclick={() => gifts?.showModal()}>
+				<span aria-hidden="true">🎁</span><span class="long">Mystery </span>Gift
+			</button>
+			<button type="button" class="tool danger-tool" aria-label="Clear system messages" onclick={clearSystem} title="Removes all System and Admin messages; players’ messages stay">
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+					><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg
+				>Clear<span class="long"> system messages</span>
+			</button>
+		</nav>
+		<main class="layout">
+			<div class="main-col"><PeoplePanel /></div>
+			<div class="side-col">
 				<AccessRequestsPanel />
-				<SettingsPanel />
-			</div>
-			<div class="column">
-				<h2 class="group">Players</h2>
-				<GiftsPanel />
+				<CartridgesPanel />
 			</div>
 		</main>
-		<div class="wide">
-			<PeoplePanel />
-		</div>
+		<dialog class="gifts-dialog" bind:this={gifts} aria-label="Mystery Gift" onclick={(e) => e.target === gifts && gifts?.close()}>
+			<button type="button" class="x close-gifts" aria-label="Close" onclick={() => gifts?.close()}>
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+			</button>
+			<GiftsPanel folded={false} />
+		</dialog>
 	{:else if session.me}
 		<section class="panel"><p>Admins only. <a href="/play">Go to play</a></p></section>
 	{:else if loadFailed}
 		<section class="panel" role="alert"><p>Couldn't load your session. The server may be restarting. <a href="/" data-sveltekit-reload>Back to sign in</a></p></section>
 	{/if}
 </div>
+
+<style>
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-bottom: 16px;
+	}
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 38px !important;
+		padding: 0 14px !important;
+		border: 1px solid var(--border-strong) !important;
+		border-radius: 10px !important;
+		background: var(--panel) !important;
+		color: var(--text);
+		font: 600 14px var(--body-font, inherit);
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.tool:hover {
+		border-color: var(--accent-text) !important;
+	}
+	.danger-tool {
+		color: var(--danger);
+		margin-left: auto;
+	}
+	.layout {
+		display: grid !important;
+		grid-template-columns: minmax(0, 1fr) minmax(280px, 360px) !important;
+		gap: 16px;
+		align-items: start;
+	}
+	.side-col {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+	}
+	.gifts-dialog {
+		width: min(760px, calc(100vw - 24px));
+		max-height: calc(100dvh - 32px);
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: var(--text);
+		overflow: auto;
+	}
+	.gifts-dialog::backdrop {
+		background: rgb(8 11 13 / 0.6);
+	}
+	.close-gifts {
+		position: absolute;
+		top: 14px;
+		right: 14px;
+		z-index: 1;
+		width: 34px;
+		height: 34px !important;
+		padding: 0 !important;
+		display: grid;
+		place-items: center;
+		border-radius: 50% !important;
+	}
+	.gifts-dialog :global(.gifts .head) {
+		padding-right: 44px;
+	}
+	@media (max-width: 900px) {
+		.layout {
+			grid-template-columns: minmax(0, 1fr) !important;
+		}
+	}
+	@media (max-width: 520px) {
+		.long {
+			display: none;
+		}
+		.toolbar {
+			flex-wrap: nowrap;
+		}
+		.tool {
+			flex: 1 1 auto;
+			justify-content: center;
+			padding: 0 10px !important;
+			font-size: 13px;
+		}
+		.danger-tool {
+			margin-left: 0;
+		}
+	}
+</style>

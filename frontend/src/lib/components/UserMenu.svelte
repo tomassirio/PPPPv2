@@ -143,13 +143,14 @@
 			display: none;
 		}
 	}
-	/* Only where /play shows the banners (its wide media query); elsewhere the option would do nothing. */
-	.row.dex-row {
+	/* Only where /play shows the banners (its wide media query); elsewhere the option would do nothing. Beats
+	   `.dropdown .row` below, which would show it on phones too. */
+	.dropdown .row.dex-row {
 		display: none;
 		cursor: pointer;
 	}
 	@media (min-width: 1520px) and (min-height: 600px) {
-		.row.dex-row {
+		.dropdown .row.dex-row {
 			display: flex;
 		}
 	}

@@ -29,8 +29,13 @@ function connect() {
 	};
 }
 
+// The server drops a socket silent for 90 s: a phone asleep keeps the connection open (EventPublisher).
+const say = (text: string) => ws?.readyState === 1 && ws.send(text); // 1: OPEN
+
 function ensureSocket() {
-	if (!ws) connect();
+	if (ws) return;
+	connect();
+	setInterval(() => say('alive'), 25_000);
 }
 
 /** Subscribe to one event type; returns an unsubscribe function (use it in $effect cleanup / onDestroy). */

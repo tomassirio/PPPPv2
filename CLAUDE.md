@@ -282,6 +282,17 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   once" (event flags 2046/2047, unused), AAAA "AY LMAOCHAMP" until beaten, then the thanks (stage from the calls that
   rang, patched at insert and when an AAAA call rings). Dev only: `GET /dev/call?user=&call=<id>|forget`.
   `AaaaCallsTest` rings them on the parked games in data/.
+- Done: weekly report (`WeeklyReport`, `GET /api/v1/weekly`: this week (from Monday 00:00 Amsterdam) of `pibs:events`,
+  top 3 by points, totals, active players from `pibs:active:*`, rarest achievement, blackouts: count, most blacked out,
+  deadliest foe from sorted set `pibs:blackouts` (stain JSON by time, 40 days; `BloodstainRepository.save` logs each));
+  `WeeklyReport.svelte` (podium, stat tiles, blackouts and rarest cards) opens on /play on Sundays from 10:00 Amsterdam
+  time, that day only, after the daily reward, once per browser (`pppp.weekly:{user}`; `/play?weekly` any time; the daily rewards dialog has "This week's report", `weekly.open` in daily.svelte.ts).
+  Admin page: a toolbar (Watch everyone, Mystery Gift in a dialog, Clear system messages), People as compact rows
+  (online = presence, then points; Manage + a ⋯ menu: role, mute 10 min / 1 h / 1 day, ban, reset, remove), Access
+  requests only while someone waits, Cartridges compact beside it. `/admin/watch`: the admin's own screen (/ws/screen)
+  and every other running console via /ws/watch, with the chat. Presence: the browser sends "alive" every 25 s on
+  /ws/events; `EventPublisher` drops a socket silent 90 s (a sleeping phone). Konami: a click within 800 ms of the code
+  doesn't skip (a phone's A tap clicked the curtains).
 - Speed: one Fast toggle (`SpeedControl`; on = the server's 4x: as fast as it manages, ~3x on the Pi since SameBoy; `GET /api/v1/me/speed` still reports the measured rate); a Pi 4
   core ran a Gen 2 console at about 1.2x on Coffee GB (`GET /api/v1/me/speed` timing: all of it in the emulator);
   hence SameBoy (2.1.0): ~2.7x cheaper per frame on a Mac, Pi numbers still to measure.
