@@ -82,7 +82,7 @@ class PokecenterDigTest {
         }
     }
 
-    /** The receptionists welcome to the PPPPv2 centers and go straight on (no "Would you like to ...?"); saving is asked. */
+    /** The receptionists welcome to the PPPPv2 centers and go straight on: no "Would you like to ...?", no save question, no "Please come in." */
     @ParameterizedTest(allowZeroInvocations = true)
     @org.junit.jupiter.params.provider.ValueSource(strings = {"pokemon-crystal-version-usa-europe-rev-1",
             "pokemon-gold-version-usa-europe-sgb-enhanced-gb-compatible", "pokemon-silver-version-usa-europe-sgb-enhanced-gb-compatible"})
@@ -104,12 +104,31 @@ class PokecenterDigTest {
             }
             assertThat(scripts).as(kind + " script").isEqualTo(1);
         }
-        assertThat(indexOf(patched, PokecenterDig.text("Please save your", 0x4F, "game.", 0x57))).isPositive();
+        // No save question, no "Please come in.": each such writetext became an sjump past it.
+        for (byte[] text : new byte[][] {PokecenterDig.text("Before opening the", 0x4F, "link, you must", 0x55, "save your game.", 0x57),
+                PokecenterDig.text("Please come in.", 0x57)}) {
+            int skipped = 0;
+            for (int at = indexOf(original, text, 0); at >= 0; at = indexOf(original, text, at + 1)) {
+                int local = at % 0x4000 + 0x4000, bank = at / 0x4000 * 0x4000;
+                for (int i = bank; i + 3 <= bank + 0x4000; i++) {
+                    if ((original[i] & 0xFF) != 0x4C || (original[i + 1] & 0xFF) != (local & 0xFF) || (original[i + 2] & 0xFF) != local >> 8) continue;
+                    if ((original[i + 3] & 0xFF) == 0x4E || (original[i + 3] & 0xFF) == 0x53 || (original[i + 3] & 0xFF) == 0x54) {
+                        assertThat(patched[i] & 0xFF).as("sjump over it").isEqualTo(0x03);
+                        skipped++;
+                    }
+                }
+            }
+            assertThat(skipped).as(cart).isGreaterThanOrEqualTo(2);
+        }
     }
 
     private static int indexOf(byte[] hay, byte[] needle) {
+        return indexOf(hay, needle, 0);
+    }
+
+    private static int indexOf(byte[] hay, byte[] needle, int from) {
         outer:
-        for (int i = 0; i + needle.length <= hay.length; i++) {
+        for (int i = from; i + needle.length <= hay.length; i++) {
             for (int j = 0; j < needle.length; j++) if (hay[i + j] != needle[j]) continue outer;
             return i;
         }
