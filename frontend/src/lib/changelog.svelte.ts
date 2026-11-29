@@ -6,6 +6,13 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.12',
+		date: '2026-11-29',
+		items: [
+			'Chat without the mouse: press M to type, Enter to send (or Esc to leave), and your keys play the game again. Change the key in Settings → Keyboard.'
+		]
+	},
+	{
 		version: '2.2.11',
 		date: '2026-11-29',
 		items: [

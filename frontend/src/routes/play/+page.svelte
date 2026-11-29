@@ -46,7 +46,8 @@
 	import { nameOf } from '#lib/pictures.svelte.ts';
 	import SoundControl from '#lib/components/SoundControl.svelte';
 	import AppHeader from '#lib/components/AppHeader.svelte';
-	import { place, versionOf } from '#lib/play.ts';
+	import { isChatKey, place, versionOf } from '#lib/play.ts';
+	import { keys } from '#lib/keys.svelte.ts';
 	import ShellPicker from '#lib/components/ShellPicker.svelte';
 	import ViewportDebug from '#lib/components/ViewportDebug.svelte';
 	import KonamiOpera from '#lib/components/KonamiOpera.svelte';
@@ -147,6 +148,20 @@
 		tab = 'play';
 	}
 	let swallowClick = false;
+
+	// The chat key (M unless changed in Settings): open the chat with the cursor in the message box; Enter sends and Esc leaves, both giving the
+	// keys back to the game (Chat.svelte blurs the box).
+	async function openChat() {
+		if (phone) tab = 'chat';
+		else sideTab = 'chat';
+		await tick();
+		document.getElementById('chat-input')?.focus();
+	}
+	function chatKey(e: KeyboardEvent) {
+		if (!isChatKey(e, keys.bindings)) return;
+		e.preventDefault(); // or the letter lands in the message box
+		openChat();
+	}
 	function swallowClosingClick(e: MouseEvent) {
 		if (!swallowClick) return;
 		swallowClick = false;
@@ -391,7 +406,7 @@
 	});
 </script>
 
-<svelte:window onpointerdowncapture={closeSheetOnOutsideTap} onclickcapture={swallowClosingClick} />
+<svelte:window onkeydown={chatKey} onpointerdowncapture={closeSheetOnOutsideTap} onclickcapture={swallowClosingClick} />
 
 {#if me && myGame && !myGame.game}
 	<AppHeader {me} />
@@ -457,7 +472,7 @@
 				<!-- The Play panel: the controller and, on upright phones, the strips the player picked (one swipe unit). -->
 				<div class="play-panel" data-panel="play" bind:this={playPanelEl} class:off={tab !== 'play'} style:--pad-h={padH ? `${padH}px` : null}>
 					<div class="pad" bind:this={padEl}>
-						<Gamepad {talk} unread={unreadChat} onchat={() => (phone ? (tab = 'chat') : (sideTab = 'chat'))} />
+						<Gamepad {talk} unread={unreadChat} onchat={openChat} />
 					</div>
 					<PlayStrips onactivity={() => (tab = 'activity')} />
 				</div>

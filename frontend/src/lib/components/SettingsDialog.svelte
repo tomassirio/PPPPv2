@@ -3,7 +3,7 @@
      click a button's key, press the new one; a key already in use swaps over). A little keyboard shows which keys do
      what. Escape cancels a change, then closes. Controllers: ControllerSettings (every device). -->
 <script lang="ts">
-	import { BINDINGS, keyName, PRESETS, rebind, RESERVED_KEYS, type Bindings, type Binding } from '#lib/play.ts';
+	import { KEY_BINDINGS, keyName, PRESETS, rebind, RESERVED_KEYS, type Bindings, type KeyBinding } from '#lib/play.ts';
 	import { keys, loadKeys, setBindings } from '#lib/keys.svelte.ts';
 	import { replayTour } from '#lib/tour.svelte.ts';
 	import ControllerSettings from './ControllerSettings.svelte';
@@ -57,13 +57,13 @@
 		setStrips([id, ...controls.strips.filter((s) => s !== id)]);
 	}
 
-	const LABELS: Record<Binding, string> = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', start: 'Start', select: 'Select', fast: 'Fast forward', full: 'Full screen' };
+	const LABELS: Record<KeyBinding, string> = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', start: 'Start', select: 'Select', fast: 'Fast forward', full: 'Full screen', chat: 'Chat' };
 	const LAYOUTS: { id: keyof typeof PRESETS; label: string }[] = [
 		{ id: 'arrows', label: 'Arrows' },
 		{ id: 'wasd', label: 'WASD' }
 	];
 	/** What each pad button is called on its key in the drawing. */
-	const TAGS: Record<Binding, string> = { up: '▲', down: '▼', left: '◀', right: '▶', a: 'A', b: 'B', start: 'START', select: 'SEL', fast: 'FAST', full: 'FULL' };
+	const TAGS: Record<KeyBinding, string> = { up: '▲', down: '▼', left: '◀', right: '▶', a: 'A', b: 'B', start: 'START', select: 'SEL', fast: 'FAST', full: 'FULL', chat: 'CHAT' };
 	/** The keyboard drawn: rows of [key as stored, label, width in key units]. */
 	type Cap = [string, string, number];
 	const k = (keys: string): Cap[] => [...keys].map((c) => [c, c.toUpperCase(), 1]);
@@ -80,9 +80,9 @@
 		['ArrowDown', '↓', 2, 2],
 		['ArrowRight', '→', 3, 2]
 	];
-	const byKey = $derived(Object.fromEntries(BINDINGS.filter((b) => keys.bindings[b]).map((b) => [keys.bindings[b], b])) as Record<string, Binding>);
+	const byKey = $derived(Object.fromEntries(KEY_BINDINGS.filter((b) => keys.bindings[b]).map((b) => [keys.bindings[b], b])) as Record<string, KeyBinding>);
 	const drawn = new Set([...ROWS.flat().map((c) => c[0]), ...ARROWS.map((a) => a[0])]);
-	const offKeyboard = $derived(BINDINGS.filter((b) => keys.bindings[b] && !drawn.has(keys.bindings[b]!)));
+	const offKeyboard = $derived(KEY_BINDINGS.filter((b) => keys.bindings[b] && !drawn.has(keys.bindings[b]!)));
 	let custom = $state(false);
 	// Keyboard or Controller (computers only: both hidden on phones and tablets).
 	let inputTab = $state<'keys' | 'pad'>('keys');
@@ -91,7 +91,7 @@
 	// A backdrop click closes it, only when the press began there too: a touch that opened it (A on the pad) ends with a
 	// click on the freshly shown backdrop.
 	let downOnBackdrop = false;
-	let listening = $state<Binding | null>(null);
+	let listening = $state<KeyBinding | null>(null);
 	let note = $state('');
 
 	$effect(() => {
@@ -100,7 +100,7 @@
 		if (!open && dialog?.open) dialog.close();
 	});
 
-	const same = (a: Bindings, b: Bindings) => BINDINGS.every((k) => (a[k] ?? null) === (b[k] ?? null));
+	const same = (a: Bindings, b: Bindings) => KEY_BINDINGS.every((k) => (a[k] ?? null) === (b[k] ?? null));
 	const preset = $derived(LAYOUTS.find((l) => same(keys.bindings, PRESETS[l.id]))?.id ?? null);
 	const layout = $derived(custom || !preset ? 'custom' : preset);
 
@@ -111,7 +111,7 @@
 		note = '';
 	}
 
-	function listen(b: Binding) {
+	function listen(b: KeyBinding) {
 		listening = listening === b ? null : b;
 		note = listening ? `Press the key for ${LABELS[b]}. Escape cancels.` : '';
 	}
@@ -289,7 +289,7 @@
 
 			{#if layout === 'custom'}
 				<ul class="binds">
-					{#each BINDINGS as b (b)}
+					{#each KEY_BINDINGS as b (b)}
 						<li>
 							<span>{LABELS[b]}</span>
 							<button
@@ -304,7 +304,7 @@
 				</ul>
 			{:else}
 				<p class="sr">
-					{BINDINGS.map((b) => `${LABELS[b]}: ${keyName(keys.bindings[b])}`).join(', ')}
+					{KEY_BINDINGS.map((b) => `${LABELS[b]}: ${keyName(keys.bindings[b])}`).join(', ')}
 				</p>
 			{/if}
 			<p class="note" role="status" aria-live="polite">{keys.error || note || layout === 'custom' ? 'Click a key to change it. Saved to your account.' : 'Saved to your account.'}</p>
