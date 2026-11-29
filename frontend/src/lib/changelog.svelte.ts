@@ -10,7 +10,8 @@ export const CHANGELOG: Release[] = [
 		date: '2026-11-29',
 		items: [
 			'Type @ in the chat to pick who to mention: ↑ ↓ to choose, Tab or Enter to put them in.',
-			'↑ in an empty chat box brings back your last message.'
+			'↑ in an empty chat box brings back your last message.',
+			'The chat no longer greys out while you are linked by cable.'
 		]
 	},
 	{
