@@ -292,6 +292,8 @@ public class PokecenterDig {
         shortReceptionists(out);
         shortNurse(out);
         shortSave(out);
+        shortFieldMoves(out);
+        shortBoxChange(out);
         return out;
     }
 
@@ -343,6 +345,70 @@ public class PokecenterDig {
         rewrite(rom, text("SAVING", 0x75, " DON"), text("Saving...", DONE));
     }
 
+    /**
+     * Field moves ask in one word and go (engine/events/overworld.asm, data/text/common_*.asm, the same in all three
+     * games): each `_Ask*Text` becomes "Surf?", "Cut?", ... (the Yes/No stays), and the "<MON> used CUT!" line after a
+     * yes (also after picking the move in the party menu) says nothing: each `_Use*Text` starts with `text_ram
+     * wStringBuffer2` (01 lo hi), which becomes `text_end`. Strength's "<MON> can move boulders." goes too. Surf's and
+     * Waterfall's scripts wait for a button after theirs (`writetext; waitbutton`): that becomes an sjump past both.
+     * "Nope. Nothing..." and the badge and can't-use texts stay. Anything not found as pret has it is left alone.
+     */
+    static void shortFieldMoves(byte[] rom) {
+        rewrite(rom, text("The water is calm.", LINE, "Want to SURF?", DONE), text("Surf?", DONE));
+        rewrite(rom, text("This tree can be", LINE, "CUT!", PARA, "Want to use CUT?", DONE), text("Cut?", DONE));
+        rewrite(rom, text("A ", POKE, "MON may be", LINE, "able to move this.", PARA), text("Strength?", DONE));
+        rewrite(rom, text("A whirlpool is in", LINE, "the way.", PARA), text("Whirlpool?", DONE));
+        rewrite(rom, text("A ", POKE, "MON could be", LINE, "in this tree.", PARA), text("Headbutt?", DONE));
+        rewrite(rom, text("This rock looks", LINE, "breakable.", PARA), text("Rock Smash?", DONE));
+        rewrite(rom, text("Do you want to use", LINE, "WATERFALL?", DONE), text("Waterfall?", DONE));
+        for (Object[] used : USED_TEXTS) {
+            int at = usedText(rom, used);
+            if (at < 0) continue;
+            int wait = waitsAfter(rom, at);
+            if (wait >= 0) {
+                int next = (wait + 4) % 0x4000 + 0x4000;
+                rom[wait] = (byte) SJUMP;
+                rom[wait + 1] = (byte) next;
+                rom[wait + 2] = (byte) (next >> 8);
+            }
+            rom[at] = (byte) TEXT_END;
+        }
+    }
+
+    /** The field moves' "<MON> used ...!" texts, after their `text_ram wStringBuffer1/2` (4F: line). */
+    static final Object[][] USED_TEXTS = {{" used", 0x4F, "CUT!"}, {" used", 0x4F, "SURF!"}, {" used", 0x4F, "WATERFALL!"},
+            {" used", 0x4F, "STRENGTH!"}, {" can", 0x4F, "move boulders."}, {" used", 0x4F, "WHIRLPOOL!"},
+            {" did a", 0x4F, "HEADBUTT!"}, {" used", 0x4F, "ROCK SMASH!"}};
+
+    /** Where the used text (once in the ROM) starts, at its `text_ram`; -1 when absent, repeated or not so. */
+    static int usedText(byte[] rom, Object[] parts) {
+        byte[] t = text(parts);
+        int at = indexOf(rom, t);
+        if (at < 3 || indexOf(rom, t, at + 1) >= 0 || rom[at - 3] != 0x01) return -1;
+        return at - 3;
+    }
+
+    /** The script's `writetext <stub>; waitbutton` for the far text at `far` (its one `text_far` stub), or -1. */
+    static int waitsAfter(byte[] rom, int far) {
+        int local = far % 0x4000 + 0x4000;
+        byte[] stub = {0x16, (byte) local, (byte) (local >> 8), (byte) (far / 0x4000)};
+        int s = indexOf(rom, stub);
+        if (s < 0 || indexOf(rom, stub, s + 1) >= 0) return -1;
+        int sl = s % 0x4000 + 0x4000, bank = s / 0x4000 * 0x4000;
+        for (int i = indexOf(rom, new byte[] {(byte) WRITETEXT, (byte) sl, (byte) (sl >> 8)}, bank); i >= 0 && i < bank + 0x4000;
+                i = indexOf(rom, new byte[] {(byte) WRITETEXT, (byte) sl, (byte) (sl >> 8)}, i + 1)) {
+            int w = rom[i + 3] & 0xFF; // waitbutton: Crystal 54, Gold/Silver 53; then closetext (49 in all three)
+            if ((w == 0x53 || w == 0x54) && (rom[i + 4] & 0xFF) == CLOSETEXT) return i;
+        }
+        return -1;
+    }
+
+    /** Bill's PC: "When you change a #MON BOX, data will be saved. OK?" becomes "Change box and save?" (Yes/No kept). */
+    static void shortBoxChange(byte[] rom) {
+        rewrite(rom, text("When you change a", LINE, POKE, "MON BOX, data", CONT, "will be saved. OK?", DONE),
+                text("Change box and", LINE, "save?", DONE));
+    }
+
     private static boolean button(byte b) {
         return b == 0x54 || b == 0x55;
     }
@@ -392,8 +458,9 @@ public class PokecenterDig {
     }
 
     /** Script opcodes (macros/scripts/events.asm, the same in all three) and text control bytes (charmap.asm). */
-    private static final int WRITETEXT = 0x4C, FARWRITETEXT = 0x4B, YESORNO = 0x4E, IFFALSE = 0x08, SJUMP = 0x03;
-    private static final Object LINE = 0x4F, CONT = 0x55, PROMPT = 0x58, DONE = 0x57;
+    private static final int WRITETEXT = 0x4C, FARWRITETEXT = 0x4B, YESORNO = 0x4E, IFFALSE = 0x08, SJUMP = 0x03,
+            CLOSETEXT = 0x49, TEXT_END = 0x50;
+    private static final Object LINE = 0x4F, PARA = 0x51, CONT = 0x55, PROMPT = 0x58, DONE = 0x57, POKE = 0x54;
 
     /** Where old starts (once in the ROM) after writing new over it, ended by `done`; -1 when absent or too short. */
     private static int rewrite(byte[] rom, byte[] old, byte[] replacement) {
