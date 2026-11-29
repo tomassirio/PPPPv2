@@ -704,6 +704,20 @@
 			flex: none;
 		}
 	}
+	/* Between phones and wide screens (a phone held sideways, tablets): the cards wrap under the name; give them the
+	   full row, half each, instead of a lopsided right-hand pair. */
+	@media (min-width: 641px) and (max-width: 1180px) {
+		.row.wrap.numbers {
+			flex: 1 1 100%;
+			flex-wrap: nowrap;
+		}
+		.trainer-slot,
+		.summary-slot {
+			flex: 1 1 0;
+			width: auto;
+			min-width: 0;
+		}
+	}
 	.no-game {
 		display: flex;
 		flex-direction: column;

@@ -291,8 +291,12 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (online = presence, then points; Manage + a ⋯ menu: role, mute 10 min / 1 h / 1 day, ban, reset, remove), Access
   requests only while someone waits, Cartridges compact beside it. `/admin/watch`: the admin's own screen (/ws/screen)
   and every other running console via /ws/watch, with the chat. Presence: the browser sends "alive" every 25 s on
-  /ws/events; `EventPublisher` drops a socket silent 90 s (a sleeping phone). Konami: a click within 800 ms of the code
+  /ws/events; `EventPublisher` drops a socket silent 90 s (a sleeping phone). Online but console paused shows "Idle" (yellow) in the top bar list and admin People. Controllers: Gamepad API read per frame in `Gamepad.svelte` (`padButtons` in play.ts; default right/top face = A, bottom/left = B, Back/Start, d-pad, left stick, RB = Fast); Settings' Controller section (`ControllerSettings`) rebinds by pressing, per browser (`pad.svelte.ts`, localStorage `pppp.padmap`). Konami: a click within 800 ms of the code
   doesn't skip (a phone's A tap clicked the curtains).
+- Done: changelog. `CHANGELOG` in `frontend/src/lib/changelog.svelte.ts` (hand-written, players' words, newest first,
+  keyed by the release number the deploy will give: next patch of the latest `v*` tag). The account menu's version
+  line opens `Changelog.svelte` and shows "New" until this browser saw the newest entry (localStorage
+  `pppp.changelog`). Add an entry with every release that changes something players see.
 - Speed: one Fast toggle (`SpeedControl`; on = the server's 4x: as fast as it manages, ~3x on the Pi since SameBoy; `GET /api/v1/me/speed` still reports the measured rate); a Pi 4
   core ran a Gen 2 console at about 1.2x on Coffee GB (`GET /api/v1/me/speed` timing: all of it in the emulator);
   hence SameBoy (2.1.0): ~2.7x cheaper per frame on a Mac, Pi numbers still to measure.

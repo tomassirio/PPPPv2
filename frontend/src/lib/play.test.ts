@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
+import { isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, padButtons, padRebind, PAD_DEFAULT, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
 
 describe('play helpers', () => {
 	it('finds ghosts on the same tile or one step away in any cardinal direction', () => {
@@ -207,5 +207,14 @@ describe('the Fast forward key', () => {
 		expect(bindings.a).toBe(' ');
 		expect(rebind({ ...PRESETS.arrows, fast: null }, 'up', ' ').bindings.up).toBe(' ');
 		expect(isFastKey({ key: ' ' }, { ...PRESETS.arrows, fast: null })).toBe(false);
+	});
+	it('reads a standard controller: face buttons by position, d-pad, stick past half way', () => {
+		const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 1 || i === 9 || i === 12 }));
+		expect([...padButtons({ mapping: 'standard', buttons, axes: [0.8, 0.1] })].sort()).toEqual(['a', 'right', 'start', 'up']);
+		const swapped = padRebind(PAD_DEFAULT, 'fast', 1); // Right face now fast forward, no longer A
+		expect(swapped.fast).toEqual([1]);
+		expect(swapped.a).toEqual([3]);
+		expect([...padButtons({ mapping: 'standard', buttons, axes: [0, 0] }, swapped)].sort()).toEqual(['fast', 'start', 'up']);
+		expect([...padButtons({ mapping: '', buttons, axes: [0, -0.9] })]).toEqual(['up']);
 	});
 });

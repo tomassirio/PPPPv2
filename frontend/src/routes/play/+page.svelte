@@ -14,6 +14,7 @@
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import DailyRewards from '#lib/components/DailyRewards.svelte';
 	import WeeklyReport from '#lib/components/WeeklyReport.svelte';
+	import FullscreenToggle from '#lib/components/FullscreenToggle.svelte';
 	import { offer, tip, TOUR } from '#lib/tour.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { on } from '#lib/events.ts';
@@ -37,6 +38,7 @@
 	import LinkFinder from '#lib/components/LinkFinder.svelte';
 	import Scoreboard from '#lib/components/Scoreboard.svelte';
 	import Activity from '#lib/components/Activity.svelte';
+	import { fitItems } from '#lib/fit.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import LinkChallenge from '#lib/components/LinkChallenge.svelte';
 	import { board } from '#lib/board.svelte.ts';
@@ -53,6 +55,8 @@
 	import { closeDexCards } from '#lib/dexhover.svelte.ts';
 
 	type Tab = 'play' | 'link' | 'run' | 'scores' | 'activity' | 'chat';
+	/** Landscape sheets' titles. */
+	const SHEET_TITLES: Record<Tab, string> = { play: '', link: 'Link cable', run: 'Your run', scores: 'Scoreboard', activity: 'Activity', chat: 'Chat' };
 	// ?panel=<id>: the burger menu on another page opened one of /play's panels.
 	const PANEL_IDS: Tab[] = ['play', 'link', 'run', 'scores', 'activity', 'chat'];
 	const asked = page.url.searchParams.get('panel') as Tab | null;
@@ -93,7 +97,9 @@
 	// Phone held sideways: an icon rail (static SVG paths, not user content) with badges for what changed elsewhere.
 	const TABS: { id: Tab; label: string; icon: string }[] = [
 		{ id: 'link', label: 'Link', icon: '<path d="M8 3v4m8-4v4M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>' },
+		{ id: 'run', label: 'Your run', icon: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>' },
 		{ id: 'scores', label: 'Scores', icon: '<path d="M6 20v-8m6 8V4m6 16v-5"/>' },
+		{ id: 'activity', label: 'Activity', icon: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
 		{ id: 'chat', label: 'Chat', icon: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>' }
 	];
 	// Keep the phone's screen awake while /play is open and visible (Screen Wake Lock; ignored where unsupported).
@@ -130,23 +136,6 @@
 		q.addEventListener('change', onChange);
 		return () => q.removeEventListener('change', onChange);
 	});
-	// Landscape big screen: the screen fills the height and the controls float over it, translucent.
-	let bigScreen = $state(read('pppp.bigScreen') === 'on');
-	function read(key: string) {
-		try {
-			return localStorage.getItem(key);
-		} catch {
-			return null;
-		}
-	}
-	function toggleBigScreen() {
-		bigScreen = !bigScreen;
-		try {
-			localStorage.setItem('pppp.bigScreen', bigScreen ? 'on' : 'off');
-		} catch {
-			/* private mode: not remembered */
-		}
-	}
 	function closeSheetOnOutsideTap(e: PointerEvent) {
 		if (!landscape || tab === 'play') return;
 		const t = e.target as Element;
@@ -285,9 +274,8 @@
 			clearDrag(d);
 		}, calm ? 0 : 220);
 	}
-	// Held sideways, Link and "Your run" share a sheet.
 	const linkOn = $derived(tab === 'link');
-	const runOn = $derived(tab === 'run' || (landscape && tab === 'link'));
+	const runOn = $derived(tab === 'run');
 	$effect(() => {
 		const offs = [
 			on('CHAT_MESSAGE', (m: { kind: string; text: string; user: string }) => {
@@ -409,7 +397,7 @@
 	<AppHeader {me} />
 	<GamePicker available={myGame.available} onpicked={(g) => (myGame = { ...myGame!, game: g })} />
 {:else if me && myGame}
-	<div class="page play-root" class:big={bigScreen} style:zoom={uiZoom === 1 ? null : uiZoom} style:--page-h={uiZoom === 1 ? null : `${pageH}px`} style:--plate={currentShell.value.shell} style:--plate-ink={inkFor(currentShell.value.shell)}>
+	<div class="page play-root" class:sheet-open={landscape && tab !== 'play'} style:zoom={uiZoom === 1 ? null : uiZoom} style:--page-h={uiZoom === 1 ? null : `${pageH}px`} style:--plate={currentShell.value.shell} style:--plate-ink={inkFor(currentShell.value.shell)}>
 		<AppHeader {me} panel={tab} onpanel={(id) => (tab = id as Tab)} badges={{ activity: newScores, chat: unreadChat }} />
 
 		<div class="stage">
@@ -443,7 +431,7 @@
 				<div class="screen-slot" bind:this={screenSlot}>
 					<GameScreen bind:this={screen}>
 						{#snippet leading()}<SpeedControl speed={myGame?.speed} /><ResetControl />{/snippet}
-						{#snippet controls()}<span class="bezel-controls"><ChatOverlayToggle /><SoundControl /></span>{/snippet}
+						{#snippet controls()}<span class="bezel-controls"><ChatOverlayToggle /><SoundControl /><FullscreenToggle /></span>{/snippet}
 					</GameScreen>
 					<GameToasts />
 					<ChatOverlay hidden={chatShown} />
@@ -464,11 +452,6 @@
 							{#if badge}<span class="badge" aria-hidden="true">{typeof badge === 'number' ? (badge > 99 ? '99+' : badge) : ''}</span>{/if}
 						</button>
 					{/each}
-					<button type="button" class="big-toggle" aria-pressed={bigScreen} aria-label="Big screen" title="Big screen" onclick={toggleBigScreen}>
-						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-							><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg
-						>
-					</button>
 					<span class="rail-picker"><ShellPicker up /></span>
 				</nav>
 				<!-- The Play panel: the controller and, on upright phones, the strips the player picked (one swipe unit). -->
@@ -480,10 +463,22 @@
 				</div>
 			</section>
 			<section class="mid" class:sheet-off={tab !== 'link' && tab !== 'run'} aria-label="Link cable and your run">
+				<header class="sheet-head">
+					<h2>{SHEET_TITLES[tab]}</h2>
+					<button type="button" class="sheet-close" aria-label="Close {SHEET_TITLES[tab]}" onclick={() => (tab = 'play')}>
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+					</button>
+				</header>
 				<div class="slot link" data-panel="link" class:p-off={!linkOn}><LinkPanel /></div>
 				<div class="slot run" data-panel="run" class:p-off={!runOn}><GameStatus /></div>
 			</section>
 			<section class="board panel" class:sheet-off={tab !== 'scores' && tab !== 'activity' && tab !== 'chat'} aria-label="Scoreboard, activity and chat">
+				<header class="sheet-head">
+					<h2>{SHEET_TITLES[tab]}</h2>
+					<button type="button" class="sheet-close" aria-label="Close {SHEET_TITLES[tab]}" onclick={() => (tab = 'play')}>
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+					</button>
+				</header>
 				<div class="board-tabs" role="group" aria-label="Show">
 					{#each SIDE_TABS as t (t.id)}
 						{@const unread = t.id === 'chat' ? unreadChat : 0}
@@ -495,7 +490,7 @@
 				<div class="pane" data-panel="scores" class:d-off={sideTab !== 'scores'} class:p-off={tab !== 'scores'}><Scoreboard /></div>
 				<div class="pane activity-pane" data-panel="activity" class:d-off={sideTab !== 'activity'} class:p-off={tab !== 'activity'}>
 					<h2 class="pane-h">Activity</h2>
-					<Activity label="Activity" />
+					{#if landscape}<div class="fit-list" use:fitItems><Activity label="Activity" /></div>{:else}<Activity label="Activity" />{/if}
 				</div>
 				<div class="pane chat-pane" data-panel="chat" class:d-off={sideTab !== 'chat'} class:p-off={tab !== 'chat'}><Chat /></div>
 			</section>
@@ -625,6 +620,24 @@
 	.screen-slot {
 		position: relative;
 	}
+	/* Full screen (FullscreenToggle): the bezel as large as the window allows, on black; the cards and chat bubbles
+	   float over it as usual. 68px: the bezel's padding, gap and button strip. */
+	.screen-slot:fullscreen {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: #000;
+		container-type: size; /* the page's zoom skews vw / dvh here: size from the slot itself */
+	}
+	.screen-slot:fullscreen :global(.bezel) {
+		width: calc(min(100cqw - 32px, (100cqh - 68px) * 160 / 144) + 32px) !important;
+		max-width: none !important;
+	}
+	.screen-slot:fullscreen :global(.fit) {
+		align-items: center;
+		height: 100%;
+		width: 100%;
+	}
 	.bezel-controls {
 		display: flex;
 		align-items: center;
@@ -746,8 +759,8 @@
 		display: none;
 	}
 	/* Landscape only (beats the phone tab-bar's ".tabs button" rule). */
-	.tabs .big-toggle,
-	.tabs .rail-picker {
+	.tabs .rail-picker,
+	.sheet-head {
 		display: none;
 	}
 	/* Pokédex side banners on desktop only (see the media query after the desktop one). */
@@ -1116,8 +1129,9 @@
 			--gutter: max(0px, calc((100vw - var(--screen-w)) / 2));
 			--bottom-row: 37px; /* centre line of the rail and Select/Start, from the bottom */
 		}
-		.page.big {
-			--gutter: min(260px, 34vw); /* the screen fills everything; controls use the outer band */
+		.page.play-root {
+			/* the screen fills the height in its own shape: the controls use the band beside it */
+			--gutter: max(0px, calc((100vw - 100dvh * 160 / 144) / 2));
 		}
 		.page {
 			height: 100dvh;
@@ -1139,10 +1153,20 @@
 			padding: 0;
 			border: none;
 			background: none;
+			backdrop-filter: none; /* else a blurred band over the top of the game */
 			pointer-events: none;
 		}
 		.page > :global(header > *) {
 			pointer-events: auto;
+		}
+		/* Online and the account menu in the top-right corner, over A/B's band; their lists open leftwards. */
+		.page > :global(header) {
+			justify-content: flex-end;
+		}
+		.page > :global(header #presence-list),
+		.page > :global(header .dropdown) {
+			max-height: calc(100dvh - 64px);
+			overflow-y: auto;
 		}
 		.stage,
 		.game,
@@ -1151,7 +1175,16 @@
 		.pad {
 			display: contents;
 		}
+		/* The first strip the player picked, in the top-left corner of the band beside the screen. */
 		.play-panel > :global(.strips) {
+			display: flex;
+			position: fixed;
+			z-index: 21;
+			top: 8px;
+			left: max(8px, env(safe-area-inset-left));
+			width: calc(var(--gutter) - 16px);
+		}
+		.play-panel > :global(.strips .strip:not(:first-child)) {
 			display: none;
 		}
 		main {
@@ -1213,41 +1246,43 @@
 		.tabs .rail-picker {
 			display: flex;
 			align-items: center;
-			padding: 0 9px;
+			padding: 0 4px;
 		}
-		.tabs .big-toggle {
-			display: flex;
-		}
-		.big-toggle[aria-pressed='true'] {
-			color: color-mix(in oklab, var(--plate, var(--accent-text)), var(--text) var(--name-dim));
-			background: var(--bg);
-		}
-		/* Big screen: the game stretched edge to edge (wider pixels, on purpose); the controls float over it. */
-		.big .screen-slot {
+		/* The game as large as the height allows, in its own shape, on black; the controls float over it. With a sheet
+		   open the game moves left of it (--sheet-w), still whole. */
+		.screen-slot {
 			position: fixed;
 			inset: 0;
 			z-index: 1;
 			width: auto;
 			height: auto;
+			transition: right 0.25s ease;
 		}
-		.big .screen-slot :global(.fit) {
+		.page.sheet-open .screen-slot {
+			right: var(--sheet-w);
+		}
+		.screen-slot :global(.fit) {
 			container-type: normal;
 			height: 100%;
 		}
-		.big .screen-slot :global(.bezel) {
+		.screen-slot :global(.bezel) {
 			width: 100%;
 			height: 100%;
 			padding: 0;
 			gap: 0;
 			border-radius: 0;
+			align-items: center;
+			justify-content: center;
+			background: #000;
 		}
-		.big .screen-slot :global(.screen) {
-			aspect-ratio: auto;
-			flex: 1 1 0;
-			min-height: 0;
+		.screen-slot :global(.screen) {
+			flex: none;
+			height: 100%;
+			width: auto;
+			max-width: 100%;
 			border-radius: 0;
 		}
-		.big .screen-slot :global(.strip) {
+		.screen-slot :global(.strip) {
 			position: fixed;
 			top: 10px;
 			left: 50%;
@@ -1258,9 +1293,9 @@
 			border-radius: 999px;
 			background: rgb(0 0 0 / 0.5);
 		}
-		.big .pad :global(.dpad),
-		.big .pad :global(.ab),
-		.big .pad :global(.meta) {
+		.pad :global(.dpad),
+		.pad :global(.ab),
+		.pad :global(.meta) {
 			position: fixed;
 			z-index: 20;
 			opacity: 0.55;
@@ -1284,8 +1319,9 @@
 		}
 		.tabs button {
 			position: relative;
-			width: 40px;
-			height: 40px;
+			/* Six buttons across the band beside the screen, never over it. */
+			width: clamp(28px, calc((var(--gutter) - 28px) / 6), 40px);
+			height: clamp(28px, calc((var(--gutter) - 28px) / 6), 40px);
 			padding: 0;
 			display: flex;
 			align-items: center;
@@ -1329,25 +1365,106 @@
 			height: 8px;
 			padding: 0;
 		}
+		/* Sheets: a full-height panel on the right edge with a title and ×; the game slides left beside it. */
+		.page.play-root {
+			--sheet-w: min(400px, 50vw);
+		}
 		.mid,
 		.board {
 			position: fixed;
-			top: 8px; /* over the online/account corner, which is fine while a sheet is open */
-			right: max(8px, env(safe-area-inset-right));
-			bottom: 8px;
+			top: 0; /* over the online/account corner, which is fine while a sheet is open */
+			right: 0;
+			bottom: 0;
 			z-index: 33;
-			width: min(420px, 52vw);
+			width: var(--sheet-w);
+			max-width: none;
+			height: auto; /* not the tablet rule's 640px: wide phones held sideways match it too */
+			max-height: none;
 			box-sizing: border-box;
-			padding: 8px;
-			border: 1px solid var(--border);
-			border-radius: 14px;
+			margin: 0;
+			padding: 0 max(10px, env(safe-area-inset-right)) 10px 10px;
+			border: none;
+			border-left: 1px solid var(--border);
+			border-radius: 16px 0 0 16px;
 			background: var(--bg);
-			box-shadow: 0 8px 32px rgb(0 0 0 / 0.4);
+			box-shadow: -8px 0 32px rgb(0 0 0 / 0.45);
 			overflow-y: auto;
 		}
 		.board {
-			padding: 0;
+			padding: 0 max(0px, env(safe-area-inset-right)) 0 0;
 			min-height: 0; /* the desktop minimum (480px) is taller than the sheet: it hid the message box */
+		}
+		.sheet-head {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			flex: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			margin: 0 -10px;
+			padding: 10px 12px 10px 16px;
+			background: var(--bg);
+			border-bottom: 1px solid var(--border);
+		}
+		.board .sheet-head {
+			margin: 0;
+		}
+		/* One panel per sheet, fitted to its height: no scrolling (the cards drop their least needed parts, lists show
+		   the rows that fit). Chat keeps its own scrolling message list. */
+		.mid,
+		.board {
+			overflow: hidden;
+		}
+		.pane.d-off {
+			display: flex;
+		}
+		.slot.p-off,
+		.pane.p-off {
+			display: none; /* after d-off: a pane can carry both */
+		}
+		.board-tabs,
+		.pane-h {
+			display: none;
+		}
+		.slot:not(.p-off) {
+			flex: 1 1 0;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+		}
+		.slot > :global(.card) {
+			flex: 1 1 0;
+			min-height: 0;
+			container-type: size;
+			overflow: hidden;
+		}
+		.pane {
+			overflow: hidden;
+		}
+		.fit-list {
+			flex: 1 1 0;
+			min-height: 0;
+			overflow: hidden;
+		}
+		.sheet-head h2 {
+			margin: 0;
+			font-size: 15px;
+			font-weight: 800;
+			color: var(--text);
+		}
+		.sheet-close {
+			display: grid;
+			place-items: center;
+			width: 32px;
+			height: 32px;
+			padding: 0;
+			border: 1px solid var(--border);
+			border-radius: 50%;
+			background: var(--panel);
+			color: var(--text);
 		}
 		.mid {
 			gap: 10px;

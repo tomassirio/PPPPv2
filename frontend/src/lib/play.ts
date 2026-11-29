@@ -11,18 +11,18 @@ export function nearbyPlayers([self, ...ghosts]: ScreenPlayer[]): string[] {
 }
 
 /** Which keyboard key presses each pad button: one key per button, as KeyboardEvent.key (letters lower-case). */
-/** The pad buttons' keys, and fast: the key that toggles Fast forward (null or absent: none). */
-export type Bindings = Record<Button, string> & { fast?: string | null };
+/** The pad buttons' keys; fast toggles Fast forward, full the full screen (null or absent: none). */
+export type Bindings = Record<Button, string> & { fast?: string | null; full?: string | null };
 /** Everything a key can be bound to: the pad buttons and Fast. */
-export type Binding = Button | 'fast';
+export type Binding = Button | 'fast' | 'full';
 
 export const BUTTONS: Button[] = ['up', 'down', 'left', 'right', 'a', 'b', 'start', 'select'];
-export const BINDINGS: Binding[] = [...BUTTONS, 'fast'];
+export const BINDINGS: Binding[] = [...BUTTONS, 'fast', 'full'];
 
 /** The two ready-made layouts; players can change any key from there (Settings in the account menu). */
 export const PRESETS = {
-	arrows: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'z', b: 'x', start: 'Enter', select: 'Shift', fast: ' ' },
-	wasd: { up: 'w', down: 's', left: 'a', right: 'd', a: 'k', b: 'j', start: 'Enter', select: 'Shift', fast: ' ' }
+	arrows: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'z', b: 'x', start: 'Enter', select: 'Shift', fast: ' ', full: 'f' },
+	wasd: { up: 'w', down: 's', left: 'a', right: 'd', a: 'k', b: 'j', start: 'Enter', select: 'Shift', fast: ' ', full: 'f' }
 } satisfies Record<string, Bindings>;
 
 /** Keys that can't be bound: they move focus or close dialogs. */
@@ -43,7 +43,7 @@ export function rebind(bindings: Bindings, button: Binding, key: string): { bind
 	if (other) {
 		const old = bindings[button];
 		if (old) next[other] = old;
-		else if (other === 'fast') next.fast = null; // Fast had that key, the button takes it; Fast is left with none
+		else if (other === 'fast' || other === 'full') next[other] = null; // it had that key, the button takes it; it is left with none
 	}
 	return { bindings: next, swapped: other };
 }
@@ -68,11 +68,48 @@ export function notForShortcuts(e: KeyLike): boolean {
 
 /** The pad button for a keydown, or null when it should be left alone (typing, shortcuts, held keys). */
 /** Whether a key press is the player's Fast forward key (same rules as keyToButton). */
-export function isFastKey(e: KeyLike, bindings: Bindings): boolean {
-	if (!bindings.fast || notForShortcuts(e)) return false;
+export function isFastKey(e: KeyLike, bindings: Bindings, which: 'fast' | 'full' = 'fast'): boolean {
+	const key = bindings[which];
+	if (!key || notForShortcuts(e)) return false;
 	const tag = (e.target as HTMLElement | null)?.tagName;
 	if ((e.key === 'Enter' || e.key === ' ') && (tag === 'BUTTON' || tag === 'A')) return false;
-	return normKey(e.key) === bindings.fast;
+	return normKey(e.key) === key;
+}
+
+/** The bits of a Gamepad (Gamepad API) a controller reading needs; `mapping` 'standard' is the W3C layout. */
+export type PadLike = { mapping: string; buttons: readonly { pressed: boolean }[]; axes: readonly number[] };
+/** Which controller buttons (standard layout indexes) do what. */
+export type PadBindings = Record<Binding, number[]>;
+
+/** Positional like a Game Boy: the right and top face buttons are A, bottom and left B; RB fast forward. */
+export const PAD_DEFAULT: PadBindings = {
+	a: [1, 3], b: [0, 2], select: [8], start: [9], up: [12], down: [13], left: [14], right: [15], fast: [5], full: []
+};
+
+/** Standard-layout button names, by index: Xbox / PlayStation. */
+export const PAD_NAMES = [
+	'A / ✕', 'B / ○', 'X / □', 'Y / △', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', 'View / Share', 'Menu / Options',
+	'L3', 'R3', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'Home'
+];
+
+/** What a controller holds: its bound buttons (standard layout only), and the left stick past half way as directions. */
+export function padButtons(pad: PadLike, bindings: PadBindings = PAD_DEFAULT): Set<Binding> {
+	const out = new Set<Binding>();
+	if (pad.mapping === 'standard')
+		for (const b of BINDINGS) if (bindings[b]?.some((i) => pad.buttons[i]?.pressed)) out.add(b);
+	const [x = 0, y = 0] = pad.axes;
+	if (x < -0.5) out.add('left');
+	if (x > 0.5) out.add('right');
+	if (y < -0.5) out.add('up');
+	if (y > 0.5) out.add('down');
+	return out;
+}
+
+/** b now on controller button i alone; whatever had i lets go of it. */
+export function padRebind(bindings: PadBindings, b: Binding, i: number): PadBindings {
+	const out = Object.fromEntries(BINDINGS.map((x) => [x, (bindings[x] ?? []).filter((j) => j !== i)])) as PadBindings;
+	out[b] = [i];
+	return out;
 }
 
 export function keyToButton(e: KeyLike, bindings: Bindings = PRESETS.arrows): Button | null {

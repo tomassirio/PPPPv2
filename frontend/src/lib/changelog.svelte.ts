@@ -1,0 +1,70 @@
+// What changed, for players: newest first, written by hand when a release has something to tell (the release number
+// is the next patch bump of the latest v* tag: deploy.yml). The account menu marks the version "New" until the player
+// opens the changelog (localStorage pppp.changelog = the newest version they saw).
+
+export type Release = { version: string; date: string; items: string[] };
+
+export const CHANGELOG: Release[] = [
+	{
+		version: '2.2.10',
+		date: '2026-11-29',
+		items: [
+			'Play with a controller: plug one in and press a button. Change its buttons in Settings → Controller.',
+			'Full screen on computers: the button next to the volume, or F (change it in Settings → Keyboard).',
+			'Phones held sideways: the game fills the height in its own shape, Link cable, Your run, Scores, Activity and Chat each get their own panel, and one strip of your choice shows in the top-left corner (Settings).',
+			'"N online" now says who is Idle: their tab is open but their Game Boy is paused.',
+			'Icons in the account menu, and this changelog.'
+		]
+	},
+	{
+		version: '2.2.9',
+		date: '2026-11-29',
+		items: [
+			'Weekly report on Sundays from 10:00: the Pibs of the week, the week in numbers and its blackouts. Reopen it from Daily rewards.',
+			'The online count no longer counts phones that went to sleep.',
+			'The Konami code works again on phones.',
+			'Consoles nobody is watching pause sooner, so everyone else plays faster.'
+		]
+	},
+	{
+		version: '2.2.8',
+		date: '2026-11-27',
+		items: [
+			'React to bloodstains with the chat faces, and watch the replay of how they fell.',
+			'Pibs’ Pokédex frames each Pokémon by its tier.',
+			'Shared links show a preview picture.'
+		]
+	},
+	{
+		version: '2.2.0',
+		date: '2026-11-26',
+		items: [
+			'Wonder Trade, daily rewards, bloodstains, Pibs’ Pokédex and your link history.',
+			'A new intro from Professor TOM, and calls from someone on Mt. Silver…'
+		]
+	}
+];
+
+const KEY = 'pppp.changelog';
+export const changelog = $state({ seen: read(), open: false });
+
+function read(): string | null {
+	try {
+		return localStorage.getItem(KEY);
+	} catch {
+		return null;
+	}
+}
+
+/** Whether there is an entry newer than the last one this browser saw. */
+export const hasNew = () => !!CHANGELOG[0] && changelog.seen !== CHANGELOG[0].version;
+
+export function openChangelog() {
+	changelog.open = true;
+	changelog.seen = CHANGELOG[0]?.version ?? null;
+	try {
+		if (changelog.seen) localStorage.setItem(KEY, changelog.seen);
+	} catch {
+		// not remembered
+	}
+}

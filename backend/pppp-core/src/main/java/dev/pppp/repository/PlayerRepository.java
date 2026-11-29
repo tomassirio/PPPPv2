@@ -9,7 +9,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Per-player facts in the Redis hash "pibs:player:{userId}" {game, sprite (the trainer they walk as, PlayerSprites), spriteColor (null: its own),
  * aaaaMail, cableClub, konamiGift, call:{id} (AAAA's phone calls: "pending" or when it rang)}. Picking also enters the player on the scoreboard.
- * Key bindings live apart in "pibs:keys:{userId}" {up, down, left, right, a, b, start, select, fast ("" = none)}, so a reset keeps them.
+ * Key bindings live apart in "pibs:keys:{userId}" {up, down, left, right, a, b, start, select, fast, full ("" = none)}, so a reset keeps them.
  */
 @Repository
 public class PlayerRepository {
@@ -116,19 +116,22 @@ public class PlayerRepository {
         // Saved before Fast had a key: Space, unless a button already has it; "" saved means none.
         Object fast = v.get(8);
         String f = fast == null ? (v.contains(" ") ? null : " ") : fast.toString().isEmpty() ? null : fast.toString();
+        // Saved before full screen had a key: F, unless another already has it.
+        Object full = v.get(9);
+        String u = full == null ? (v.contains("f") || "f".equals(f) ? null : "f") : full.toString().isEmpty() ? null : full.toString();
         return new KeyBindings((String) v.get(0), (String) v.get(1), (String) v.get(2), (String) v.get(3),
-                (String) v.get(4), (String) v.get(5), (String) v.get(6), (String) v.get(7), f);
+                (String) v.get(4), (String) v.get(5), (String) v.get(6), (String) v.get(7), f, u);
     }
 
     public void saveKeys(String userId, KeyBindings b) {
         List<String> k = List.of(b.up(), b.down(), b.left(), b.right(), b.a(), b.b(), b.start(), b.select(),
-                b.fast() == null ? "" : b.fast());
+                b.fast() == null ? "" : b.fast(), b.full() == null ? "" : b.full());
         Map<String, String> fields = new java.util.LinkedHashMap<>();
         for (int i = 0; i < FIELDS.length; i++) fields.put((String) FIELDS[i], k.get(i));
         redis.opsForHash().putAll(keysKey(userId), fields);
     }
 
-    private static final Object[] FIELDS = {"up", "down", "left", "right", "a", "b", "start", "select", "fast"};
+    private static final Object[] FIELDS = {"up", "down", "left", "right", "a", "b", "start", "select", "fast", "full"};
 
     private static String keysKey(String userId) {
         return "pibs:keys:" + userId;

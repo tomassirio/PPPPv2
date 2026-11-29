@@ -511,7 +511,8 @@
 			animation: none;
 		}
 	}
-	@media (max-width: 760px) {
+	/* Phones, upright or held sideways: the burger, one compact row. */
+	@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
 		.burger {
 			display: flex;
 		}
