@@ -18,18 +18,28 @@
 		})
 	);
 
+	// The browser's print dialog (which can also save a PDF) for just the paper: a hidden frame holding only the
+	// image, printed once it has loaded, removed after.
 	function print() {
-		const w = window.open('', '_blank');
-		if (!w || !src) return;
-		w.document.title = 'PPPPv2 print';
-		const img = w.document.createElement('img');
-		img.src = `${src}?v=${at}`;
-		img.style.cssText = 'width:60mm;image-rendering:pixelated;display:block;margin:0 auto';
-		img.onload = () => {
-			w.print();
-			w.close();
+		if (!src) return;
+		const frame = document.createElement('iframe');
+		frame.setAttribute('aria-hidden', 'true');
+		frame.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0';
+		const url = new URL(`${src}?v=${at}`, location.origin).href;
+		frame.srcdoc = `<!doctype html><title>PPPPv2 print</title><style>@page{margin:12mm}body{margin:0}img{display:block;width:60mm;margin:0 auto;image-rendering:pixelated}</style><img src="${url}">`;
+		frame.onload = () => {
+			const w = frame.contentWindow;
+			const img = frame.contentDocument?.querySelector('img');
+			if (!w || !img) return frame.remove();
+			const go = () => {
+				w.addEventListener('afterprint', () => setTimeout(() => frame.remove(), 0), { once: true });
+				w.focus();
+				w.print();
+			};
+			if (img.complete) go();
+			else img.onload = go;
 		};
-		w.document.body.append(img);
+		document.body.append(frame);
 	}
 </script>
 
