@@ -642,8 +642,8 @@ public class PlayerConsoles {
         if (c != null) c.host().patchRom(bytes);
     }
 
-    /** What the player's Game Boy Printer printed since the last call (EmulatorHost.takePaper); null when nothing or not in memory. */
-    public int[] takePaper(String userId) {
+    /** What the player's Game Boy Printer printed since the last call (EmulatorHost.takePaper); null when not in memory. */
+    public dev.pppp.emulator.EmulatorHost.Paper takePaper(String userId) {
         Console c = consoles.get(userId);
         try {
             return c == null ? null : c.host().takePaper();

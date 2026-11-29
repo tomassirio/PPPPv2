@@ -28,6 +28,7 @@ typedef struct Console {
     int sampleRate;
     uint32_t *paper;      /* Game Boy Printer output not yet taken: rows of 160 pixels, margins as white rows */
     int paperRows;
+    bool printing;        /* a print command came and the printer has not finished it yet */
 } Console;
 
 static Console *of(jlong handle) { return (Console *) (intptr_t) handle; }
@@ -73,9 +74,15 @@ static void printed(GB_gameboy_t *gb, uint32_t *image, uint8_t height, uint8_t t
     for (int i = 0; i < WIDTH * rows; i++) at[i] = 0xFFFFFF;
     memcpy(at + WIDTH * top, image, sizeof(uint32_t) * WIDTH * height);
     c->paperRows += rows;
+    c->printing = true;
 }
 
-static void printerIn(Console *c) { GB_connect_printer(c->gb, printed, NULL); }
+static void printDone(GB_gameboy_t *gb) { ((Console *) GB_get_user_data(gb))->printing = false; }
+
+static void printerIn(Console *c) {
+    c->printing = false;
+    GB_connect_printer(c->gb, printed, printDone);
+}
 
 static void cableIn(Console *c) {
     GB_disconnect_serial(c->gb);
@@ -176,6 +183,11 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_unlink(JNIEnv *env, jclass
     }
     c->peer = NULL;
     printerIn(c);
+}
+
+/** True while the printer is still printing what it was last sent (a job can be several print commands). */
+JNIEXPORT jboolean JNICALL Java_dev_pppp_emulator_SameBoy_printing(JNIEnv *env, jclass cls, jlong h) {
+    return of(h)->printing;
 }
 
 /** The printer's paper since the last call (160 pixels a row, 0xRRGGBB), emptied; null when nothing printed. */

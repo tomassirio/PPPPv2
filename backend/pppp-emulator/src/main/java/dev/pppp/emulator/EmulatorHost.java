@@ -203,11 +203,14 @@ public class EmulatorHost {
 
     /**
      * What the Game Boy Printer (plugged in whenever no link cable is) printed since the last call: rows of 160
-     * pixels, 0xRRGGBB, margins as white rows; null when nothing.
+     * pixels, 0xRRGGBB, margins as white rows, and whether it is still printing.
      */
-    public int[] takePaper() {
-        return call(() -> SameBoy.paper(h));
+    public Paper takePaper() {
+        return call(() -> new Paper(SameBoy.paper(h), SameBoy.printing(h)));
     }
+
+    /** pixels: new rows (null when none); printing: the printer is still busy with the last print command. */
+    public record Paper(int[] pixels, boolean printing) {}
 
     /** Pulls the link cable if plugged, flushes the battery save, then stops the emulator thread. */
     public void powerOff() {

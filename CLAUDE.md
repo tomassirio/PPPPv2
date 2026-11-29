@@ -227,8 +227,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
 - Done: Game Boy Printer. sameboy_jni.c plugs SameBoy's printer (`GB_connect_printer`) into every console without a
   link cable (link swaps in the cable's bit callbacks, unlink puts the printer back on both); each print command's
   rows (margins as white rows) pile up as the console's paper, `EmulatorHost.takePaper`. `Printouts` (core, every 1 s)
-  takes each awake console's paper; 4 s quiet ends a printout, written 3x to data/prints/{user}/{id}.png (newest 20),
-  and what prints within 30 s of the last is added to that file (the Photo Studio prints in parts); `PRINTED`
+  takes each awake console's paper; a job (the Photo Studio's is two print commands, the next sent once the printer
+  finished the last: SameBoy's done callback, `SameBoy.printing`) ends once the printer is idle and 3 s pass with nothing
+  new, written 3x to data/prints/{user}/{id}.png (newest 20); `PRINTED`
   {user, id, at}. `GET /api/v1/me/prints/{id}.png` (own only; ?download=true as a file). `Printout.svelte` on /play:
   the paper sliding out, Download PNG, Print or PDF (the browser's print dialog).
 - Done: the release number at the foot of the account menu (`UserMenu`, desktop and phones): `__APP_VERSION__`, baked in

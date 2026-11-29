@@ -74,6 +74,9 @@ final class SameBoy {
     /** The Game Boy Printer's paper since the last call (rows of 160 pixels, 0xRRGGBB), emptied; null when none. */
     static native int[] paper(long h);
 
+    /** True while the Game Boy Printer is still printing the last print command it got. */
+    static native boolean printing(long h);
+
     /** The last frame, 160x144 0xRRGGBB. */
     static native void pixels(long h, int[] out);
 

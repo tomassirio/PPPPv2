@@ -21,26 +21,23 @@ import org.springframework.stereotype.Service;
 
 /**
  * The Game Boy Printer (SameBoy's, plugged into every console without a link cable: sameboy_jni.c). Once a second
- * each awake console's paper is taken; a printout is done when nothing more came for {@link #QUIET_MS} (a Pokédex
- * page is two print commands), then written 3x as data/prints/{user}/{id}.png (the newest {@link #KEEP} kept) and
- * announced as PRINTED {user, id, at}. What prints within {@link #SAME_JOB_MS} of the last printout (the Photo
- * Studio prints in parts seconds apart) is added under it, in the same file, and PRINTED goes out again for that id.
+ * each awake console's paper is taken. A job can be several print commands (the Photo Studio's is two, the next sent
+ * only once the printer has finished the last): a printout is done once the printer is idle and nothing more came for
+ * {@link #QUIET_MS}, then written 3x as data/prints/{user}/{id}.png (the newest {@link #KEEP} kept) and
+ * announced as PRINTED {user, id, at}.
  */
 @Service
 public class Printouts {
     private static final Logger log = LoggerFactory.getLogger(Printouts.class);
     static final int WIDTH = 160, SCALE = 3, KEEP = 20;
-    static final long QUIET_MS = 4_000, SAME_JOB_MS = 30_000;
+    static final long QUIET_MS = 3_000;
 
     private record Paper(int[] pixels, long last) {}
-
-    private record Done(String id, int[] pixels, long at) {}
 
     private final PlayerConsoles consoles;
     private final ApplicationEventPublisher events;
     private final Path dir;
     private final Map<String, Paper> feeding = new ConcurrentHashMap<>();
-    private final Map<String, Done> latest = new ConcurrentHashMap<>();
 
     public Printouts(PlayerConsoles consoles, ApplicationEventPublisher events, PpppProperties props) {
         this.consoles = consoles;
@@ -52,18 +49,19 @@ public class Printouts {
     void poll() {
         long now = System.currentTimeMillis();
         for (String user : consoles.awake()) {
-            int[] more = consoles.takePaper(user);
-            if (more != null) feeding.merge(user, new Paper(more, now), (a, b) -> new Paper(concat(a.pixels(), b.pixels()), now));
+            var paper = consoles.takePaper(user);
+            if (paper == null) continue;
+            if (paper.pixels() != null) {
+                feeding.merge(user, new Paper(paper.pixels(), now), (a, b) -> new Paper(concat(a.pixels(), b.pixels()), now));
+            } else if (paper.printing()) {
+                feeding.computeIfPresent(user, (u, p) -> new Paper(p.pixels(), now)); // still printing: not quiet yet
+            }
         }
         feeding.forEach((user, paper) -> {
             if (now - paper.last() < QUIET_MS || !feeding.remove(user, paper)) return;
             try {
-                Done before = latest.get(user);
-                boolean more = before != null && now - before.at() < SAME_JOB_MS;
-                String id = more ? before.id() : Long.toString(now);
-                int[] pixels = more ? concat(before.pixels(), paper.pixels()) : paper.pixels();
-                write(pixels, file(user, id));
-                latest.put(user, new Done(id, pixels, now));
+                String id = Long.toString(now);
+                write(paper.pixels(), file(user, id));
                 prune(user);
                 events.publishEvent(new LiveEvent("PRINTED", Map.of("user", user, "id", id, "at", now)));
             } catch (IOException e) {
