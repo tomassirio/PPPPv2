@@ -8,10 +8,15 @@ import java.util.List;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Bloodstains in the Redis hash "pibs:bloodstains" (id -> Bloodstain as JSON). */
+/**
+ * Bloodstains in the Redis hash "pibs:bloodstains" (id -> Bloodstain as JSON), and every blackout of the last 40 days
+ * in the sorted set "pibs:blackouts" (the stain's JSON, scored by its time): stains go after 48 h, the weekly report
+ * counts a week.
+ */
 @Repository
 public class BloodstainRepository {
-    private static final String KEY = "pibs:bloodstains", REACTIONS = "pibs:bloodstains:reactions:";
+    private static final String KEY = "pibs:bloodstains", REACTIONS = "pibs:bloodstains:reactions:", BLACKOUTS = "pibs:blackouts";
+    private static final long KEEP_BLACKOUTS_MS = 40L * 24 * 60 * 60 * 1000;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final StringRedisTemplate redis;
@@ -33,8 +38,31 @@ public class BloodstainRepository {
     }
 
     public void save(Bloodstain stain) {
+        String json = json(stain);
+        redis.opsForHash().put(KEY, stain.id(), json);
+        redis.opsForZSet().add(BLACKOUTS, json, stain.at());
+        redis.opsForZSet().removeRangeByScore(BLACKOUTS, 0, System.currentTimeMillis() - KEEP_BLACKOUTS_MS);
+    }
+
+    /** Blackouts between from and to (epoch ms), oldest first. Stains from before the log existed are logged first. */
+    public List<Bloodstain> blackouts(long from, long to) {
+        all().forEach(s -> redis.opsForZSet().addIfAbsent(BLACKOUTS, json(s), s.at()));
+        List<Bloodstain> out = new ArrayList<>();
+        var range = redis.opsForZSet().rangeByScore(BLACKOUTS, from, to);
+        if (range == null) return out;
+        for (String v : range) {
+            try {
+                out.add(JSON.readValue(v, Bloodstain.class));
+            } catch (JsonProcessingException ignored) {
+                // a broken entry is skipped
+            }
+        }
+        return out;
+    }
+
+    private static String json(Bloodstain stain) {
         try {
-            redis.opsForHash().put(KEY, stain.id(), JSON.writeValueAsString(stain));
+            return JSON.writeValueAsString(stain);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

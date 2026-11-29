@@ -52,4 +52,18 @@ class EventPublisherTest {
         events.afterConnectionEstablished(google);
         assertThat(events.viewers()).extracting(Viewer::id).containsExactly("zoe@x.y");
     }
+
+    @Test
+    void aSilentSocketLeavesOnTheHeartbeat() throws Exception {
+        var events = new EventPublisher(new ObjectMapper());
+        var phone = socket("zoe@x.y", "a");
+        events.afterConnectionEstablished(phone);
+        events.heartbeat();
+        assertThat(events.viewers()).extracting(Viewer::id).containsExactly("zoe@x.y");
+        var seen = EventPublisher.class.getDeclaredField("lastSeen");
+        seen.setAccessible(true);
+        ((java.util.Map<Object, Long>) seen.get(events)).put(phone, 0L); // silent since forever
+        events.heartbeat();
+        assertThat(events.viewers()).isEmpty();
+    }
 }

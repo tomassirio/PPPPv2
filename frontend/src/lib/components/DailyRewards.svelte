@@ -4,7 +4,7 @@
 <script lang="ts">
 	import { on } from '#lib/events.ts';
 	import { session } from '#lib/session.svelte.ts';
-	import { daily, giftArt, grantShort, loadDays, maybeShow, rewardText, type Grant, type Reward } from '#lib/daily.svelte.ts';
+	import { daily, weekly, giftArt, grantShort, loadDays, maybeShow, rewardText, type Grant, type Reward } from '#lib/daily.svelte.ts';
 
 	let dialog = $state<HTMLDialogElement>();
 	let all = $state(false);
@@ -131,6 +131,15 @@
 				</section>
 			{/if}
 
+			<button
+				type="button"
+				class="weekly"
+				onclick={() => {
+					dialog?.close();
+					weekly.open = true;
+				}}><span aria-hidden="true">🏆</span> This week's report: Pibs of the week, blackouts and more <span aria-hidden="true">→</span></button
+			>
+
 			<button type="button" class="more" aria-expanded={all} onclick={() => (all = !all)}>{all ? 'Hide' : 'Show'} the whole calendar</button>
 			{#if all}
 				<ol class="grid" aria-label="All {d.calendar.length} days">
@@ -143,6 +152,25 @@
 </dialog>
 
 <style>
+	.weekly {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 10px 12px;
+		border: 1px solid var(--accent);
+		border-radius: 12px;
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
+		color: var(--text);
+		font: inherit;
+		font-size: 14px;
+		font-weight: 700;
+		text-align: left;
+		cursor: pointer;
+	}
+	.weekly:hover {
+		background: color-mix(in srgb, var(--accent) 20%, transparent);
+	}
 	dialog {
 		position: fixed;
 		inset: 0;

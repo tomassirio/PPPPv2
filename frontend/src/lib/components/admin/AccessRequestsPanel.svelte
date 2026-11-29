@@ -1,5 +1,6 @@
 <!-- People who signed in with Google but are not on the allowlist (GET /admin/access-requests). Accept with a role,
-     or reject: a rejected account is not listed again (adding it by hand in People still works). -->
+     or reject: a rejected account is not listed again (adding it by hand in People still works). Nothing shows while
+     nobody waits (the avatar's red count says when someone does). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.ts';
@@ -38,13 +39,11 @@
 	}
 </script>
 
-<section class="panel" aria-labelledby="requests-h">
+{#if requests.length}
+<section class="panel requests-panel" aria-labelledby="requests-h">
 	<h2 id="requests-h" class="pixel">
 		Access requests{#if requests.length}<span class="count">{requests.length}</span>{/if}
 	</h2>
-	{#if requests.length === 0}
-		<p class="muted">No one is waiting. People who try to sign in without being on the list show up here.</p>
-	{:else}
 		<ul class="requests">
 			{#each requests as r (r.email)}
 				<li>
@@ -67,10 +66,13 @@
 				</li>
 			{/each}
 		</ul>
-	{/if}
 </section>
+{/if}
 
 <style>
+	.requests-panel {
+		border-color: var(--accent-text);
+	}
 	.count {
 		margin-left: 8px;
 		padding: 2px 7px;
@@ -79,9 +81,6 @@
 		color: var(--ink);
 		font-size: 9px;
 		vertical-align: middle;
-	}
-	p {
-		margin: 0;
 	}
 	.requests {
 		margin: 0;

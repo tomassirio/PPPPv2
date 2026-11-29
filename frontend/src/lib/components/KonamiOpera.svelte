@@ -175,6 +175,12 @@
 		setTimeout(() => (opened = true), 50);
 	}
 
+	/** A click skips, but not the one that ends the code's own last tap: on a phone the A press is a pointerdown, and
+	    its click lands on the curtains that just came down. */
+	function skip() {
+		if (Date.now() - konami.at > 800) end();
+	}
+
 	function end() {
 		stop();
 		phase = null;
@@ -191,7 +197,7 @@
 {#if phase}
 	<!-- Esc and the Skip button are the keyboard ways out. -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="opera {phase}" class:act2={act2(phase)} class:fried={act3(phase)} class:still style:--beat="{BEAT}s" onclick={end}>
+	<div class="opera {phase}" class:act2={act2(phase)} class:fried={act3(phase)} class:still style:--beat="{BEAT}s" onclick={skip}>
 		<div class="swirl" aria-hidden="true"></div>
 		<div class="rings" aria-hidden="true"></div>
 

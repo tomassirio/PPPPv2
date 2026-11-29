@@ -7,7 +7,7 @@
 	import { act } from './admin.svelte';
 	import { nameOf } from '#lib/pictures.svelte.ts';
 
-	let { to = null }: { to?: string | null } = $props();
+	let { to = null, folded = true }: { to?: string | null; folded?: boolean } = $props();
 	type Gift = { id: string; name: string; max: number; pokemon: boolean };
 
 	/** An icon per item (no item art in the ROMs). */
@@ -20,6 +20,8 @@
 	/** Event Pokémon shown by their sprite (Pokédex number). */
 	const SPRITES: Record<string, number> = { celebi: 251, mew: 151, 'surfing-pikachu': 25 };
 
+	// svelte-ignore state_referenced_locally
+	let open = $state(!folded); // folded until wanted: the tiles are tall (unfolded inside the admin page's dialog)
 	let catalog = $state<Gift[]>([]);
 	let tab = $state<'items' | 'pokemon'>('items');
 	let gift = $state('');
@@ -62,11 +64,17 @@
 <section class="panel gifts" aria-labelledby="gifts-h{to ? '-one' : ''}">
 	<div class="head">
 		<h2 id="gifts-h{to ? '-one' : ''}" class="pixel">Mystery Gift</h2>
-		<div class="tabs" role="tablist" aria-label="Kind of gift">
-			<button type="button" role="tab" aria-selected={tab === 'items'} onclick={() => (tab = 'items')}>Items</button>
-			<button type="button" role="tab" aria-selected={tab === 'pokemon'} onclick={() => (tab = 'pokemon')}>Pokémon</button>
-		</div>
+		{#if open}
+			<div class="tabs" role="tablist" aria-label="Kind of gift">
+				<button type="button" role="tab" aria-selected={tab === 'items'} onclick={() => (tab = 'items')}>Items</button>
+				<button type="button" role="tab" aria-selected={tab === 'pokemon'} onclick={() => (tab = 'pokemon')}>Pokémon</button>
+			</div>
+		{/if}
+		{#if folded}<button type="button" class="fold" aria-expanded={open} aria-controls="gifts-body{to ? '-one' : ''}" onclick={() => (open = !open)}
+			>{open ? 'Close' : 'Send a gift'}</button
+		>{/if}
 	</div>
+	<div id="gifts-body{to ? '-one' : ''}" hidden={!open}>
 	<p class="hint">
 		{tab === 'items'
 			? 'Items land in the PC the next time they stand free in the overworld.'
@@ -105,6 +113,7 @@
 			<button class="primary go" disabled={!chosen}>{to ? 'Send' : 'Send to everyone'}</button>
 		</div>
 	</form>
+	</div>
 </section>
 
 <style>
@@ -117,6 +126,9 @@
 	}
 	.head h2 {
 		margin: 0;
+	}
+	.fold {
+		margin-left: auto;
 	}
 	.tabs {
 		display: inline-flex;

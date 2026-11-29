@@ -18,6 +18,7 @@ import org.springframework.session.events.SessionDestroyedEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -29,10 +30,12 @@ import org.springframework.web.socket.server.support.HttpSessionHandshakeInterce
  * /ws/events: everything that changes for everyone while people play, pushed to every open tab as one JSON text
  * message per event, {"type": ..., "data": ...}. Types: CHAT_MESSAGE, CHAT_DELETED, CHAT_REACTION, CHAT_CLEARED,
  * GAME_STATE, PROGRESS, ACHIEVEMENT_UNLOCKED, SCOREBOARD_CHANGED, LOBBY_CHANGED, LINK_CHALLENGE, LINK_SESSION,
- * PLAYER_RESET, ACCESS_REQUESTS, PRESENCE; GOD_MESSAGE to one player only. Server to browser only; anything the browser sends is ignored.
+ * PLAYER_RESET, ACCESS_REQUESTS, PRESENCE; GOD_MESSAGE to one player only. The browser sends only "alive".
  *
  * <p>Presence = who has a socket open, kept in memory (single instance). PRESENCE carries the list of viewers,
- * one entry per user however many tabs they have open.
+ * one entry per user however many tabs they have open. The browser sends "alive" every 25 s (a background tab too,
+ * throttled to once a minute); a socket with no message or pong for {@link #STALE_MS} is dropped: a phone that slept
+ * stops running the page but keeps its TCP connection open to the proxy.
  */
 @Component
 public class EventPublisher extends TextWebSocketHandler {
@@ -41,7 +44,10 @@ public class EventPublisher extends TextWebSocketHandler {
     private record Message(String type, Object data) {}
     private static final Logger log = LoggerFactory.getLogger(EventPublisher.class);
 
+    static final long STALE_MS = 90_000; // > a background tab's throttled timers (once a minute)
+
     private final Map<WebSocketSession, Stream> streams = new ConcurrentHashMap<>();
+    private final Map<WebSocketSession, Long> lastSeen = new ConcurrentHashMap<>();
     private final ObjectMapper json;
 
     public EventPublisher(ObjectMapper json) {
@@ -54,6 +60,7 @@ public class EventPublisher extends TextWebSocketHandler {
         var sessionId = (String) session.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME);
         // Sends come from many threads; a client that falls 5 s or 1 MB behind is dropped and reconnects.
         var socket = new ConcurrentWebSocketSessionDecorator(session, 5_000, 1 << 20);
+        lastSeen.put(session, System.currentTimeMillis());
         streams.put(session, new Stream(socket, CurrentUser.viewer(auth), CurrentUser.isAdmin(auth), sessionId));
         log.debug("Events socket opened for {} ({} open)", CurrentUser.id(auth), streams.size());
         publish("PRESENCE", viewers());
@@ -62,6 +69,16 @@ public class EventPublisher extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         drop(session);
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        lastSeen.put(session, System.currentTimeMillis());
+    }
+
+    @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+        lastSeen.put(session, System.currentTimeMillis());
     }
 
     /**
@@ -123,11 +140,19 @@ public class EventPublisher extends TextWebSocketHandler {
         });
     }
 
-    /** Keeps idle sockets alive through proxies, and a vanished tab fails the write and leaves presence. */
+    /** Keeps idle sockets alive through proxies; a vanished or silent tab fails the write or goes stale and leaves presence. */
     @Scheduled(fixedDelay = 15_000)
     void heartbeat() {
         var ping = new PingMessage();
-        streams.forEach((session, stream) -> write(session, stream, ping));
+        long stale = System.currentTimeMillis() - STALE_MS;
+        streams.forEach((session, stream) -> {
+            if (lastSeen.getOrDefault(session, 0L) < stale) {
+                ScreenWebSocketHandler.close(session, CloseStatus.SESSION_NOT_RELIABLE);
+                drop(session);
+            } else {
+                write(session, stream, ping);
+            }
+        });
     }
 
     private void write(WebSocketSession session, Stream stream, WebSocketMessage<?> message) {
@@ -140,6 +165,7 @@ public class EventPublisher extends TextWebSocketHandler {
     }
 
     private void drop(WebSocketSession session) {
+        lastSeen.remove(session);
         Stream gone = streams.remove(session);
         if (gone == null) return;
         log.debug("Events socket closed for {} ({} open)", gone.viewer().id(), streams.size());
