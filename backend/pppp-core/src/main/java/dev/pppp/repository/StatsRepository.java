@@ -10,7 +10,8 @@ import org.springframework.stereotype.Repository;
 /**
  * Totals and activity kept for the metrics. Redis hash "pibs:stats" (field -> running total: giftsSent,
  * giftsDelivered, accessAccepted, accessWaitSeconds, accessRejected); sets "pibs:active:{yyyy-mm-dd}" (UTC) of the
- * players who played that day, kept 40 days.
+ * players who played that day, kept 40 days; "pibs:weekly:{yyyy-mm-dd}" (that Sunday) the weekly report's JSON as it
+ * stood at 10:00 Amsterdam time, kept 60 days.
  */
 @Repository
 public class StatsRepository {
@@ -22,6 +23,17 @@ public class StatsRepository {
 
     public StatsRepository(StringRedisTemplate redis) {
         this.redis = redis;
+    }
+
+    private static final String WEEKLY = "pibs:weekly:";
+
+    public String weekly(java.time.LocalDate sunday) {
+        return redis.opsForValue().get(WEEKLY + sunday);
+    }
+
+    /** Stores the week's report unless one is there already (two requests at once). */
+    public void weekly(java.time.LocalDate sunday, String json) {
+        redis.opsForValue().setIfAbsent(WEEKLY + sunday, json, java.time.Duration.ofDays(60));
     }
 
     public void add(String field, long by) {

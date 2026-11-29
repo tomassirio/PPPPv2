@@ -8,7 +8,6 @@ import dev.pppp.repository.StatsRepository;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -17,7 +16,9 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 /**
- * The weekly report the browser shows on Sundays: this week (Monday 00:00 Amsterdam time to now) of the activity
+ * The weekly report the browser shows on Sundays: a snapshot taken at Sunday 10:00 Amsterdam time and served until the
+ * next Sunday 10:00 (pibs:weekly:{sunday}, made by the first request after it). It covers Monday 00:00 to that
+ * Sunday 10:00 of the activity
  * stream (pibs:events), the three Pibs who scored the most points in it, the week's totals and its rarest achievement;
  * players = active on any of those days (pibs:active:{date}).
  */
@@ -45,13 +46,34 @@ public class WeeklyReport {
         this.stains = stains;
     }
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
     public Report report() {
-        LocalDate monday = LocalDate.now(AMSTERDAM).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        long to = System.currentTimeMillis(), from = monday.atStartOfDay(AMSTERDAM).toInstant().toEpochMilli();
-        // ponytail: scans the whole stream (capped at ~10,000) per request; once a Sunday per player, cache if that shows.
-        List<ScoreEvent> week = repo.oldestFirst().stream().filter(e -> e.at() >= from).toList();
-        LocalDate today = LocalDate.now(ZoneOffset.UTC); // the active sets are by UTC day
-        int players = stats.active(monday.datesUntil((today.isBefore(monday) ? monday : today).plusDays(1)).toList()).size();
+        LocalDate sunday = lastSunday(java.time.ZonedDateTime.now(AMSTERDAM));
+        String kept = stats.weekly(sunday);
+        try {
+            if (kept != null) return JSON.readValue(kept, Report.class);
+            Report r = report(sunday);
+            stats.weekly(sunday, JSON.writeValueAsString(r));
+            return r;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("Weekly report JSON", e);
+        }
+    }
+
+    /** The Sunday whose 10:00 is the latest one at or before now. */
+    static LocalDate lastSunday(java.time.ZonedDateTime now) {
+        LocalDate sunday = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        return now.isBefore(sunday.atTime(10, 0).atZone(AMSTERDAM)) ? sunday.minusWeeks(1) : sunday;
+    }
+
+    private Report report(LocalDate sunday) {
+        LocalDate monday = sunday.minusDays(6);
+        long to = sunday.atTime(10, 0).atZone(AMSTERDAM).toInstant().toEpochMilli(),
+                from = monday.atStartOfDay(AMSTERDAM).toInstant().toEpochMilli();
+        // ponytail: scans the whole stream (capped at ~10,000) once a week; a late first request may miss old events.
+        List<ScoreEvent> week = repo.oldestFirst().stream().filter(e -> e.at() >= from && e.at() < to).toList();
+        int players = stats.active(monday.datesUntil(sunday.plusDays(1)).toList()).size(); // UTC days, near enough
         return build(week, stains.blackouts(from, to), from, to, players);
     }
 

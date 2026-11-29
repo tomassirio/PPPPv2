@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class WeeklyReportTest {
     @Test
-    void ranksByPointsAndCountsTheWeek() {
+    void ranksByPointsAndCountsTheWeek() throws Exception {
         var r = WeeklyReport.build(List.of(
                 new ScoreEvent("a", "CAUGHT", "Pidgey", 5, 1),
                 new ScoreEvent("b", "BADGE", "Zephyr", 50, 2),
@@ -28,5 +28,18 @@ class WeeklyReportTest {
         assertEquals(3, r.totals().get("blackouts"));
         assertEquals(new WeeklyReport.Count("a", 2), r.mostBlackouts());
         assertEquals(new WeeklyReport.Count("Leader Whitney's Miltank", 2), r.deadliest());
+        var json = new com.fasterxml.jackson.databind.ObjectMapper(); // kept in Redis as JSON
+        assertEquals(r, json.readValue(json.writeValueAsString(r), WeeklyReport.Report.class));
+    }
+
+    @Test
+    void theSnapshotIsSundayAtTen() {
+        var z = WeeklyReport.AMSTERDAM;
+        assertEquals(java.time.LocalDate.of(2026, 11, 22),
+                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 9, 59, 0, 0, z)));
+        assertEquals(java.time.LocalDate.of(2026, 11, 29),
+                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 10, 0, 0, 0, z)));
+        assertEquals(java.time.LocalDate.of(2026, 11, 29),
+                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 12, 5, 23, 0, 0, 0, z)));
     }
 }

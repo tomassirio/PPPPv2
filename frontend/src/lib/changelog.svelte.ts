@@ -13,7 +13,9 @@ export const CHANGELOG: Release[] = [
 			'Full screen on computers: the button next to the volume, or F (change it in Settings → Keyboard).',
 			'Phones held sideways: the game fills the height in its own shape, Link cable, Your run, Scores, Activity and Chat each get their own panel, and one strip of your choice shows in the top-left corner (Settings).',
 			'"N online" now says who is Idle: their tab is open but their Game Boy is paused.',
-			'Icons in the account menu, and this changelog.'
+			'Icons in the account menu, and this changelog.',
+			'The weekly report is taken on Sunday at 10:00 and stays the same until the next Sunday.',
+			'Saving is as quick as healing: "Save?", then "Saving...".'
 		]
 	},
 	{
