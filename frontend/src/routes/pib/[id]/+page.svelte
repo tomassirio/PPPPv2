@@ -1603,6 +1603,7 @@
 	}
 	/* Wide screens: the row is name, every ball, bar, count; the card picked opens under it. */
 	.shelves.wide .shelf-h {
+		box-sizing: border-box; /* a div here, not a button: its padding would add to width 100% and clip the count */
 		grid-template-columns: 120px minmax(0, 1fr) 64px auto;
 		cursor: default;
 		padding: 8px 12px;
