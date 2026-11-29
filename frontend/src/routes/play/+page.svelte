@@ -13,6 +13,7 @@
 	import Coach from '#lib/components/Coach.svelte';
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import DailyRewards from '#lib/components/DailyRewards.svelte';
+	import Printout from '#lib/components/Printout.svelte';
 	import WeeklyReport from '#lib/components/WeeklyReport.svelte';
 	import FullscreenToggle from '#lib/components/FullscreenToggle.svelte';
 	import { offer, tip, TOUR } from '#lib/tour.svelte.ts';
@@ -523,6 +524,7 @@
 	<Coach />
 	<NoteComposer />
 	<DailyRewards />
+	<Printout />
 	<WeeklyReport />
 {:else if loadFailed}
 	<section class="load-error" role="alert">

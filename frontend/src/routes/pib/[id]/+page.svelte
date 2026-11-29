@@ -12,6 +12,8 @@
 	import KindIcon from '#lib/components/KindIcon.svelte';
 	import CableClubLocked from '#lib/components/CableClubLocked.svelte';
 	import { page } from '$app/state';
+	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import Activity from '#lib/components/Activity.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import RarityBall from '#lib/components/RarityBall.svelte';
@@ -43,6 +45,7 @@
 		versionOf,
 		type CatalogueEntry,
 		type Profile,
+		type ShownAchievement,
 		type ScoreRow } from '#lib/play.ts';
 	import { nameOf } from '#lib/pictures.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -104,6 +107,76 @@
 		{ id: 'recent', label: 'Recent' }
 	] as const;
 	let tab = $state<(typeof TABS)[number]['id']>(page.url.searchParams.has('ach') ? 'achievements' : 'overview');
+	// Phones: a sideways drag on the panel moves it; a third of its width or a flick goes to the next/previous tab
+	// (no loop: the ends only give a little). Not from text fields or anything that scrolls sideways itself.
+	let panelEl = $state<HTMLElement>();
+	let swipe: { x: number; y: number; t: number; lock?: 'x' | 'y'; dx: number } | null = null;
+	function scrollsX(t: Element) {
+		for (let el: Element | null = t; el && el !== panelEl; el = el.parentElement) {
+			const o = getComputedStyle(el).overflowX;
+			if ((o === 'auto' || o === 'scroll') && el.scrollWidth > el.clientWidth + 1) return true;
+		}
+		return false;
+	}
+	function swipeStart(e: TouchEvent) {
+		swipe = null;
+		const t = e.target as Element;
+		if (e.touches.length !== 1 || t.closest('input, textarea, select, dialog') || scrollsX(t)) return;
+		swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, dx: 0 };
+	}
+	function swipeMove(e: TouchEvent) {
+		const d = swipe;
+		if (!d || d.lock === 'y' || !panelEl) return;
+		const dx = e.touches[0].clientX - d.x, dy = e.touches[0].clientY - d.y;
+		if (!d.lock) {
+			if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+			d.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+			if (d.lock === 'y') return;
+			document.documentElement.style.overflowX = 'clip'; // the moving panel never scrolls the page sideways
+		}
+		const i = TABS.findIndex((x) => x.id === tab);
+		const edge = (dx > 0 && i === 0) || (dx < 0 && i === TABS.length - 1);
+		d.dx = edge ? dx / 3 : dx;
+		panelEl.style.transition = '';
+		panelEl.style.translate = `${d.dx}px 0`;
+	}
+	function swipeEnd(e: TouchEvent) {
+		const d = swipe;
+		swipe = null;
+		const el = panelEl;
+		if (!d || d.lock !== 'x' || !el) return;
+		const w = el.offsetWidth;
+		const i = TABS.findIndex((x) => x.id === tab), next = TABS[i + (d.dx < 0 ? 1 : -1)];
+		const go = !!next && (Math.abs(d.dx) > w / 3 || (Math.abs(d.dx) > 40 && e.timeStamp - d.t < 250));
+		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const sign = d.dx < 0 ? -1 : 1;
+		const slide = (to: number) => {
+			el.style.transition = calm ? '' : 'translate 0.18s ease-out';
+			el.style.translate = `${to}px 0`;
+		};
+		const done = () => {
+			el.removeAttribute('style');
+			document.documentElement.style.overflowX = '';
+		};
+		if (!go) {
+			slide(0);
+			return void setTimeout(done, calm ? 0 : 180);
+		}
+		slide(sign * w);
+		setTimeout(
+			async () => {
+				tab = next.id;
+				await tick();
+				// the new tab comes in from the other side
+				el.style.transition = '';
+				el.style.translate = `${-sign * w}px 0`;
+				el.getBoundingClientRect();
+				slide(0);
+				setTimeout(done, calm ? 0 : 180);
+			},
+			calm ? 0 : 180
+		);
+	}
 	// A rarity tier picked in the legend shows only that tier's achievements; picking it again shows all.
 	let tierFilter = $state<string | null>(null);
 	// No pages and no endless list: one row per category (its count and a bar); the open one shows its achievements
@@ -112,6 +185,25 @@
 	let openCat = $state<string | null>(null);
 	let achPeek = $state<string | null>(null);
 	const shownAch = $derived(tierFilter ? achievements.filter((a) => a.rarity === tierFilter) : achievements);
+	// Wide screens show every category's balls in its row (MediaQuery: the phones' breakpoint).
+	const wide = new MediaQuery('min-width: 761px');
+	// The locked ones closest to done (they count up and are not hidden), for the "Next up" strip.
+	const nextUp = $derived(
+		shownAch
+			.filter((a) => progressPct(a) != null && (a.progress ?? 0) > 0)
+			.sort((x, y) => (progressPct(y) ?? 0) - (progressPct(x) ?? 0))
+			.slice(0, 4)
+	);
+	/** Shows a's card in its category (picking it again hides it); from Next up, scrolled into view. */
+	function pick(c: string, id: string, reveal = false) {
+		if (!reveal && openCat === c && achPeek === id) return void (achPeek = null);
+		openCat = c;
+		achPeek = id;
+		if (reveal)
+			requestAnimationFrame(() =>
+				document.getElementById(`ach-${id}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+			);
+	}
 	// ?ach=<name> (from an activity entry): that achievement's page, scrolled to and ringed for a moment.
 	const spotlight = $derived(page.url.searchParams.get('ach'));
 	let spotted = $state<string | null>(null);
@@ -239,6 +331,44 @@
 			</div>
 		</section>
 
+		{#snippet ball(a: ShownAchievement, c: string, size: number)}
+			{@const pct = progressPct(a)}
+			<button
+				type="button"
+				id="ach-{a.id}"
+				class:on={achPeek === a.id}
+				class:locked={!a.unlocked}
+				class:spot={spotted === a.id}
+				title={size < 30 ? (a.name ?? '???') : undefined}
+				aria-label="{a.name ?? 'Hidden achievement'}, {a.rarity}, {a.unlocked ? 'unlocked' : pct != null ? `locked, ${pct}% there` : 'locked'}"
+				onclick={() => pick(c, a.id)}
+				><span class="ring" class:going={pct != null} style:--p="{pct ?? 0}%" style:--c="var(--r-{a.rarity ?? 'common'})"
+					><RarityBall rarity={a.rarity} locked={!a.unlocked} {size} /></span
+				>{#if size >= 30}<span class="tn">{a.name ?? '???'}</span>{/if}</button
+			>
+		{/snippet}
+		{#snippet card(pk: ShownAchievement | undefined)}
+			{@const pct = pk ? progressPct(pk) : null}
+			<div class="peek slot {pk?.rarity ?? 'common'}" class:empty={!pk} role="status">
+				{#if pk}
+					<div class="between">
+						<b>{pk.name ?? '???'}</b>
+						<span class="xs">{pk.unlocked ? 'Unlocked' : 'Locked'} · {pk.points} pts</span>
+					</div>
+					<span class="muted small">{pk.description ?? 'A secret, until someone unlocks it.'}</span>
+					{#if pct != null && pk.progress != null && pk.goal != null}
+						<div class="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax={pk.goal} aria-valuenow={pk.progress}>
+							<span class="track"><b style:width="{pct}%"></b></span>
+							<span class="count"><b>{pk.progress.toLocaleString('en')}</b> / {pk.goal.toLocaleString('en')}</span>
+						</div>
+						<span class="muted xs">{pct}% there · {(pk.goal - pk.progress).toLocaleString('en')} to go</span>
+					{/if}
+				{:else}
+					<span class="muted small">Pick one to see what it takes.</span>
+				{/if}
+			</div>
+		{/snippet}
+
 		<div class="tabs" role="tablist" aria-label="Profile">
 			{#each TABS as t (t.id)}
 				<button type="button" role="tab" id="tab-{t.id}" aria-selected={tab === t.id} aria-controls="panel-{t.id}" class:on={tab === t.id} onclick={() => (tab = t.id)}
@@ -247,7 +377,18 @@
 			{/each}
 		</div>
 
-		<div class="tabpanel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
+		<div
+			class="tabpanel"
+			role="tabpanel"
+			id="panel-{tab}"
+			aria-labelledby="tab-{tab}"
+			tabindex="-1"
+			bind:this={panelEl}
+			ontouchstart={swipeStart}
+			ontouchmove={swipeMove}
+			ontouchend={swipeEnd}
+			ontouchcancel={swipeEnd}
+		>
 			{#if tab === 'overview'}
 				<div class="grid fill">
 					<div class="col">
@@ -452,12 +593,47 @@
 								</li>
 							{/each}
 						</ul>
-							<ul class="shelves">
-								{#each categories as c (c)}
-									{@const inCat = shownAch.filter((x) => (x.category ?? 'Other') === c)}
-									{@const done = inCat.filter((x) => x.unlocked).length}
-									{#if inCat.length}
-										<li class="shelf" class:open={openCat === c}>
+						{#if nextUp.length}
+							<div class="next-up">
+								<h3 class="xs muted">Next up</h3>
+								<ul>
+									{#each nextUp as n (n.id)}
+										{@const pct = progressPct(n) ?? 0}
+										<li>
+											<button type="button" class="nu {n.rarity ?? 'common'}" onclick={() => pick(n.category ?? 'Other', n.id, true)}>
+												<span class="ring going" style:--p="{pct}%" style:--c="var(--r-{n.rarity ?? 'common'})"><RarityBall rarity={n.rarity} locked size={22} /></span>
+												<span class="nu-t">
+													<b>{n.name}</b>
+													<span class="nu-bar" aria-hidden="true"><b style:width="{pct}%"></b></span>
+													<span class="muted xs">{n.progress?.toLocaleString('en')} / {n.goal?.toLocaleString('en')}</span>
+												</span>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+						<ul class="shelves" class:wide={wide.current}>
+							{#each categories as c (c)}
+								{@const inCat = shownAch.filter((x) => (x.category ?? 'Other') === c)}
+								{@const done = inCat.filter((x) => x.unlocked).length}
+								{@const pk = openCat === c ? inCat.find((x) => x.id === achPeek) : undefined}
+								{#if inCat.length}
+									<li class="shelf" class:open={openCat === c}>
+										{#if wide.current}
+											<!-- Wide screens: every ball in its row, always; the one picked shows its card under the row. -->
+											<div class="shelf-h">
+												<b>{c}</b>
+												<ul class="mini" aria-label={c}>
+													{#each inCat as a (a.id)}
+														<li>{@render ball(a, c, 26)}</li>
+													{/each}
+												</ul>
+												<span class="sbar" aria-hidden="true"><b style:width="{(done * 100) / inCat.length}%"></b></span>
+												<span class="muted xs">{done} of {inCat.length}</span>
+											</div>
+											{#if pk}{@render card(pk)}{/if}
+										{:else}
 											<button
 												type="button"
 												class="shelf-h"
@@ -477,40 +653,17 @@
 											{#if openCat === c}
 												<ul class="trophies">
 													{#each inCat as a (a.id)}
-														<li>
-															<button
-																type="button"
-																id="ach-{a.id}"
-																class:on={achPeek === a.id}
-																class:locked={!a.unlocked}
-																class:spot={spotted === a.id}
-																aria-label="{a.name ?? 'Hidden achievement'}, {a.rarity}, {a.unlocked ? 'unlocked' : 'locked'}"
-																onclick={() => (achPeek = achPeek === a.id ? null : a.id)}
-																><RarityBall rarity={a.rarity} locked={!a.unlocked} size={30} /><span class="tn">{a.name ?? '???'}</span></button
-															>
-														</li>
+														<li>{@render ball(a, c, 30)}</li>
 													{/each}
 												</ul>
-												{@const pk = inCat.find((x) => x.id === achPeek)}
-												{@const pct = pk ? progressPct(pk) : null}
 												<!-- Always there while the category is open, so picking a ball never resizes it. -->
-												<div class="peek slot {pk?.rarity ?? 'common'}" class:empty={!pk} role="status">
-													{#if pk}
-														<div class="between">
-															<b>{pk.name ?? '???'}</b>
-															<span class="xs">{pk.unlocked ? 'Unlocked' : 'Locked'} · {pk.points} pts</span>
-														</div>
-														<span class="muted small">{pk.description ?? 'A secret, until someone unlocks it.'}</span>
-														{#if pct != null}<span class="muted xs">{pct}% · {pk.progress} of {pk.goal}</span>{/if}
-													{:else}
-														<span class="muted small">Pick one to see what it takes.</span>
-													{/if}
-												</div>
+												{@render card(pk)}
 											{/if}
-										</li>
-									{/if}
-								{/each}
-							</ul>
+										{/if}
+									</li>
+								{/if}
+							{/each}
+						</ul>
 					{:else}
 						<p class="muted small">No achievements to show.</p>
 					{/if}
@@ -1402,6 +1555,168 @@
 	.trophies button.on {
 		border-color: var(--accent-text);
 		background: var(--accent-tint);
+	}
+	/* A locked ball that counts up: a ring around it filled as far as the player got, in its rarity's colour. */
+	.ring {
+		position: relative;
+		display: grid;
+		place-items: center;
+		padding: 4px;
+		border-radius: 50%;
+	}
+	.ring.going::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		background: conic-gradient(var(--c) var(--p), var(--border) 0);
+		mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+	}
+	.prog {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 4px;
+	}
+	.prog .track {
+		flex: 1;
+		height: 8px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.prog .track b {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--c);
+	}
+	.prog .count {
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.prog .count b {
+		color: var(--text);
+		font-size: 15px;
+	}
+	/* Wide screens: the row is name, every ball, bar, count; the card picked opens under it. */
+	.shelves.wide .shelf-h {
+		box-sizing: border-box; /* a div here, not a button: its padding would add to width 100% and clip the count */
+		grid-template-columns: 120px minmax(0, 1fr) 64px auto;
+		cursor: default;
+		padding: 8px 12px;
+	}
+	.mini {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px;
+	}
+	.mini button {
+		display: grid;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: 50%;
+		background: none;
+		cursor: pointer;
+		transition: scale 0.1s;
+	}
+	.mini button:hover {
+		scale: 1.15;
+	}
+	.mini button.on {
+		border-color: var(--accent-text);
+		background: var(--accent-tint);
+	}
+	.mini button.spot {
+		outline: 2px solid var(--accent-text);
+	}
+	.mini button:focus-visible {
+		outline: 3px solid var(--accent-text);
+	}
+	.shelves.wide .peek.slot {
+		min-height: 0;
+	}
+	/* The locked ones closest to done. */
+	.next-up {
+		margin: 4px 0 12px;
+	}
+	.next-up h3 {
+		margin: 0 0 6px;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		font-weight: 700;
+	}
+	.next-up ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		gap: 8px;
+	}
+	.nu {
+		--c: var(--r-common);
+		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 10px;
+		border: 1px solid var(--border);
+		border-left: 3px solid var(--c);
+		border-radius: 10px;
+		background: var(--sunk);
+		color: var(--text);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.nu.uncommon {
+		--c: var(--r-uncommon);
+	}
+	.nu.rare {
+		--c: var(--r-rare);
+	}
+	.nu.epic {
+		--c: var(--r-epic);
+	}
+	.nu.legendary {
+		--c: var(--r-legendary);
+	}
+	.nu:hover {
+		border-color: color-mix(in srgb, var(--c) 60%, var(--border));
+	}
+	.nu:focus-visible {
+		outline: 3px solid var(--accent-text);
+		outline-offset: 2px;
+	}
+	.nu-t {
+		min-width: 0;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		font-size: 13px;
+	}
+	.nu-t > b {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.nu-bar {
+		height: 4px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.nu-bar b {
+		display: block;
+		height: 100%;
+		background: var(--c);
 	}
 	.trophies button.locked .tn {
 		color: var(--muted);

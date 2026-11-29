@@ -3,8 +3,8 @@ package dev.pppp.model;
 import java.util.List;
 
 /**
- * GET /players/{userId}/profile. achievements: the whole catalogue for this player; progress/goal only where the
- * stored data counts towards it (Pokédex caught, Kanto badges, eggs hatched, link partners), else null. A locked
+ * GET /players/{userId}/profile. achievements: the whole catalogue for this player; progress/goal for the ones that
+ * count up (Achievements.progress, stored as pibs:trainer field "counts" at each confirmed reading), else null. A locked
  * legendary is hidden: name and description null (Achievement#seenBy). stats: trades received over the link cable
  * and the save's link battle record. recent: their newest activity feed entries (the PROGRESS events), max 10.
  * pin: where they are on the Pokégear town map (the location's hover), null when unknown.

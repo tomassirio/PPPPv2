@@ -71,6 +71,15 @@ final class SameBoy {
     /** Link cable bits this console clocked so far (a diagnostic). */
     static native long serialBits(long h);
 
+    /** The Game Boy Printer's paper since the last call (rows of 160 pixels, 0xRRGGBB), emptied; null when none. */
+    static native int[] paper(long h);
+
+    /** True while the Game Boy Printer is still printing the last print command it got. */
+    static native boolean printing(long h);
+
+    /** Serial transfers the game has started while the printer was plugged in (it is still sending a job's data). */
+    static native long transfers(long h);
+
     /** The last frame, 160x144 0xRRGGBB. */
     static native void pixels(long h, int[] out);
 

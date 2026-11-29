@@ -338,6 +338,81 @@ public final class Achievements {
                 s.party().stream().allMatch(m -> m.type1() == t || m.type2() == t));
     }
 
+    /** How far a reading is towards an achievement that counts up: count(moment) of goal. */
+    private record Count(int goal, java.util.function.ToIntFunction<Moment> count) {}
+
+    private static final Map<String, Count> COUNTS = new LinkedHashMap<>();
+
+    private static void count(String id, int goal, java.util.function.ToIntFunction<Gen2Save> now) {
+        COUNTS.put(id, new Count(goal, m -> now.applyAsInt(m.now())));
+    }
+
+    private static int owned(Gen2Save s, int... dex) {
+        return (int) Arrays.stream(dex).filter(s::owns).count();
+    }
+
+    private static int held(Gen2Save s, int... items) {
+        return (int) Arrays.stream(items).filter(s.items()::contains).count();
+    }
+
+    private static int maxLevel(Gen2Save s) {
+        return s.party().stream().mapToInt(Gen2Save.Mon::level).max().orElse(0);
+    }
+
+    static {
+        // The goals are the rules' own numbers above.
+        count("back-to-kanto", 8, s -> Integer.bitCount(s.kantoBadges() & 0xFF));
+        count("ten-time-champion", TEN_TIME_CHAMPION, Gen2Save::hallOfFame);
+        count("rookie", 25, s -> s.caught().cardinality());
+        count("field-researcher", 50, s -> s.caught().cardinality());
+        count("dex-holder", 100, s -> s.caught().cardinality());
+        count("grand-collector", GSC_OBTAINABLE.length, s -> owned(s, GSC_OBTAINABLE));
+        count("eevee-family", 5, s -> owned(s, 134, 135, 136, 196, 197));
+        count("baby-boom", 8, s -> owned(s, 172, 173, 174, 175, 236, 238, 239, 240));
+        count("tyrogue-trio", 3, s -> owned(s, 106, 107, 237));
+        count("three-beasts", 3, s -> owned(s, 243, 244, 245));
+        count("johto-friends", 3, s -> owned(s, 154, 157, 160));
+        count("growing-up", 30, Achievements::maxLevel);
+        count("level-up", 50, Achievements::maxLevel);
+        count("centurion", 100, Achievements::maxLevel);
+        count("full-house", 6, s -> (int) s.party().stream().filter(m -> m.level() >= 100).count());
+        count("best-friends", MAX_HAPPINESS, s -> hatchedSlots(s).mapToInt(Slot::happiness).max().orElse(0));
+        count("wingspan", 2, s -> held(s, RAINBOW_WING, SILVER_WING));
+        count("full-kit", 7, Gen2Save::hms);
+        count("stone-collector", STONES.length, s -> held(s, STONES));
+        count("angler", 3, s -> held(s, OLD_ROD, GOOD_ROD, SUPER_ROD));
+        count("tm-hoarder", TM_HOARDER, Gen2Save::tms);
+        count("moms-savings", MOMS_SAVINGS, Gen2Save::momsMoney);
+        count("kurts-collection", APRICORN_BALLS.length, s -> held(s, APRICORN_BALLS));
+        count("millionaire", MAX_MONEY, Gen2Save::money);
+        count("unown-scholar", 26, Gen2Save::unownForms);
+        count("high-roller", 9999, Gen2Save::coins);
+        count("puzzle-master", 4, s -> Integer.bitCount(s.unownPuzzles() & ALL_UNOWN_PUZZLES));
+        count("week-of-siblings", SIBLING_GIFTS.length, s -> (int) Arrays.stream(SIBLING_GIFTS).filter(s.flags()::contains).count());
+        COUNTS.put("card-collector", new Count(PHONE_NUMBERS.size(), m -> {
+            Set<Integer> all = phoneNumbers(m.now().crystal());
+            return (int) m.log().contacts().stream().filter(all::contains).count();
+        }));
+        COUNTS.put("breeder", new Count(BREEDER, m -> m.log().hatched()));
+        COUNTS.put("social-butterfly", new Count(SOCIAL_BUTTERFLY, m -> m.log().partners().size()));
+        COUNTS.put("trader", new Count(TRADER, m -> m.log().trades()));
+        COUNTS.put("colosseum-regular", new Count(COLOSSEUM_REGULAR, m -> m.log().linkWins()));
+    }
+
+    /** id -> how far this moment is (capped at the goal), for every achievement that counts up. */
+    static Map<String, Integer> progress(Moment m) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        COUNTS.forEach((id, c) -> out.put(id, Math.min(c.goal(), Math.max(0, c.count().applyAsInt(m)))));
+        return out;
+    }
+
+    /** The count an achievement needs, or null when it does not count up. Crystal's Card Collector needs Buena too. */
+    public static Integer goal(String id, boolean crystal) {
+        if ("card-collector".equals(id)) return phoneNumbers(crystal).size();
+        Count c = COUNTS.get(id);
+        return c == null ? null : c.goal();
+    }
+
     /** The whole catalogue, locked. */
     public static List<Achievement> catalogue() {
         return RULES.values().stream().map(Rule::achievement).toList();

@@ -201,6 +201,20 @@ public class EmulatorHost {
         return call(() -> SameBoy.serialBits(h));
     }
 
+    /**
+     * What the Game Boy Printer (plugged in whenever no link cable is) printed since the last call: rows of 160
+     * pixels, 0xRRGGBB, margins as white rows, and whether it is still printing.
+     */
+    public Paper takePaper() {
+        return call(() -> new Paper(SameBoy.paper(h), SameBoy.printing(h), SameBoy.transfers(h)));
+    }
+
+    /**
+     * pixels: new rows (null when none); printing: the printer is still busy with the last print command; transfers:
+     * serial transfers the game has started so far (a change: it is still sending).
+     */
+    public record Paper(int[] pixels, boolean printing, long transfers) {}
+
     /** Pulls the link cable if plugged, flushes the battery save, then stops the emulator thread. */
     public void powerOff() {
         unlink(this); // before taking the monitor: unlinking runs on the driver's thread

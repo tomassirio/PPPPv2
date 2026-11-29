@@ -642,6 +642,16 @@ public class PlayerConsoles {
         if (c != null) c.host().patchRom(bytes);
     }
 
+    /** What the player's Game Boy Printer printed since the last call (EmulatorHost.takePaper); null when not in memory. */
+    public dev.pppp.emulator.EmulatorHost.Paper takePaper(String userId) {
+        Console c = consoles.get(userId);
+        try {
+            return c == null ? null : c.host().takePaper();
+        } catch (IllegalStateException e) {
+            return null;
+        }
+    }
+
     public <T> T withBus(String userId, Function<Bus, T> task) {
         Console c = consoles.get(userId);
         try {
