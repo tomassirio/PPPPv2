@@ -83,7 +83,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Short receptionists (`PokecenterDig.shortReceptionists`): "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
   "Would you like to ...?" (the intro's yesorno + iffalse become an sjump), then "Please save your game." (Yes/No kept).
   Short nurse (`PokecenterDig.shortNurse`, all three games): no greeting, "Heal?" (Yes/No), "Healing...", no "fully
-  healed" line, then her goodbye (`NurseTest` on data/'s ROMs). Short save (`PokecenterDig.shortSave`): the Start
+  healed" line, then her goodbye (`NurseTest` on data/'s ROMs). Short field moves (`PokecenterDig.shortFieldMoves`): "Surf?", "Cut?",
+  "Strength?", "Whirlpool?", "Headbutt?", "Rock Smash?", "Waterfall?" (Yes/No kept); the "<MON> used X!" lines and
+  "can move boulders" say nothing (text_ram -> text_end), Surf's/Waterfall's waitbutton jumped past. Bill's PC:
+  "Change box and save?" (`shortBoxChange`). Short save (`PokecenterDig.shortSave`): the Start
   menu's "Save?" (Yes/No) and "Saving..."; "<PLAYER> saved the game." stays.
   Pictures: sameboy_jni.c copies the frame at vblank (`frame`) and hands out only that; linked consoles run past their
   vblank while the peer catches up and draw every frame (half-drawn frames showed as torn or doubled screens).

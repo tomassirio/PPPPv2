@@ -47,6 +47,41 @@ class NurseTest {
                         str(PokecenterDig.text("SAVING", 0x75, " DON")));
     }
 
+    @ParameterizedTest(allowZeroInvocations = true)
+    @MethodSource("roms")
+    void fieldMovesAskInOneWord(Path file) throws Exception {
+        byte[] rom = Files.readAllBytes(file);
+        assumeTrue(PokecenterDig.game(rom).isPresent(), "not Gold, Silver or Crystal");
+        byte[] out = PokecenterDig.patch(rom);
+        String s = str(out);
+        for (String ask : new String[] {"Surf?", "Cut?", "Strength?", "Whirlpool?", "Headbutt?", "Rock Smash?", "Waterfall?"}) {
+            assertThat(s).contains(str(PokecenterDig.text(ask, 0x57)));
+        }
+        assertThat(s).doesNotContain(str(PokecenterDig.text("The water is calm.")), str(PokecenterDig.text("This rock looks")),
+                str(PokecenterDig.text("A whirlpool is in")), str(PokecenterDig.text("Do you want to use", 0x4F, "WATERFALL?")));
+        for (Object[] used : PokecenterDig.USED_TEXTS) {
+            int at = PokecenterDig.usedText(rom, used);
+            assertThat(at).as("found in the original").isNotNegative();
+            assertThat(out[at]).as("says nothing").isEqualTo((byte) 0x50);
+        }
+        for (Object[] waits : new Object[][] {PokecenterDig.USED_TEXTS[1], PokecenterDig.USED_TEXTS[2]}) { // Surf, Waterfall
+            int at = PokecenterDig.usedText(rom, waits);
+            int wait = PokecenterDig.waitsAfter(rom, at);
+            assertThat(wait).as("writetext; waitbutton in the original").isNotNegative();
+            assertThat(out[wait]).as("jumped past").isEqualTo((byte) 0x03);
+            assertThat((out[wait + 1] & 0xFF | (out[wait + 2] & 0xFF) << 8)).isEqualTo((wait + 4) % 0x4000 + 0x4000);
+        }
+    }
+
+    @ParameterizedTest(allowZeroInvocations = true)
+    @MethodSource("roms")
+    void changingBoxAsksShort(Path file) throws Exception {
+        byte[] rom = Files.readAllBytes(file);
+        assumeTrue(PokecenterDig.game(rom).isPresent(), "not Gold, Silver or Crystal");
+        assertThat(str(PokecenterDig.patch(rom))).contains(str(PokecenterDig.text("Change box and", 0x4F, "save?", 0x57)))
+                .doesNotContain(str(PokecenterDig.text("When you change a")));
+    }
+
     private static String str(byte[] b) {
         return new String(b, StandardCharsets.ISO_8859_1);
     }
