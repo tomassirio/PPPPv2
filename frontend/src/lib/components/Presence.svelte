@@ -1,4 +1,4 @@
-<!-- "N online" in the top bar; hover, focus or tap shows who. Live via PRESENCE events. A green dot: their Game Boy
+<!-- "N online" in the top bar; hover, focus or tap shows who, each row a link to their profile. Live via PRESENCE events. A green dot: their Game Boy
      is running (the scoreboard's online); yellow "Idle": a tab open but the console paused (away, or another page). -->
 <script lang="ts">
 	import { initialsOf } from '#lib/pictures.svelte.ts';
@@ -50,6 +50,7 @@
 	<ul id="presence-list" aria-label="Connected players">
 		{#each viewers as v (v.id)}
 			<li>
+				<a href="/pib/{encodeURIComponent(v.id)}" onclick={() => (open = false)}>
 				{#if v.picture && !broken.has(v.id)}
 					<img src={v.picture} alt="" referrerpolicy="no-referrer" onerror={() => (broken = new Set(broken).add(v.id))} />
 				{:else}
@@ -57,6 +58,7 @@
 				{/if}
 				<span class="name"><Name user={v.id} /></span>
 				{#if playing.has(v.id)}<span class="state on" title="Playing">●</span>{:else}<span class="state idle" title="Tab open, Game Boy paused">Idle</span>{/if}
+				</a>
 			</li>
 		{:else}
 			<li class="empty">Nobody yet</li>
@@ -151,11 +153,27 @@
 		color: #d9a514;
 	}
 	li {
+		font-size: 14px;
+	}
+	li.empty {
+		padding: 6px 8px;
+	}
+	/* The whole row opens their profile. */
+	a {
 		display: flex;
 		align-items: center;
 		gap: 10px;
 		padding: 6px 8px;
-		font-size: 14px;
+		border-radius: 8px;
+		color: inherit;
+		text-decoration: none;
+	}
+	a:hover {
+		background: color-mix(in srgb, var(--text) 8%, transparent);
+	}
+	a:focus-visible {
+		outline: 2px solid var(--accent, currentColor);
+		outline-offset: -2px;
 	}
 	img,
 	.initials {
