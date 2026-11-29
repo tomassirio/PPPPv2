@@ -689,7 +689,8 @@ public class ProgressTracker {
         Map<String, Integer> done = counts.computeIfAbsent(userId, repo::counts);
         List<PlayerProfile.Entry> entries = Achievements.catalogue().stream().map(c -> c.seenBy(a.get(c.id()))).map(x -> {
             Integer goal = x.hidden() ? null : Achievements.goal(x.id(), row.game() != null && row.game().toLowerCase().contains("crystal"));
-            Integer stored = done.get(x.id());
+            // The Pokédex counts are the scoreboard's caught count, the one shown everywhere else.
+            Integer stored = Set.of("rookie", "field-researcher", "dex-holder").contains(x.id()) ? row.caught() : done.get(x.id());
             Integer progress = goal == null ? null : Math.min(goal, stored != null ? stored : switch (x.id()) {
                 // before the first reading that stored counts: what the scoreboard and the log already know
                 case "back-to-kanto" -> Integer.bitCount(card.kantoBadges());
@@ -697,7 +698,6 @@ public class ProgressTracker {
                 case "social-butterfly" -> log.partners().size();
                 case "trader" -> log.trades();
                 case "colosseum-regular" -> log.linkWins();
-                case "rookie", "field-researcher", "dex-holder" -> row.caught();
                 default -> 0;
             });
             return new PlayerProfile.Entry(x.id(), x.category(), x.name(), x.description(), x.points(), x.rarity(),

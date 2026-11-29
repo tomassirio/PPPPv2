@@ -26,6 +26,8 @@ typedef struct Console {
     long long linkedAt;   /* ticks when the cable went in */
     long long bits;       /* link cable bits this console clocked, for diagnostics */
     int sampleRate;
+    uint32_t *paper;      /* Game Boy Printer output not yet taken: rows of 160 pixels, margins as white rows */
+    int paperRows;
 } Console;
 
 static Console *of(jlong handle) { return (Console *) (intptr_t) handle; }
@@ -58,6 +60,29 @@ static bool bitEnd(GB_gameboy_t *gb) {
     return in;
 }
 
+// The Game Boy Printer, SameBoy's own, plugged in whenever no link cable is: each print command's image (with its
+// margins as white rows) is appended to the console's paper until pixels are taken (paper()).
+static void printed(GB_gameboy_t *gb, uint32_t *image, uint8_t height, uint8_t top, uint8_t bottom, uint8_t exposure) {
+    Console *c = GB_get_user_data(gb);
+    int rows = top + height + bottom;
+    if (!rows || c->paperRows + rows > 160 * 16) return; /* ~a long receipt at most; anything past is dropped */
+    uint32_t *more = realloc(c->paper, sizeof(uint32_t) * WIDTH * (c->paperRows + rows));
+    if (!more) return;
+    c->paper = more;
+    uint32_t *at = more + WIDTH * c->paperRows;
+    for (int i = 0; i < WIDTH * rows; i++) at[i] = 0xFFFFFF;
+    memcpy(at + WIDTH * top, image, sizeof(uint32_t) * WIDTH * height);
+    c->paperRows += rows;
+}
+
+static void printerIn(Console *c) { GB_connect_printer(c->gb, printed, NULL); }
+
+static void cableIn(Console *c) {
+    GB_disconnect_serial(c->gb);
+    GB_set_serial_transfer_bit_start_callback(c->gb, bitStart);
+    GB_set_serial_transfer_bit_end_callback(c->gb, bitEnd);
+}
+
 JNIEXPORT jlong JNICALL Java_dev_pppp_emulator_SameBoy_create(JNIEnv *env, jclass cls, jbyteArray bootRom, jbyteArray rom,
                                                              jbyteArray battery, jint sampleRate) {
     Console *c = calloc(1, sizeof(Console));
@@ -87,8 +112,7 @@ JNIEXPORT jlong JNICALL Java_dev_pppp_emulator_SameBoy_create(JNIEnv *env, jclas
     c->sampleRate = sampleRate;
     GB_set_sample_rate(c->gb, sampleRate);
     GB_apu_set_sample_callback(c->gb, onSample);
-    GB_set_serial_transfer_bit_start_callback(c->gb, bitStart);
-    GB_set_serial_transfer_bit_end_callback(c->gb, bitEnd);
+    printerIn(c);
     GB_set_rtc_mode(c->gb, GB_RTC_MODE_SYNC_TO_HOST);
     GB_set_turbo_mode(c->gb, true, true); /* no pacing of its own: EmulatorHost paces */
     GB_set_emulate_joypad_bouncing(c->gb, false); /* a tap is one press, as the game expects from a clean pad */
@@ -100,6 +124,7 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_destroy(JNIEnv *env, jclas
     if (c->peer) c->peer->peer = NULL;
     GB_free(c->gb);
     free(c->gb);
+    free(c->paper);
     free(c);
 }
 
@@ -135,6 +160,8 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_runLinkedFrame(JNIEnv *env
 
 JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_link(JNIEnv *env, jclass cls, jlong ha, jlong hb) {
     Console *a = of(ha), *b = of(hb);
+    cableIn(a);
+    cableIn(b);
     a->peer = b;
     b->peer = a;
     a->linkedAt = a->ticks; /* lockstep starts level, counted from now */
@@ -143,8 +170,24 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_link(JNIEnv *env, jclass c
 
 JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_unlink(JNIEnv *env, jclass cls, jlong h) {
     Console *c = of(h);
-    if (c->peer) c->peer->peer = NULL;
+    if (c->peer) {
+        c->peer->peer = NULL;
+        printerIn(c->peer);
+    }
     c->peer = NULL;
+    printerIn(c);
+}
+
+/** The printer's paper since the last call (160 pixels a row, 0xRRGGBB), emptied; null when nothing printed. */
+JNIEXPORT jintArray JNICALL Java_dev_pppp_emulator_SameBoy_paper(JNIEnv *env, jclass cls, jlong h) {
+    Console *c = of(h);
+    if (!c->paperRows) return NULL;
+    jintArray out = (*env)->NewIntArray(env, WIDTH * c->paperRows);
+    if (out) (*env)->SetIntArrayRegion(env, out, 0, WIDTH * c->paperRows, (const jint *) c->paper);
+    free(c->paper);
+    c->paper = NULL;
+    c->paperRows = 0;
+    return out;
 }
 
 /** Off: the PPU still runs, but draws no pixels (a frame nobody will see). */

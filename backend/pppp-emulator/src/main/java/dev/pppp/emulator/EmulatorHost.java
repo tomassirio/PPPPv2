@@ -201,6 +201,14 @@ public class EmulatorHost {
         return call(() -> SameBoy.serialBits(h));
     }
 
+    /**
+     * What the Game Boy Printer (plugged in whenever no link cable is) printed since the last call: rows of 160
+     * pixels, 0xRRGGBB, margins as white rows; null when nothing.
+     */
+    public int[] takePaper() {
+        return call(() -> SameBoy.paper(h));
+    }
+
     /** Pulls the link cable if plugged, flushes the battery save, then stops the emulator thread. */
     public void powerOff() {
         unlink(this); // before taking the monitor: unlinking runs on the driver's thread

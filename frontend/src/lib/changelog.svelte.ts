@@ -11,7 +11,8 @@ export const CHANGELOG: Release[] = [
 		items: [
 			'Achievements show how far along you are: a ring around each locked one, and a bar with what is left in its card (Pokémon of a set, levels, items, money, coins, Unown, phone numbers, eggs, trades, link wins; fills in the next time your game runs).',
 			'Profiles on a computer show every achievement at once, a row of balls per category; "Next up" lists the ones you are closest to.',
-			'Phones: swipe sideways on a profile to change its tab.'
+			'Phones: swipe sideways on a profile to change its tab.',
+			'The Game Boy Printer works: print from the Pokédex, the PC or Cianwood\'s Photo Studio and get the picture as a PNG (or print it / save a PDF).'
 		]
 	},
 	{
