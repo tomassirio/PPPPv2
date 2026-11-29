@@ -152,7 +152,8 @@
 .admin .grid > label:not(.check) {
 	justify-content: space-between;
 }
-.admin label {
+/* Not inside dialogs (the account menu's Settings has its own rows). */
+.admin label:not(dialog label) {
 	display: flex;
 	flex-direction: column;
 	gap: 4px;

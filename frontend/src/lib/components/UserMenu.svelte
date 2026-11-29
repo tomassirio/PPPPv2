@@ -8,6 +8,8 @@
 	import { switchTheme, theme } from '#lib/theme.svelte.ts';
 	import { dexBanners, setDexBanners } from '#lib/dex.svelte.ts';
 	import SettingsDialog from '#lib/components/SettingsDialog.svelte';
+	import Changelog from '#lib/components/Changelog.svelte';
+	import { hasNew, openChangelog } from '#lib/changelog.svelte.ts';
 
 	let { me }: { me: Me } = $props();
 
@@ -81,7 +83,7 @@
 			</div>
 
 			<div class="row">
-				<span id="theme-label">Theme</span>
+				<span class="label" id="theme-label"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>Theme</span>
 				<div class="toggle" role="group" aria-labelledby="theme-label">
 					<button type="button" aria-pressed={!dark} aria-label="Light" title="Light (Solrock)" onclick={(e) => switchTheme('light', e.currentTarget)}>
 						<img src="/theme/solrock.png" alt="" width="22" height="22" />
@@ -94,16 +96,16 @@
 
 			{#if !page.url.pathname.startsWith('/admin')}
 				<label class="row dex-row">
-					<span>Pokédex on the sides</span>
+					<span class="label"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M4 17a2 2 0 0 1 2-2h12"/></svg>Pokédex on the sides</span>
 					<input type="checkbox" checked={dexBanners.on} onchange={(e) => setDexBanners(e.currentTarget.checked)} />
 				</label>
 			{/if}
 
 			{#if page.url.pathname.startsWith('/admin')}
-				<a class="item" href="/play">Play</a>
+				<a class="item" href="/play"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Play</a>
 			{/if}
 			{#if page.url.pathname !== `/pib/${encodeURIComponent(me.id)}`}
-				<a class="item" href="/pib/{encodeURIComponent(me.id)}">My profile</a>
+				<a class="item" href="/pib/{encodeURIComponent(me.id)}"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My profile</a>
 			{/if}
 			<button
 				type="button"
@@ -111,26 +113,45 @@
 				onclick={() => {
 					close();
 					settingsOpen = true;
-				}}>Settings</button
+				}}><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button
 			>
 			{#if isAdmin(me) && !page.url.pathname.startsWith('/admin')}
 				<a class="item" href="/admin"
-					>Admin{#if waiting}<span class="badge">{waiting} {waiting === 1 ? 'request' : 'requests'}</span>{/if}</a
+					><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Admin{#if waiting}<span class="badge">{waiting} {waiting === 1 ? 'request' : 'requests'}</span>{/if}</a
 				>
 			{/if}
-			<button type="button" class="item" onclick={logout}>Sign out</button>
-			<p class="version">PPPPv2 · {__APP_VERSION__ === 'dev' ? 'dev' : `v${__APP_VERSION__}`}</p>
+			<button type="button" class="item" onclick={logout}><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>Sign out</button>
+			<button
+				type="button"
+				class="version"
+				onclick={() => {
+					close();
+					openChangelog();
+				}}
+				>PPPPv2 · {__APP_VERSION__ === 'dev' ? 'dev' : `v${__APP_VERSION__}`}{#if hasNew()}<span class="new">New</span>{/if}<span class="sr">, what's new</span></button
+			>
 		</div>
 	{/if}
 	<SettingsDialog bind:open={settingsOpen} />
+	<Changelog />
 </div>
 
 <style>
-	.version {
+	/* The version: opens What's new; "New" until this browser has seen the newest entry. */
+	.dropdown .version {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		width: 100%;
 		white-space: nowrap;
 		margin: 4px 0 0;
 		padding: 8px 12px 4px;
+		border: none;
 		border-top: 1px solid var(--border);
+		background: none;
+		font: inherit;
+		cursor: pointer;
 		color: var(--muted);
 		font-size: 11px;
 		text-align: center;
@@ -138,7 +159,7 @@
 	}
 	/* Settings: key bindings, and on upright phones the strips under the controller. A touch screen wider than a phone
 	   has nothing to set there. */
-	@media (hover: none) and (pointer: coarse) and (min-width: 761px) {
+	@media (hover: none) and (pointer: coarse) and (min-width: 761px) and (min-height: 521px) {
 		.item.keys-item {
 			display: none;
 		}
@@ -160,6 +181,25 @@
 		margin: 0;
 		accent-color: var(--accent-text);
 		cursor: pointer;
+	}
+	.version:hover {
+		color: var(--text);
+	}
+	.new {
+		padding: 1px 7px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--ink, #1a1a1a);
+		font-size: 10px;
+		font-weight: 800;
+		letter-spacing: 0.04em;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
 	}
 	.menu {
 		position: relative;
@@ -221,18 +261,31 @@
 		font-size: 13px;
 		font-weight: 700;
 	}
+	.label {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		white-space: nowrap;
+	}
+	.ic {
+		flex: none;
+		color: var(--muted);
+	}
+	.item:hover .ic {
+		color: var(--text);
+	}
 	.menu .dropdown {
 		position: absolute;
 		top: calc(100% + 8px);
 		right: 0;
 		z-index: 20;
-		min-width: 220px;
+		min-width: 240px;
 		max-width: calc(100vw - 32px);
 		box-sizing: border-box;
 		padding: 8px;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 2px;
 		box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
 	}
 	.who {
@@ -262,7 +315,9 @@
 		gap: 12px;
 		align-items: center;
 		justify-content: space-between;
-		padding: 6px 10px;
+		min-height: 40px;
+		box-sizing: border-box;
+		padding: 2px 6px 2px 10px;
 		font-size: 14px;
 		color: var(--text);
 	}
@@ -311,9 +366,13 @@
 		color: var(--text);
 		box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
 	}
+	/* Every row the same height (40px), an icon before each label. */
 	.dropdown .item {
-		display: block;
+		display: flex;
+		align-items: center;
+		gap: 10px;
 		width: 100%;
+		min-height: 40px;
 		height: auto;
 		line-height: 1.35;
 		padding: 8px 10px;

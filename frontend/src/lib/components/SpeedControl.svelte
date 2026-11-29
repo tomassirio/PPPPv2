@@ -6,6 +6,7 @@
 	import { link } from '#lib/link.svelte.ts';
 	import { isFastKey, keyName } from '#lib/play.ts';
 	import { keys, loadKeys } from '#lib/keys.svelte.ts';
+	import { pad } from '#lib/pad.svelte.ts';
 	$effect(() => void loadKeys());
 
 	let { speed = 1 }: { speed?: number | null } = $props();
@@ -41,6 +42,13 @@
 		e.preventDefault();
 		toggle();
 	}
+	// The controller's Fast button (Settings).
+	let fastSeen = pad.fastAt;
+	$effect(() => {
+		if (pad.fastAt === fastSeen) return;
+		fastSeen = pad.fastAt;
+		toggle();
+	});
 	const hint = $derived(keys.bindings.fast ? ` (${keyName(keys.bindings.fast)})` : '');
 </script>
 

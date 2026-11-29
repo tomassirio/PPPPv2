@@ -173,7 +173,7 @@ class PlayerApiTest {
         mvc.perform(get("/api/v1/me/keys").with(PIB)).andExpect(jsonPath("$.b").value("j")); // unchanged
 
         // Fast forward: Space by default; any free key, or none.
-        mvc.perform(get("/api/v1/me/keys").with(ADMIN)).andExpect(jsonPath("$.fast").value(" "));
+        mvc.perform(get("/api/v1/me/keys").with(ADMIN)).andExpect(jsonPath("$.fast").value(" ")).andExpect(jsonPath("$.full").value("f"));
         String withFast = wasd.replace("\"select\":\" \"", "\"select\":\"Shift\",\"fast\":\"F\"");
         mvc.perform(json(put("/api/v1/me/keys"), withFast)).andExpect(status().isOk()).andExpect(jsonPath("$.fast").value("f"));
         mvc.perform(get("/api/v1/me/keys").with(PIB)).andExpect(jsonPath("$.fast").value("f"));

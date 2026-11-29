@@ -1,9 +1,11 @@
 <!-- D-pad, A/B, Start/Select. Keys and fingers hold buttons down on the player's own console over /ws/input
      (#lib/input.ts) until let go; a click without a pointer, or a closed socket, sends one press (POST /me/inputs). Keys:
-     with the player's own key bindings (Settings in the account menu; arrows + Z/X by default). -->
+     with the player's own key bindings (Settings in the account menu; arrows + Z/X by default). Controllers (Gamepad
+     API, read every animation frame while one is plugged in) with the bindings from Settings (#lib/pad.svelte.ts). -->
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.ts';
-	import { keyToButton, type Button } from '#lib/play.ts';
+	import { keyToButton, padButtons, type Binding, type Button } from '#lib/play.ts';
+	import { pad } from '#lib/pad.svelte.ts';
 	import { sendKey, useInput } from '#lib/input.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { keys, loadKeys } from '#lib/keys.svelte.ts';
@@ -84,6 +86,30 @@
 		for (const b of [...down]) release(b);
 	}
 	$effect(() => releaseAll); // leaving the page
+
+	// Controllers: what they held at the last reading, pressed and let go as it changes (nothing while Settings
+	// listens for a new binding). Fast forward and full screen toggle on their press.
+	$effect(() => {
+		let held = new Set<Binding>(), frame = 0;
+		const read = () => {
+			const now = new Set<Binding>();
+			if (!pad.listening)
+				for (const gp of navigator.getGamepads?.() ?? []) if (gp) padButtons(gp, pad.bindings).forEach((b) => now.add(b));
+			for (const b of held) if (!now.has(b) && b !== 'fast' && b !== 'full') release(b);
+			for (const b of now) if (!held.has(b)) b === 'fast' ? (pad.fastAt = Date.now()) : b === 'full' ? (pad.fullAt = Date.now()) : press(b);
+			held = now;
+			frame = requestAnimationFrame(read);
+		};
+		const start = () => {
+			if (!frame) frame = requestAnimationFrame(read);
+		};
+		if (navigator.getGamepads?.().some(Boolean)) start();
+		window.addEventListener('gamepadconnected', start);
+		return () => {
+			window.removeEventListener('gamepadconnected', start);
+			cancelAnimationFrame(frame);
+		};
+	});
 
 	function onkeydown(e: KeyboardEvent) {
 		const b = keyToButton({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target }, keys.bindings);

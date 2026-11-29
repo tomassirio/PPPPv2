@@ -1,11 +1,13 @@
 <!-- Settings (account menu). Upright phones: the strips under the controller on /play (pick up to three, put them in
      order; per browser). Keyboards: the player's key bindings (not on touch screens). Three choices: Arrows, WASD or Custom (any key per pad button:
      click a button's key, press the new one; a key already in use swaps over). A little keyboard shows which keys do
-     what. Escape cancels a change, then closes. -->
+     what. Escape cancels a change, then closes. Controllers: ControllerSettings (every device). -->
 <script lang="ts">
 	import { BINDINGS, keyName, PRESETS, rebind, RESERVED_KEYS, type Bindings, type Binding } from '#lib/play.ts';
 	import { keys, loadKeys, setBindings } from '#lib/keys.svelte.ts';
 	import { replayTour } from '#lib/tour.svelte.ts';
+	import ControllerSettings from './ControllerSettings.svelte';
+	import { pad } from '#lib/pad.svelte.ts';
 	import { controls, setStrips, STRIP_IDS, STRIP_NAMES, stripsThatFit, type StripId } from '#lib/controls.svelte.ts';
 	// As many as this screen has room for (at most three).
 	const limit = $derived(stripsThatFit());
@@ -41,13 +43,27 @@
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
-	const LABELS: Record<Binding, string> = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', start: 'Start', select: 'Select', fast: 'Fast forward' };
+	// A phone held sideways shows one strip, the first picked, in the top-left corner: pick it here.
+	const SIDEWAYS = '(orientation: landscape) and (max-height: 520px)';
+	let sideways = $state(typeof matchMedia !== 'undefined' && matchMedia(SIDEWAYS).matches);
+	$effect(() => {
+		const q = matchMedia(SIDEWAYS);
+		const onChange = () => (sideways = q.matches);
+		q.addEventListener('change', onChange);
+		return () => q.removeEventListener('change', onChange);
+	});
+	const corner = $derived(controls.strips[0] ?? null);
+	function pickCorner(id: StripId) {
+		setStrips([id, ...controls.strips.filter((s) => s !== id)]);
+	}
+
+	const LABELS: Record<Binding, string> = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', start: 'Start', select: 'Select', fast: 'Fast forward', full: 'Full screen' };
 	const LAYOUTS: { id: keyof typeof PRESETS; label: string }[] = [
 		{ id: 'arrows', label: 'Arrows' },
 		{ id: 'wasd', label: 'WASD' }
 	];
 	/** What each pad button is called on its key in the drawing. */
-	const TAGS: Record<Binding, string> = { up: '▲', down: '▼', left: '◀', right: '▶', a: 'A', b: 'B', start: 'START', select: 'SEL', fast: 'FAST' };
+	const TAGS: Record<Binding, string> = { up: '▲', down: '▼', left: '◀', right: '▶', a: 'A', b: 'B', start: 'START', select: 'SEL', fast: 'FAST', full: 'FULL' };
 	/** The keyboard drawn: rows of [key as stored, label, width in key units]. */
 	type Cap = [string, string, number];
 	const k = (keys: string): Cap[] => [...keys].map((c) => [c, c.toUpperCase(), 1]);
@@ -68,6 +84,8 @@
 	const drawn = new Set([...ROWS.flat().map((c) => c[0]), ...ARROWS.map((a) => a[0])]);
 	const offKeyboard = $derived(BINDINGS.filter((b) => keys.bindings[b] && !drawn.has(keys.bindings[b]!)));
 	let custom = $state(false);
+	// Keyboard or Controller (computers only: both hidden on phones and tablets).
+	let inputTab = $state<'keys' | 'pad'>('keys');
 
 	let dialog = $state<HTMLDialogElement>();
 	// A backdrop click closes it, only when the press began there too: a touch that opened it (A on the pad) ends with a
@@ -128,7 +146,7 @@
 	class="settings"
 	aria-labelledby="settings-dialog-h"
 	{onkeydown}
-	oncancel={(e) => listening && e.preventDefault()}
+	oncancel={(e) => (listening || pad.listening) && e.preventDefault()}
 	onclose={() => {
 		open = false;
 		listening = null;
@@ -148,7 +166,18 @@
 			</button>
 		</header>
 
-		<section class="strips-section" aria-labelledby="strips-h">
+		{#if sideways}
+			<section class="corner-section" aria-labelledby="corner-h">
+				<h3 id="corner-h">In the corner</h3>
+				<p class="hint">Held sideways, one shows in the top-left corner beside the screen.</p>
+				<div class="corner-list" role="radiogroup" aria-labelledby="corner-h">
+					{#each STRIP_IDS as id (id)}
+						<button type="button" role="radio" aria-checked={corner === id} onclick={() => pickCorner(id)}>{STRIP_NAMES[id]}</button>
+					{/each}
+				</div>
+			</section>
+		{/if}
+		<section class="strips-section" class:sideways aria-labelledby="strips-h">
 			<div class="strips-head">
 				<h3 id="strips-h">Under the controller</h3>
 				<span class="count" class:full={Math.min(controls.strips.length, limit) >= limit}>{Math.min(controls.strips.length, limit)} / {limit}</span>
@@ -205,8 +234,25 @@
 			<button type="button" class="replay" onclick={() => (dialog?.close(), replayTour())}>Show the tour again</button>
 		</section>
 
-		<section class="keys-section" aria-labelledby="keys-h">
-			<h3 id="keys-h">Keyboard</h3>
+		<div class="input-tabs" role="tablist" aria-label="Controls">
+			<button type="button" role="tab" aria-selected={inputTab === 'keys'} onclick={() => (inputTab = 'keys')}>
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+					><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></svg
+				>Keyboard
+			</button>
+			<button type="button" role="tab" aria-selected={inputTab === 'pad'} onclick={() => (inputTab = 'pad')}>
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+					><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01" /><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6l-.7 6.2A3 3 0 0 0 5 18c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 15h4.4a2 2 0 0 1 1.4.6L17 17c.5.5 1 1 2 1a3 3 0 0 0 3-3.2l-.7-6.2A4 4 0 0 0 17.3 5z" /></svg
+				>Controller
+			</button>
+		</div>
+
+		{#if inputTab === 'pad'}
+			<div class="pad-settings"><ControllerSettings {open} labels={LABELS} /></div>
+		{/if}
+
+		<section class="keys-section" class:tab-off={inputTab !== 'keys'} aria-labelledby="keys-h">
+			<h3 id="keys-h" class="sr">Keyboard</h3>
 			<div class="layouts" role="group" aria-label="Layout">
 				{#each LAYOUTS as l (l.id)}
 					<button type="button" aria-pressed={layout === l.id} onclick={() => usePreset(l.id)}>{l.label}</button>
@@ -263,6 +309,7 @@
 			{/if}
 			<p class="note" role="status" aria-live="polite">{keys.error || note || layout === 'custom' ? 'Click a key to change it. Saved to your account.' : 'Saved to your account.'}</p>
 		</section>
+
 	</div>
 </dialog>
 
@@ -270,6 +317,33 @@
 	/* Strips: upright phones only. Keyboard: not on touch screens. */
 	.strips-section {
 		display: none;
+	}
+	.strips-section.sideways {
+		display: none !important;
+	}
+	.corner-section h3 {
+		margin: 0 0 6px;
+	}
+	.corner-list {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
+		margin-top: 10px;
+	}
+	.corner-list button {
+		min-height: 40px;
+		padding: 0 8px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+		background: none;
+		color: var(--text);
+		font: 600 14px var(--body-font, inherit);
+		cursor: pointer;
+	}
+	.corner-list button[aria-checked='true'] {
+		border-color: var(--accent-text);
+		color: var(--accent-text);
+		background: var(--accent-tint, var(--sunk));
 	}
 	.replay {
 		width: 100%;
@@ -287,8 +361,46 @@
 			display: block;
 		}
 	}
-	@media (hover: none) and (pointer: coarse) {
-		.keys-section {
+	.keys-section.tab-off {
+		display: none;
+	}
+	.input-tabs {
+		display: flex;
+		gap: 4px;
+		margin: 4px 0 14px;
+		padding: 4px;
+		border-radius: 12px;
+		background: var(--sunk);
+		border: 1px solid var(--border);
+	}
+	.input-tabs button {
+		flex: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: 36px;
+		border: none;
+		border-radius: 9px;
+		background: none;
+		color: var(--muted);
+		font: 700 14px var(--body-font, inherit);
+		cursor: pointer;
+	}
+	.input-tabs button[aria-selected='true'] {
+		background: var(--panel);
+		color: var(--text);
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+	}
+	.input-tabs button:focus-visible {
+		outline: 3px solid var(--accent-text);
+		outline-offset: 2px;
+	}
+	/* Keyboard and controller: computers only, not phones or tablets (after .input-tabs' own display). */
+	@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+		.keys-section,
+		.input-tabs,
+		.pad-settings {
 			display: none;
 		}
 	}
@@ -414,6 +526,7 @@
 		margin: auto;
 		width: min(560px, calc(100vw - 32px));
 		max-height: calc(100dvh - 32px);
+		overflow-y: auto;
 		padding: 0;
 		border: 1px solid var(--border-strong);
 		border-radius: 14px;

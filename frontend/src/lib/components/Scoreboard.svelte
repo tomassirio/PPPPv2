@@ -102,12 +102,18 @@
 	{:else}
 		<p class="muted">Nobody has picked a game yet.</p>
 	{/if}
-	<hr />
-	<h2>Latest</h2>
-	<div class="fit latest" use:fitItems><Activity limit={LATEST} label="Latest" /></div>
+	<hr class="latest-part" />
+	<h2 class="latest-part">Latest</h2>
+	<div class="fit latest latest-part" use:fitItems><Activity limit={LATEST} label="Latest" /></div>
 </div>
 
 <style>
+	/* Held sideways, Activity has its own panel: the scoreboard is only the standings. */
+	@media (orientation: landscape) and (max-height: 520px) {
+		.latest-part {
+			display: none;
+		}
+	}
 	/* The card is split: standings up to their natural height, Latest takes the rest; each shows what fits. */
 	.board {
 		flex: 1 1 auto;

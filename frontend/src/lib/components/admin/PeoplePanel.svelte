@@ -7,7 +7,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.ts';
 	import { on, onOpen } from '#lib/events.ts';
-	import type { Cartridge } from '#lib/cartridges.ts';
+	import { color, type Cartridge } from '#lib/cartridges.ts';
 	import type { ScoreRow } from '#lib/play.ts';
 	import { nameOf, needPicture } from '#lib/pictures.svelte.ts';
 	import { act } from './admin.svelte';
@@ -23,6 +23,7 @@
 	// Online = a tab open (GET /presence, PRESENCE), the same list as the top bar's "N online".
 	let present = $state(new Set<string>());
 	let names = $state<Record<string, string>>({});
+	let tints = $state<Record<string, string>>({}); // cartridge id -> its version colour
 	let email = $state('');
 	let role = $state<Role>('PLAYER');
 	let filter = $state<Filter>('all');
@@ -51,6 +52,7 @@
 		rows = (await act('Load players', () => api<ScoreRow[]>('GET', '/scoreboard'), undefined, true)) ?? [];
 		const carts = await act('Load cartridges', () => api<Cartridge[]>('GET', '/admin/cartridges'), undefined, true);
 		names = Object.fromEntries((carts ?? []).map((c) => [c.id, c.name]));
+		tints = Object.fromEntries((carts ?? []).flatMap((c) => (color(c) ? [[c.id, color(c)!]] : [])));
 	});
 	// Someone let in from Access requests joins the list; scores and who is online stay live.
 	$effect(() => on('ACCESS_REQUESTS', loadUsers));
@@ -102,10 +104,11 @@
 		</div>
 		<form class="add row" onsubmit={add}>
 			<input type="email" required bind:value={email} autocomplete="off" placeholder="Add by email" aria-label="Email to add" />
-			<select bind:value={role} aria-label="Role for new person">
-				<option value="PLAYER">Player</option>
-				<option value="ADMIN">Admin</option>
-			</select>
+			<span class="role-pick" role="radiogroup" aria-label="Role for new person">
+				{#each [['PLAYER', 'Player'], ['ADMIN', 'Admin']] as const as [r, label] (r)}
+					<button type="button" role="radio" aria-checked={role === r} onclick={() => (role = r)}>{label}</button>
+				{/each}
+			</span>
 			<button class="primary">Add</button>
 		</form>
 	</div>
@@ -113,7 +116,12 @@
 	<ul class="people-list">
 		{#each shown as p (p.id)}
 			<li class:bot={!p.user}>
-				<span class="dot" class:on={present.has(p.id)} title={present.has(p.id) ? 'Online' : 'Offline'}></span>
+				<span
+					class="dot"
+					class:on={present.has(p.id) && p.row?.online}
+					class:idle={present.has(p.id) && !p.row?.online}
+					title={present.has(p.id) ? (p.row?.online ? 'Playing' : 'Idle: tab open, Game Boy paused') : 'Offline'}
+				></span>
 				<div class="who">
 					<b class="name"
 						><a href="/admin/players/{enc(p.id)}">{nameOf(p.id)}</a>{#if p.user?.role === 'ADMIN'}<span class="tag">Admin</span>{/if}{#if !p.user}<span
@@ -124,11 +132,11 @@
 								title="Muted until {until(p.user.mutedUntil)}">Muted</span
 							>{/if}</b
 					>
-					<span class="meta"
-						><span class="email">{p.id}</span>{#if p.row?.game}<span>{names[p.row.game] ?? p.row.game}</span>{/if}<span class="sr"
-							>{present.has(p.id) ? 'Online' : 'Offline'}</span
-						></span
-					>
+					<span class="email">{p.id}</span>
+					{#if p.row?.game}<span class="game" style:--game={tints[p.row.game] ?? null}
+							>{(names[p.row.game] ?? p.row.game).replace(/^Pokémon /, '')}</span
+						>{/if}
+					<span class="sr">{present.has(p.id) ? (p.row?.online ? 'Playing' : 'Idle') : 'Offline'}</span>
 				</div>
 				<span class="pts">{p.row ? p.row.points.toLocaleString() : '–'}<small> pts</small></span>
 				<a class="manage" href="/admin/players/{enc(p.id)}">Manage</a>
@@ -233,10 +241,12 @@
 		list-style: none;
 	}
 	.people-list li {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 8px 4px;
+		padding: 10px 8px;
+		border-radius: 10px;
 		border-bottom: 1px solid var(--border);
 	}
 	.people-list li:last-child {
@@ -252,6 +262,10 @@
 		height: 9px;
 		border-radius: 50%;
 		background: color-mix(in srgb, var(--muted) 45%, transparent);
+	}
+	.dot.idle {
+		background: #e8b931;
+		box-shadow: 0 0 0 3px rgb(232 185 49 / 0.2);
 	}
 	.dot.on {
 		background: #3fae4a;
@@ -275,20 +289,22 @@
 	li.bot .name {
 		color: var(--muted);
 	}
-	.meta {
-		display: flex;
-		gap: 0 8px;
-		flex-wrap: wrap;
+	.email {
 		font-size: 12px;
 		color: var(--muted);
-		min-width: 0;
-	}
-	.meta > span + span::before {
-		content: '·';
-		margin-right: 8px;
-	}
-	.email {
 		overflow-wrap: anywhere;
+	}
+	/* The game as a chip in its version's colour. */
+	.game {
+		align-self: flex-start;
+		margin-top: 3px;
+		padding: 1px 8px;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--game, var(--muted)) 70%, transparent);
+		background: color-mix(in srgb, var(--game, var(--muted)) 16%, transparent);
+		color: color-mix(in srgb, var(--game, var(--muted)) 75%, var(--text));
+		font-size: 11px;
+		font-weight: 700;
 	}
 	.sr {
 		position: absolute;
@@ -296,9 +312,6 @@
 		height: 1px;
 		overflow: hidden;
 		clip: rect(0 0 0 0);
-	}
-	.meta > .sr::before {
-		content: none;
 	}
 	.pts {
 		flex: none;
@@ -395,27 +408,70 @@
 	.name a:hover {
 		text-decoration: underline;
 	}
-	/* Phones: one line each, the name opens Manage. */
+	/* The whole row opens their admin page (the name's link stretched over it); the buttons stay on top. */
+	.name a::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.people-list li:hover {
+		background: color-mix(in srgb, var(--muted) 6%, transparent);
+	}
+	.manage,
+	.more {
+		position: relative;
+		z-index: 1;
+	}
+	/* New person's role: a two-way switch (a native select's pop-up lands in odd places on phones). */
+	.role-pick {
+		flex: none;
+		box-sizing: border-box;
+		height: 36px;
+		display: inline-flex;
+		align-items: center;
+		padding: 2px;
+		gap: 2px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+	}
+	.role-pick button {
+		height: 30px !important;
+		flex: 1;
+		padding: 0 10px !important;
+		border: none !important;
+		border-radius: 7px !important;
+		background: none;
+		color: var(--muted);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.role-pick button[aria-checked='true'] {
+		background: var(--accent-tint, var(--sunk));
+		color: var(--accent-text);
+	}
+	/* Phones: one line each, the name opens Manage. Adding someone: the email on its own line, then the role and Add
+	   sharing the next, on the same grid as the list. */
 	@media (max-width: 760px) {
+		.add {
+			flex: 1 1 100% !important;
+			display: grid !important;
+			grid-template-columns: 1fr auto;
+			gap: 8px !important;
+		}
+		.add input {
+			grid-column: 1 / -1;
+			width: 100%;
+			box-sizing: border-box;
+		}
+		.add .role-pick {
+			width: 100%;
+		}
 		.add input {
 			max-width: none;
 		}
 		.manage {
 			display: none !important;
 		}
-		.meta {
-			flex-wrap: nowrap;
-			white-space: nowrap;
-		}
-		.meta > span:not(.email) {
-			flex: none;
-		}
-		.email {
-			min-width: 0;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-			max-width: 100%;
-		}
+
 	}
 </style>

@@ -1,14 +1,18 @@
-<!-- "N online" in the top bar; hover, focus or tap shows who. Live via PRESENCE events. -->
+<!-- "N online" in the top bar; hover, focus or tap shows who. Live via PRESENCE events. A green dot: their Game Boy
+     is running (the scoreboard's online); yellow "Idle": a tab open but the console paused (away, or another page). -->
 <script lang="ts">
 	import { initialsOf } from '#lib/pictures.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { api } from '#lib/api.ts';
 	import { on, onOpen } from '#lib/events.ts';
+	import { board, watchBoard } from '#lib/board.svelte.ts';
 
 	type Viewer = { id: string; name: string; picture: string | null };
 	let viewers = $state<Viewer[]>([]);
 	let open = $state(false);
 	let broken = $state(new Set<string>());
+	$effect(() => watchBoard());
+	const playing = $derived(new Set(board.rows.filter((r) => r.online).map((r) => r.userId)));
 
 	function load() {
 		api<Viewer[]>('GET', '/presence')
@@ -52,6 +56,7 @@
 					<span class="initials" aria-hidden="true">{initialsOf(v.id)}</span>
 				{/if}
 				<span class="name"><Name user={v.id} /></span>
+				{#if playing.has(v.id)}<span class="state on" title="Playing">●</span>{:else}<span class="state idle" title="Tab open, Game Boy paused">Idle</span>{/if}
 			</li>
 		{:else}
 			<li class="empty">Nobody yet</li>
@@ -130,6 +135,20 @@
 		right: 0;
 		top: 100%;
 		height: 8px;
+	}
+	.state {
+		margin-left: auto;
+		font-size: 11px;
+		font-weight: 700;
+	}
+	.state.on {
+		color: #3ecf6e;
+	}
+	.state.idle {
+		padding: 1px 7px;
+		border-radius: 999px;
+		background: color-mix(in srgb, #e8b931 18%, transparent);
+		color: #d9a514;
 	}
 	li {
 		display: flex;
