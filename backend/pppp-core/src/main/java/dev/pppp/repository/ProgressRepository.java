@@ -101,6 +101,25 @@ public class ProgressRepository {
         redis.opsForHash().delete(trainerKey(userId), "party");
     }
 
+    /** How far the player is towards each achievement that counts up (JSON field "counts": id -> count); empty when none. */
+    public Map<String, Integer> counts(String userId) {
+        Object v = redis.opsForHash().get(trainerKey(userId), "counts");
+        if (v == null) return Map.of();
+        try {
+            return json.readValue(v.toString(), new com.fasterxml.jackson.core.type.TypeReference<Map<String, Integer>>() {});
+        } catch (JsonProcessingException e) {
+            return Map.of();
+        }
+    }
+
+    public void saveCounts(String userId, Map<String, Integer> counts) {
+        try {
+            redis.opsForHash().put(trainerKey(userId), "counts", json.writeValueAsString(counts));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** What the achievements remembered of the player; EMPTY when none or unreadable. */
     public TrainerLog log(String userId) {
         String v = redis.opsForValue().get(historyKey(userId));

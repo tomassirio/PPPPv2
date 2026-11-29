@@ -227,6 +227,30 @@ class Gen2AchievementsTest {
                 "wingspan", "full-kit", "stone-collector", "unown-scholar", "high-roller", "lucky-star", "back-to-kanto");
     }
 
+    /** What counts up shows how far a save is; a save that earns one has it at its goal, and every id is in the catalogue. */
+    @Test
+    void progressCountsUpToTheRule() {
+        BitSet all = new BitSet();
+        all.set(1, 252);
+        List<Gen2Save.Mon> legends = IntStream.of(150, 249, 250, 151, 251, 144)
+                .mapToObj(d -> new Gen2Save.Mon(d, 100, false, true, 0, 0)).toList();
+        Set<Integer> items = Set.of(Gen2Save.RAINBOW_WING, Gen2Save.FIRE_STONE, Gen2Save.WATER_STONE);
+        var full = new Gen2Save(1, 0xFF, 0b101, 1, true, true, true, true, all, all, 6, legends, items, 7, 9999, 26, 10, 99, 0, null, List.of());
+        var p = Achievements.progress(new Achievements.Moment(null, full, dev.pppp.model.TrainerLog.EMPTY, null));
+        assertThat(p).containsEntry("grand-collector", 231).containsEntry("dex-holder", 100).containsEntry("eevee-family", 5)
+                .containsEntry("full-house", 6).containsEntry("centurion", 100).containsEntry("high-roller", 9999)
+                .containsEntry("full-kit", 7).containsEntry("back-to-kanto", 2).containsEntry("wingspan", 1)
+                .containsEntry("stone-collector", 2).containsEntry("unown-scholar", 26).containsEntry("breeder", 0);
+        var ids = Achievements.catalogue().stream().map(Achievement::id).toList();
+        assertThat(ids).containsAll(p.keySet());
+        var earned = Achievements.earned(null, full);
+        p.forEach((id, n) -> {
+            if (earned.contains(id)) assertThat(n).as(id).isEqualTo(Achievements.goal(id, false));
+        });
+        assertThat(Achievements.goal("card-collector", true)).isEqualTo(Achievements.goal("card-collector", false) + 1);
+        assertThat(Achievements.goal("new-bark-beginnings", false)).isNull();
+    }
+
     @Test
     void earnedPointsStayWhenAPokemonLeaves() {
         // Pokémon Master (S+) at 927: team 142 and rarities 30 from the party.

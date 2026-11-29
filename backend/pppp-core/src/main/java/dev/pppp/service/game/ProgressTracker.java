@@ -82,6 +82,7 @@ public class ProgressTracker {
     private final Map<String, TrainerScore> trainers = new ConcurrentHashMap<>(); // pibs:trainer, likewise
     private final Map<String, Gen2Save> saves = new ConcurrentHashMap<>(); // the last confirmed save per running console
     private final Map<String, TrainerCard> cards = new ConcurrentHashMap<>(); // pibs:trainer card, read once
+    private final Map<String, Map<String, Integer>> counts = new ConcurrentHashMap<>(); // pibs:trainer counts, read once
     private final Map<String, TrainerLog> logs = new ConcurrentHashMap<>(); // pibs:history, read once
     private final Map<String, Gen2Save.Sram> srams = new ConcurrentHashMap<>(); // the last confirmed battery save read
     private final Map<String, Gen2Save.Sram> sramSamples = new ConcurrentHashMap<>(); // the previous one per player
@@ -275,7 +276,13 @@ public class ProgressTracker {
         Map<String, Long> had = unlocked.computeIfAbsent(userId, repo::achievements);
         TrainerScore was = trainers.computeIfAbsent(userId, repo::trainer), score = TrainerScoring.best(was, TrainerScoring.score(save));
         Map<String, Long> fresh = new LinkedHashMap<>();
-        Achievements.earned(new Achievements.Moment(before, save, log, srams.get(userId))).stream()
+        Achievements.Moment moment = new Achievements.Moment(before, save, log, srams.get(userId));
+        Map<String, Integer> progress = Achievements.progress(moment);
+        if (!progress.equals(counts.computeIfAbsent(userId, repo::counts))) {
+            repo.saveCounts(userId, progress);
+            counts.put(userId, progress);
+        }
+        Achievements.earned(moment).stream()
                 .filter(id -> !had.containsKey(id)).forEach(id -> fresh.put(id, at));
         if (fresh.isEmpty() && score.equals(was) && battles.isEmpty()) return false;
         Map<String, Long> all = new HashMap<>(had);
@@ -518,6 +525,7 @@ public class ProgressTracker {
         trainers.remove(userId);
         saves.remove(userId);
         cards.remove(userId);
+        counts.remove(userId);
         logs.remove(userId);
         srams.remove(userId);
         linkFast.remove(userId);
@@ -678,20 +686,19 @@ public class ProgressTracker {
         TrainerCard card = cards.computeIfAbsent(userId, repo::card);
         TrainerLog log = logs.computeIfAbsent(userId, repo::log);
         Map<String, Long> a = unlocked.computeIfAbsent(userId, repo::achievements);
+        Map<String, Integer> done = counts.computeIfAbsent(userId, repo::counts);
         List<PlayerProfile.Entry> entries = Achievements.catalogue().stream().map(c -> c.seenBy(a.get(c.id()))).map(x -> {
-            Integer goal = x.hidden() ? null : switch (x.id()) { // the counts in Achievements' rules
-                case "field-researcher" -> 50;
-                case "dex-holder" -> 100;
-                case "back-to-kanto" -> 8;
-                case "breeder" -> Achievements.BREEDER;
-                case "social-butterfly" -> Achievements.SOCIAL_BUTTERFLY;
-                default -> null;
-            };
-            Integer progress = goal == null ? null : Math.min(goal, switch (x.id()) {
+            Integer goal = x.hidden() ? null : Achievements.goal(x.id(), row.game() != null && row.game().toLowerCase().contains("crystal"));
+            Integer stored = done.get(x.id());
+            Integer progress = goal == null ? null : Math.min(goal, stored != null ? stored : switch (x.id()) {
+                // before the first reading that stored counts: what the scoreboard and the log already know
                 case "back-to-kanto" -> Integer.bitCount(card.kantoBadges());
                 case "breeder" -> log.hatched();
                 case "social-butterfly" -> log.partners().size();
-                default -> row.caught();
+                case "trader" -> log.trades();
+                case "colosseum-regular" -> log.linkWins();
+                case "rookie", "field-researcher", "dex-holder" -> row.caught();
+                default -> 0;
             });
             return new PlayerProfile.Entry(x.id(), x.category(), x.name(), x.description(), x.points(), x.rarity(),
                     x.hidden(), x.unlockedAt() != null, progress, goal);

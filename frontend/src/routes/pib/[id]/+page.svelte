@@ -501,7 +501,7 @@
 															<span class="xs">{pk.unlocked ? 'Unlocked' : 'Locked'} · {pk.points} pts</span>
 														</div>
 														<span class="muted small">{pk.description ?? 'A secret, until someone unlocks it.'}</span>
-														{#if pct != null}<span class="muted xs">{pct}% · {pk.progress} of {pk.goal}</span>{/if}
+														{#if pct != null}<span class="muted xs">{pct}% · {pk.progress?.toLocaleString('en')} of {pk.goal?.toLocaleString('en')}</span>{/if}
 													{:else}
 														<span class="muted small">Pick one to see what it takes.</span>
 													{/if}

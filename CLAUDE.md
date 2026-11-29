@@ -119,7 +119,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `EmulatorHost.readBytes` returns null for D000-DFFF while a CGB game has another WRAM bank in. No UI yet.
 - Done: the rest of the achievements. Rarity from points (1-3 common, 5 uncommon, 10 rare, 25 epic, 50 legendary);
   a locked legendary is served `hidden: true` with name, description and note null (`Achievement.seenBy`) in
-  `/achievements`, `/players/{id}/achievements` and the profile (whose entries carry category, rarity, hidden).
+  `/achievements`, `/players/{id}/achievements` and the profile (whose entries carry category, rarity, hidden). Progress for the 33 that count up (`Achievements.progress`/`goal`:
+  Pokédex counts, species sets, levels, items, money, coins, Unown, phone, eggs, trades, link wins) is stored per
+  confirmed reading as JSON field `counts` of `pibs:trainer:{userId}` and served as the profile entries' progress/goal.
   Removed as untellable: Johto Complete (the New Pokédex lists all 251, so it would be 250 Club), Bug Champion, No
   Shopping. Moments between two confirmed readings: Breeder (egg -> hatched in the same slot), Odd One (that, shiny,
   knowing Dizzy Punch), Untouchable (Will's room to the Hall of Fame with no party member at 0 HP), trades (a new

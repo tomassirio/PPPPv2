@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.16',
+		date: '2026-11-29',
+		items: ['Achievements show how far along you are: Pokémon owned of a set, levels, items, money, coins, Unown, phone numbers, eggs, trades and link wins (fills in the next time your game runs).']
+	},
+	{
 		version: '2.2.14',
 		date: '2026-11-29',
 		items: [
