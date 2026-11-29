@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, padButtons, padRebind, PAD_DEFAULT, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
+import { isChatKey, isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, padButtons, padRebind, PAD_DEFAULT, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
 
 describe('play helpers', () => {
 	it('finds ghosts on the same tile or one step away in any cardinal direction', () => {
@@ -216,5 +216,15 @@ describe('the Fast forward key', () => {
 		expect(swapped.a).toEqual([3]);
 		expect([...padButtons({ mapping: 'standard', buttons, axes: [0, 0] }, swapped)].sort()).toEqual(['fast', 'start', 'up']);
 		expect([...padButtons({ mapping: '', buttons, axes: [0, -0.9] })]).toEqual(['up']);
+	});
+});
+
+describe('isChatKey', () => {
+	it('is the bound key (M by default), not while typing', () => {
+		expect(isChatKey({ key: 'm' }, PRESETS.arrows)).toBe(true);
+		expect(isChatKey({ key: 'M' }, PRESETS.wasd)).toBe(true);
+		expect(isChatKey({ key: 'm', target: { tagName: 'TEXTAREA' } as never }, PRESETS.arrows)).toBe(false);
+		expect(isChatKey({ key: 'm', ctrlKey: true }, PRESETS.arrows)).toBe(false);
+		expect(isChatKey({ key: 'm' }, { ...PRESETS.arrows, chat: null })).toBe(false);
 	});
 });

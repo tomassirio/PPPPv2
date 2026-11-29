@@ -1,7 +1,8 @@
-<!-- Sound on/off (M) and volume for the live game audio. Off by default; the choice is remembered. -->
+<!-- Sound on/off (M, unless M is the chat key) and volume for the live game audio. Off by default; the choice is remembered. -->
 <script lang="ts">
 	import { createPlayer, loadPrefs, savePrefs } from '#lib/audio.ts';
 	import { notForShortcuts } from '#lib/play.ts';
+	import { keys } from '#lib/keys.svelte.ts';
 
 	const prefs = loadPrefs();
 	let on = $state(prefs.on);
@@ -21,8 +22,10 @@
 		savePrefs({ on, volume });
 	}
 
+	// M toggles the sound only while it isn't the chat key (the chat's default).
+	const muteKey = $derived(keys.bindings.chat !== 'm');
 	function onkeydown(e: KeyboardEvent) {
-		if ((e.key === 'm' || e.key === 'M') && !notForShortcuts(e)) toggle();
+		if (muteKey && (e.key === 'm' || e.key === 'M') && !notForShortcuts(e)) toggle();
 	}
 
 	$effect(() => {
@@ -43,7 +46,7 @@
 <svelte:window {onkeydown} />
 
 <div class="sound">
-	<button type="button" aria-pressed={on} aria-label="Sound" title="Sound (M)" onclick={toggle}>
+	<button type="button" aria-pressed={on} aria-label="Sound" title={muteKey ? 'Sound (M)' : 'Sound'} onclick={toggle}>
 		<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
 			<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
 			{#if on}

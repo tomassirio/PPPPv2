@@ -180,6 +180,12 @@ class PlayerApiTest {
         mvc.perform(json(put("/api/v1/me/keys"), withFast.replace("\"F\"", "\"k\""))).andExpect(status().isBadRequest()); // A's key
         mvc.perform(json(put("/api/v1/me/keys"), wasd)).andExpect(status().isOk()); // no fast: none
         mvc.perform(get("/api/v1/me/keys").with(PIB)).andExpect(jsonPath("$.fast").doesNotExist());
+
+        // Chat: M by default; any free key.
+        mvc.perform(get("/api/v1/me/keys").with(ADMIN)).andExpect(jsonPath("$.chat").value("m"));
+        mvc.perform(json(put("/api/v1/me/keys"), wasd.replace("}", ",\"chat\":\"M\"}"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.chat").value("m"));
+        mvc.perform(json(put("/api/v1/me/keys"), wasd.replace("}", ",\"chat\":\"k\"}"))).andExpect(status().isBadRequest()); // A's key
     }
 
     /** The trainer sprite: the game's own until picked; only a trainer the player's game has (the test ROM has none). */

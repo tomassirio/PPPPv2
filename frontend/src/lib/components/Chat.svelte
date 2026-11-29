@@ -4,6 +4,8 @@
 	import { EMOTES, FORMATS, isEmote, plainText } from '#lib/chat/bubble.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { onMount, tick } from 'svelte';
+	import { keys } from '#lib/keys.svelte.ts';
+	import { keyName } from '#lib/play.ts';
 	import { api, ApiError } from '../api';
 	import { on } from '../events';
 	import { session, isAdmin } from '../session.svelte';
@@ -177,8 +179,14 @@
 		}
 	}
 
-	function onKey(e: KeyboardEvent) {
-		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) send(e);
+	// Enter sends, Esc leaves: either way the box lets go of the keyboard, so the game has the keys again.
+	async function onKey(e: KeyboardEvent) {
+		const box = e.currentTarget as HTMLTextAreaElement;
+		if (e.key === 'Escape') box.blur();
+		else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+			await send(e);
+			if (!draft) box.blur(); // sent; a failed send keeps the text and the cursor
+		}
 	}
 
 	async function del(m: ChatMessage) {
@@ -320,7 +328,7 @@
 			id="chat-input"
 			rows="1"
 			maxlength={MAX}
-			placeholder="Message the group"
+			placeholder={keys.bindings.chat ? `Message the group (${keyName(keys.bindings.chat)})` : 'Message the group'}
 			bind:value={draft}
 			onkeydown={onKey}
 			readonly={sending}

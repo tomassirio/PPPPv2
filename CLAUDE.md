@@ -204,7 +204,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Admin panel: chips (Items / Event Pokémon) + a quantity stepper. No decorations yet.
 - Done: key bindings include Fast forward (`KeyBindings.fast`, Redis field `fast`, "" = none; Space by default, and
   for older saved layouts unless a button has Space): Settings lists it as a 9th row and on the keyboard drawing;
-  `SpeedControl` toggles on it (`isFastKey`). Notification cards (`GameToasts`) swipe away (sideways or up, finger or
+  `SpeedControl` toggles on it (`isFastKey`). Chat key (`chat`, Redis field `chat`, M by default and for older saved layouts unless taken; keyboard only):
+  on /play it opens Chat with the cursor in the box (`isChatKey`); Enter sends / Esc leaves and the box blurs so the
+  keys play again. While M is the chat key, M no longer toggles the sound (`SoundControl`). Notification cards (`GameToasts`) swipe away (sideways or up, finger or
   mouse; × for keyboards), are see-through, and catches/sightings take the Pokémon's tier (`GET /api/v1/game/tiers`,
   PowerRating letters by dex number: S/M legendary, A epic, B rare, C uncommon, D-F common).
 - Done: the new-game intro (`Intro.patch` at insert, last in the chain, all three games): Oak's speech rewritten
