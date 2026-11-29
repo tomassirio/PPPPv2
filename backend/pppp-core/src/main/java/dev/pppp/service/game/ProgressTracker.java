@@ -690,7 +690,7 @@ public class ProgressTracker {
         List<PlayerProfile.Entry> entries = Achievements.catalogue().stream().map(c -> c.seenBy(a.get(c.id()))).map(x -> {
             Integer goal = x.hidden() ? null : Achievements.goal(x.id(), row.game() != null && row.game().toLowerCase().contains("crystal"));
             // The Pokédex counts are the scoreboard's caught count, the one shown everywhere else.
-            Integer stored = Set.of("rookie", "field-researcher", "dex-holder").contains(x.id()) ? row.caught() : done.get(x.id());
+            Integer stored = Set.of("rookie", "field-researcher", "dex-holder").contains(x.id()) ? Integer.valueOf(row.caught()) : done.get(x.id()); // boxed: an int here would unbox the map's null
             Integer progress = goal == null ? null : Math.min(goal, stored != null ? stored : switch (x.id()) {
                 // before the first reading that stored counts: what the scoreboard and the log already know
                 case "back-to-kanto" -> Integer.bitCount(card.kantoBadges());
