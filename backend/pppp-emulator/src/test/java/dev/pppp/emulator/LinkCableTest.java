@@ -42,21 +42,23 @@ class LinkCableTest {
 
         EmulatorHost.unlink(master);
         assertThat(slave.isLinked()).isFalse();
-        master.press(Button.A, 6, 6); // nobody on the other end: the line reads all ones
+        master.press(Button.A, 6, 6); // the Game Boy Printer is back on the line: it answers 0 to a non-printer byte
         assertThat(master.readByte(0xC001)).isEqualTo(3);
-        assertThat(master.readByte(0xC000)).isEqualTo(0xFF);
+        assertThat(master.readByte(0xC000)).isEqualTo(0x00);
         slave.press(Button.WAIT, 6, 0); // the slave runs on its own thread again, still waiting for a clock
         assertThat(slave.readByte(0xC001)).isEqualTo(2);
     }
 
     @Test
-    void withNoCableTheLineReadsAllOnes() throws Exception {
+    void withNoCableThePrinterIsOnTheLine() throws Exception {
         master.insert("m", TestRom.write(dir, "master.gb", TestRom.LINK_MASTER), dir.resolve("m.sav"));
         master.powerOn();
         master.press(Button.WAIT, 30, 0);
         master.press(Button.A, 6, 6);
         assertThat(master.readByte(0xC001)).isEqualTo(1);
-        assertThat(master.readByte(0xC000)).isEqualTo(0xFF);
+        assertThat(master.readByte(0xC000)).isEqualTo(0x00); // the printer's answer to a byte outside a packet
+        assertThat(master.takePaper().printing()).isFalse();
+        assertThat(master.takePaper().transfers()).isEqualTo(1); // the one byte the game sent
     }
 
     @Test
