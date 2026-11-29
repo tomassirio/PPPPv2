@@ -12,6 +12,7 @@
 	import KindIcon from '#lib/components/KindIcon.svelte';
 	import CableClubLocked from '#lib/components/CableClubLocked.svelte';
 	import { page } from '$app/state';
+	import { tick } from 'svelte';
 	import Activity from '#lib/components/Activity.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import RarityBall from '#lib/components/RarityBall.svelte';
@@ -104,6 +105,76 @@
 		{ id: 'recent', label: 'Recent' }
 	] as const;
 	let tab = $state<(typeof TABS)[number]['id']>(page.url.searchParams.has('ach') ? 'achievements' : 'overview');
+	// Phones: a sideways drag on the panel moves it; a third of its width or a flick goes to the next/previous tab
+	// (no loop: the ends only give a little). Not from text fields or anything that scrolls sideways itself.
+	let panelEl = $state<HTMLElement>();
+	let swipe: { x: number; y: number; t: number; lock?: 'x' | 'y'; dx: number } | null = null;
+	function scrollsX(t: Element) {
+		for (let el: Element | null = t; el && el !== panelEl; el = el.parentElement) {
+			const o = getComputedStyle(el).overflowX;
+			if ((o === 'auto' || o === 'scroll') && el.scrollWidth > el.clientWidth + 1) return true;
+		}
+		return false;
+	}
+	function swipeStart(e: TouchEvent) {
+		swipe = null;
+		const t = e.target as Element;
+		if (e.touches.length !== 1 || t.closest('input, textarea, select, dialog') || scrollsX(t)) return;
+		swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, dx: 0 };
+	}
+	function swipeMove(e: TouchEvent) {
+		const d = swipe;
+		if (!d || d.lock === 'y' || !panelEl) return;
+		const dx = e.touches[0].clientX - d.x, dy = e.touches[0].clientY - d.y;
+		if (!d.lock) {
+			if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+			d.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+			if (d.lock === 'y') return;
+			document.documentElement.style.overflowX = 'clip'; // the moving panel never scrolls the page sideways
+		}
+		const i = TABS.findIndex((x) => x.id === tab);
+		const edge = (dx > 0 && i === 0) || (dx < 0 && i === TABS.length - 1);
+		d.dx = edge ? dx / 3 : dx;
+		panelEl.style.transition = '';
+		panelEl.style.translate = `${d.dx}px 0`;
+	}
+	function swipeEnd(e: TouchEvent) {
+		const d = swipe;
+		swipe = null;
+		const el = panelEl;
+		if (!d || d.lock !== 'x' || !el) return;
+		const w = el.offsetWidth;
+		const i = TABS.findIndex((x) => x.id === tab), next = TABS[i + (d.dx < 0 ? 1 : -1)];
+		const go = !!next && (Math.abs(d.dx) > w / 3 || (Math.abs(d.dx) > 40 && e.timeStamp - d.t < 250));
+		const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const sign = d.dx < 0 ? -1 : 1;
+		const slide = (to: number) => {
+			el.style.transition = calm ? '' : 'translate 0.18s ease-out';
+			el.style.translate = `${to}px 0`;
+		};
+		const done = () => {
+			el.removeAttribute('style');
+			document.documentElement.style.overflowX = '';
+		};
+		if (!go) {
+			slide(0);
+			return void setTimeout(done, calm ? 0 : 180);
+		}
+		slide(sign * w);
+		setTimeout(
+			async () => {
+				tab = next.id;
+				await tick();
+				// the new tab comes in from the other side
+				el.style.transition = '';
+				el.style.translate = `${-sign * w}px 0`;
+				el.getBoundingClientRect();
+				slide(0);
+				setTimeout(done, calm ? 0 : 180);
+			},
+			calm ? 0 : 180
+		);
+	}
 	// A rarity tier picked in the legend shows only that tier's achievements; picking it again shows all.
 	let tierFilter = $state<string | null>(null);
 	// No pages and no endless list: one row per category (its count and a bar); the open one shows its achievements
@@ -247,7 +318,18 @@
 			{/each}
 		</div>
 
-		<div class="tabpanel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
+		<div
+			class="tabpanel"
+			role="tabpanel"
+			id="panel-{tab}"
+			aria-labelledby="tab-{tab}"
+			tabindex="-1"
+			bind:this={panelEl}
+			ontouchstart={swipeStart}
+			ontouchmove={swipeMove}
+			ontouchend={swipeEnd}
+			ontouchcancel={swipeEnd}
+		>
 			{#if tab === 'overview'}
 				<div class="grid fill">
 					<div class="col">
@@ -484,9 +566,11 @@
 																class:on={achPeek === a.id}
 																class:locked={!a.unlocked}
 																class:spot={spotted === a.id}
-																aria-label="{a.name ?? 'Hidden achievement'}, {a.rarity}, {a.unlocked ? 'unlocked' : 'locked'}"
+																aria-label="{a.name ?? 'Hidden achievement'}, {a.rarity}, {a.unlocked ? 'unlocked' : progressPct(a) != null ? `locked, ${progressPct(a)}% there` : 'locked'}"
 																onclick={() => (achPeek = achPeek === a.id ? null : a.id)}
-																><RarityBall rarity={a.rarity} locked={!a.unlocked} size={30} /><span class="tn">{a.name ?? '???'}</span></button
+																><span class="ring" class:going={progressPct(a) != null} style:--p="{progressPct(a) ?? 0}%" style:--c="var(--r-{a.rarity ?? 'common'})"
+																	><RarityBall rarity={a.rarity} locked={!a.unlocked} size={30} /></span
+																><span class="tn">{a.name ?? '???'}</span></button
 															>
 														</li>
 													{/each}
@@ -501,7 +585,13 @@
 															<span class="xs">{pk.unlocked ? 'Unlocked' : 'Locked'} · {pk.points} pts</span>
 														</div>
 														<span class="muted small">{pk.description ?? 'A secret, until someone unlocks it.'}</span>
-														{#if pct != null}<span class="muted xs">{pct}% · {pk.progress?.toLocaleString('en')} of {pk.goal?.toLocaleString('en')}</span>{/if}
+														{#if pct != null && pk.progress != null && pk.goal != null}
+															<div class="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax={pk.goal} aria-valuenow={pk.progress}>
+																<span class="track"><b style:width="{pct}%"></b></span>
+																<span class="count"><b>{pk.progress.toLocaleString('en')}</b> / {pk.goal.toLocaleString('en')}</span>
+															</div>
+															<span class="muted xs">{pct}% there · {(pk.goal - pk.progress).toLocaleString('en')} to go</span>
+														{/if}
 													{:else}
 														<span class="muted small">Pick one to see what it takes.</span>
 													{/if}
@@ -1402,6 +1492,51 @@
 	.trophies button.on {
 		border-color: var(--accent-text);
 		background: var(--accent-tint);
+	}
+	/* A locked ball that counts up: a ring around it filled as far as the player got, in its rarity's colour. */
+	.ring {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 38px;
+		height: 38px;
+	}
+	.ring.going::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		background: conic-gradient(var(--c) var(--p), var(--border) 0);
+		mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+	}
+	.prog {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 4px;
+	}
+	.prog .track {
+		flex: 1;
+		height: 8px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.prog .track b {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--c);
+	}
+	.prog .count {
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.prog .count b {
+		color: var(--text);
+		font-size: 15px;
 	}
 	.trophies button.locked .tn {
 		color: var(--muted);

@@ -8,7 +8,10 @@ export const CHANGELOG: Release[] = [
 	{
 		version: '2.2.16',
 		date: '2026-11-29',
-		items: ['Achievements show how far along you are: Pokémon owned of a set, levels, items, money, coins, Unown, phone numbers, eggs, trades and link wins (fills in the next time your game runs).']
+		items: [
+			'Achievements show how far along you are: a ring around each locked one, and a bar with what is left in its card (Pokémon of a set, levels, items, money, coins, Unown, phone numbers, eggs, trades, link wins; fills in the next time your game runs).',
+			'Phones: swipe sideways on a profile to change its tab.'
+		]
 	},
 	{
 		version: '2.2.14',
