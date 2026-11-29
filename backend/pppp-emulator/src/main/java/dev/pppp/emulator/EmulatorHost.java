@@ -656,12 +656,37 @@ public class EmulatorHost {
             f.run();
             return await(f);
         }
+        Thread t;
         synchronized (this) {
             requireOn();
             tasks.add(f);
+            t = thread;
         }
-        return await(f);
+        try {
+            return f.get(CALL_TIMEOUT_S, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            // Never wait forever: a console that stopped answering would freeze the caller (the one scheduler thread
+            // every job shares). Say what its thread was doing instead.
+            f.cancel(false);
+            EmulatorHost dr = driver;
+            Thread stuck = dr != null && dr.thread != null ? dr.thread : t;
+            log.error("Console {} did not answer in {} s (driver {}): its thread {} is at {}", cartridgeId, CALL_TIMEOUT_S,
+                    dr != null, stuck == null ? "none" : stuck.getName(),
+                    stuck == null ? "-" : java.util.Arrays.toString(stuck.getStackTrace()));
+            throw new IllegalStateException("Console did not answer in " + CALL_TIMEOUT_S + " s");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted", e);
+        } catch (CancellationException e) {
+            throw new IllegalStateException("Console was powered off");
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException re) throw re;
+            throw new IllegalStateException(e.getCause());
+        }
     }
+
+    /** How long a call waits for the console's thread (a frame is 16 ms; a power off flushes a battery save). */
+    private static final long CALL_TIMEOUT_S = 60;
 
     private static <T> T await(java.util.concurrent.Future<T> f) {
         try {
