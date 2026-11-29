@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.14',
+		date: '2026-11-29',
+		items: [
+			'Type @ in the chat to pick who to mention: ↑ ↓ to choose, Tab or Enter to put them in.',
+			'↑ in an empty chat box brings back your last message.'
+		]
+	},
+	{
 		version: '2.2.13',
 		date: '2026-11-29',
 		items: [
