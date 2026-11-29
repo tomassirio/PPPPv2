@@ -367,8 +367,12 @@ button {
 }
 
 /* Linked by cable (AppHeader sets <html data-linked>): links that would leave the game are disabled. */
-html[data-linked] a[href]:not([href^='/play']):not([href^='/api/']):not([href^='http']) {
+html[data-linked] a[href]:not([href^='/play']):not([href^='/api/']):not([href^='http']):not(.chat a) {
 	opacity: 0.4;
 	cursor: not-allowed;
 	filter: grayscale(0.6);
+}
+/* The chat stays as it is: its names (profile links) only stop opening while linked. */
+html[data-linked] .chat a[href] {
+	cursor: default;
 }

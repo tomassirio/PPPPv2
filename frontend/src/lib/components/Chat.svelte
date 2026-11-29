@@ -1,7 +1,8 @@
 <!-- CONTRACT: self-contained chat panel, no props. Fills its container's height; the play page decides placement. -->
 <script lang="ts">
-	import { nameOf } from '#lib/pictures.svelte.ts';
-	import { EMOTES, FORMATS, isEmote, plainText } from '#lib/chat/bubble.ts';
+	import { nameOf, usernameOf } from '#lib/pictures.svelte.ts';
+	import { EMOTES, FORMATS, handleFor, isEmote, mentionAt, plainText } from '#lib/chat/bubble.ts';
+	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { onMount, tick } from 'svelte';
 	import { keys } from '#lib/keys.svelte.ts';
@@ -153,6 +154,41 @@
 		};
 	});
 
+	// @ suggestions: the players whose nickname or username starts with what follows the @ by the cursor, playing ones
+	// first (the scoreboard's rows, as the bubbles resolve mentions). ↑/↓ move, Tab or Enter picks, Esc closes them.
+	$effect(() => watchBoard());
+	let cursor = $state(0);
+	let pick = $state(0);
+	let closedAt = $state(-1); // the @ whose suggestions Esc closed
+	const at = $derived(mentionAt(draft, cursor));
+	const suggestions = $derived.by(() => {
+		if (!at || at.start === closedAt) return [];
+		const q = at.query.toLowerCase();
+		return board.rows
+			.filter((r) => r.userId !== session.me?.id)
+			.map((r) => ({ id: r.userId, online: r.online, handle: handleFor(nameOf(r.userId), usernameOf(r.userId).slice(1)) }))
+			.filter((s) => [s.handle, nameOf(s.id), usernameOf(s.id).slice(1)].some((h) => h.toLowerCase().startsWith(q)))
+			.sort((a, b) => Number(b.online) - Number(a.online))
+			.slice(0, 5);
+	});
+	$effect(() => {
+		void at?.start;
+		pick = 0; // a new @ starts at the top
+	});
+	const track = (e: Event) => (cursor = (e.currentTarget as HTMLTextAreaElement).selectionStart);
+
+	function choose(handle: string) {
+		if (!at) return;
+		const before = `${draft.slice(0, at.start)}@${handle} `;
+		draft = before + draft.slice(cursor).replace(/^\S*\s?/, '');
+		cursor = before.length;
+		tick().then(() => {
+			const box = document.getElementById('chat-input') as HTMLTextAreaElement | null;
+			box?.focus();
+			box?.setSelectionRange(before.length, before.length);
+		});
+	}
+
 	// A format or emote from the help panel into the message: an emote replaces it (it only works alone).
 	function insert(text: string, alone = false) {
 		draft = alone ? text : draft ? `${draft.replace(/\s*$/, '')} ${text}` : text;
@@ -179,9 +215,37 @@
 		}
 	}
 
-	// Enter sends, Esc leaves: either way the box lets go of the keyboard, so the game has the keys again.
+	// Enter sends, Esc leaves: either way the box lets go of the keyboard, so the game has the keys again. With @
+	// suggestions open those keys work them instead. ↑ in an empty box brings back your last message.
 	async function onKey(e: KeyboardEvent) {
 		const box = e.currentTarget as HTMLTextAreaElement;
+		if (suggestions.length && !e.isComposing) {
+			const n = suggestions.length;
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				pick = (pick + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+				return;
+			}
+			if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+				e.preventDefault();
+				choose(suggestions[pick].handle);
+				return;
+			}
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				closedAt = at!.start;
+				return;
+			}
+		}
+		if (e.key === 'ArrowUp' && !draft) {
+			const last = messages.findLast((m) => m.user === session.me?.id && m.kind === 'USER');
+			if (last) {
+				e.preventDefault();
+				draft = last.text;
+				tick().then(() => box.setSelectionRange(draft.length, draft.length));
+			}
+			return;
+		}
 		if (e.key === 'Escape') box.blur();
 		else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
 			await send(e);
@@ -331,9 +395,31 @@
 			placeholder={keys.bindings.chat ? `Message the group (${keyName(keys.bindings.chat)})` : 'Message the group'}
 			bind:value={draft}
 			onkeydown={onKey}
+			oninput={track}
+			onkeyup={track}
+			onclick={track}
+			role="combobox"
+			aria-autocomplete="list"
+			aria-expanded={suggestions.length > 0}
+			aria-controls="chat-mentions"
+			aria-activedescendant={suggestions.length ? `chat-mention-${pick}` : undefined}
 			readonly={sending}
 			aria-describedby="chat-count chat-error"
 		></textarea>
+		{#if suggestions.length}
+			<ul id="chat-mentions" class="mentions" role="listbox" aria-label="Mention">
+				{#each suggestions as s, i (s.id)}
+					<li id="chat-mention-{i}" role="option" aria-selected={i === pick}>
+						<!-- mousedown: the box keeps focus (and the cursor) -->
+						<button type="button" tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => choose(s.handle)}>
+							<span class="dot" class:on={s.online} aria-hidden="true"></span>
+							<span class="who">{nameOf(s.id)}</span>
+							<span class="handle">@{s.handle}</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		<!-- What can be typed: formats and emotes, on hover or focus; a pick goes into the message. -->
 		<div class="help">
 			<button type="button" class="help-btn" aria-label="Formats and emotes" aria-describedby="chat-help">Aa</button>
@@ -365,6 +451,60 @@
 	/* The panel spans the message row (the form), so it stays inside the chat card. */
 	form {
 		position: relative;
+	}
+	/* @ suggestions, just above the message box. */
+	.mentions {
+		position: absolute;
+		left: 8px;
+		right: 8px;
+		bottom: calc(100% + 6px);
+		z-index: 5;
+		margin: 0;
+		padding: 4px;
+		list-style: none;
+		background: var(--panel);
+		border: 1px solid var(--border-strong);
+		border-radius: 12px;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+	}
+	.mentions button {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 6px 10px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: 14px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.mentions [aria-selected='true'] button,
+	.mentions button:hover {
+		background: color-mix(in srgb, var(--text) 10%, transparent);
+	}
+	.mentions .dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		flex: none;
+		background: var(--muted);
+	}
+	.mentions .dot.on {
+		background: #4cc26a;
+	}
+	.mentions .who {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.mentions .handle {
+		margin-left: auto;
+		color: var(--muted);
+		font-size: 12px;
 	}
 	.help {
 		align-self: stretch;
