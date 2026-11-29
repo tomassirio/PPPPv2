@@ -81,7 +81,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (`PlayerConsoles.cableSprite`, wPlayerGender). Link sessions end only after 3 readings in a row outside the link
   rooms (`LinkService.LEAVE_READINGS`), and `Bus.wramBank` tells WRAM bank 7 (SVBK reads FF) from DMG mode.
   Short receptionists (`PokecenterDig.shortReceptionists`): "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
-  "Would you like to ...?" (the intro's yesorno + iffalse become an sjump), then "Please save your game." (Yes/No kept).
+  "Would you like to ...?" (the intro's yesorno + iffalse become an sjump); Text_MustSaveGame's writetext + yesorno + iffalse
+  become an sjump (it saves for the link without asking), and "Please come in." + waitbutton jump to closetext.
   Short nurse (`PokecenterDig.shortNurse`, all three games): no greeting, "Heal?" (Yes/No), "Healing...", no "fully
   healed" line, then her goodbye (`NurseTest` on data/'s ROMs). Short field moves (`PokecenterDig.shortFieldMoves`): "Surf?", "Cut?",
   "Strength?", "Whirlpool?", "Headbutt?", "Rock Smash?", "Waterfall?" (Yes/No kept); the "<MON> used X!" lines and

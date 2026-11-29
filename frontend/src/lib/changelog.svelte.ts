@@ -6,7 +6,7 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
-		version: '2.2.16',
+		version: '2.2.15',
 		date: '2026-11-29',
 		items: [
 			'Achievements show how far along you are: a ring around each locked one, and a bar with what is left in its card (Pokémon of a set, levels, items, money, coins, Unown, phone numbers, eggs, trades, link wins; fills in the next time your game runs).',
@@ -20,7 +20,8 @@ export const CHANGELOG: Release[] = [
 		items: [
 			'Type @ in the chat to pick who to mention: ↑ ↓ to choose, Tab or Enter to put them in.',
 			'↑ in an empty chat box brings back your last message.',
-			'The chat no longer greys out while you are linked by cable.'
+			'The chat no longer greys out while you are linked by cable.',
+			'Linking is quicker: the Cable Club saves for the link without asking, and you walk straight in once your friend is connected (trade and battle).'
 		]
 	},
 	{
