@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.15',
+		date: '2026-11-29',
+		items: ['Linking is quicker: the Cable Club saves for the link without asking, and you walk straight in once your friend is connected (trade and battle).']
+	},
+	{
 		version: '2.2.14',
 		date: '2026-11-29',
 		items: [

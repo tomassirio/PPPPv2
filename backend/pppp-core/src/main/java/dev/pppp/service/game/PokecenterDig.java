@@ -430,8 +430,8 @@ public class PokecenterDig {
 
     /**
      * The receptionists' Pokecenter2F texts (maps/Pokecenter2F.asm), rewritten in place: "Welcome to the PPPPv2 TRADE
-     * CENTER." / "... BATTLE CENTER." with no "Would you like to ...?" after it, and "Please save your game." for
-     * Text_MustSaveGame (its Yes/No stays: saving is still asked). Each intro's `writetext; yesorno; iffalse .Abort`
+     * CENTER." / "... BATTLE CENTER." with no "Would you like to ...?" after it; Text_MustSaveGame's question is skipped
+     * (the game saves for the link without asking) and "Please come in." with its waitbutton. Each intro's `writetext; yesorno; iffalse .Abort`
      * becomes `writetext; sjump <next command>` (the leftover byte is skipped), the intro ending in a prompt so it
      * still waits for A. Texts are found by their bytes, the script by `writetext <text>` in the same bank; anything not
      * found as pret has it is left alone.
@@ -453,8 +453,36 @@ public class PokecenterDig {
                 rom[i + 5] = (byte) (next >> 8);
             }
         }
-        rewrite(rom, text("Before opening the", LINE, "link, you must", CONT, "save your game.", DONE),
-                text("Please save your", LINE, "game.", DONE));
+        // Text_MustSaveGame: `writetext; yesorno; iffalse .DidNotSave` becomes `sjump <next command>`, so the game saves for
+        // the link without asking (accepting the link already said yes; No only cancelled it).
+        int save = indexOf(rom, text("Before opening the", LINE, "link, you must", CONT, "save your game.", DONE));
+        if (save >= 0 && indexOf(rom, text("Before opening the", LINE, "link, you must", CONT, "save your game.", DONE), save + 1) < 0) {
+            int bank = save / 0x4000 * 0x4000, local = save % 0x4000 + 0x4000;
+            for (int i = bank; i + 7 <= bank + 0x4000; i++) {
+                if ((rom[i] & 0xFF) != WRITETEXT || (rom[i + 1] & 0xFF) != (local & 0xFF) || (rom[i + 2] & 0xFF) != local >> 8
+                        || (rom[i + 3] & 0xFF) != YESORNO || (rom[i + 4] & 0xFF) != IFFALSE) continue;
+                jump(rom, i, i + 7);
+            }
+        }
+        // "Please come in." (`writetext; waitbutton; closetext`, waitbutton 54 in Crystal, 53 in Gold/Silver): straight to
+        // closetext, so the player walks in once both are connected.
+        byte[] comeIn = text("Please come in.", DONE);
+        for (int at = indexOf(rom, comeIn); at >= 0; at = indexOf(rom, comeIn, at + 1)) {
+            int bank = at / 0x4000 * 0x4000, local = at % 0x4000 + 0x4000;
+            for (int i = bank; i + 5 <= bank + 0x4000; i++) {
+                int w = rom[i + 3] & 0xFF;
+                if ((rom[i] & 0xFF) == WRITETEXT && (rom[i + 1] & 0xFF) == (local & 0xFF) && (rom[i + 2] & 0xFF) == local >> 8
+                        && (w == 0x53 || w == 0x54) && (rom[i + 4] & 0xFF) == CLOSETEXT) jump(rom, i, i + 4);
+            }
+        }
+    }
+
+    /** `sjump to` written at `at` (same bank). */
+    private static void jump(byte[] rom, int at, int to) {
+        int local = to % 0x4000 + 0x4000;
+        rom[at] = (byte) SJUMP;
+        rom[at + 1] = (byte) local;
+        rom[at + 2] = (byte) (local >> 8);
     }
 
     /** Script opcodes (macros/scripts/events.asm, the same in all three) and text control bytes (charmap.asm). */
