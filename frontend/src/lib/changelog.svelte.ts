@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.16',
+		date: '2026-11-29',
+		items: [
+			'Badges & stats: click a badge to meet its Gym Leader and their team (moves too, as your own game has them).',
+			'The stats are tiles now, and "Linked with" counts everyone you ever linked with.'
+		]
+	},
+	{
 		version: '2.2.15',
 		date: '2026-11-29',
 		items: [

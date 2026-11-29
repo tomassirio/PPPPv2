@@ -330,6 +330,77 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
         return name.isBlank() || name.equals("?") ? null : name;
     }
 
+    /**
+     * The 16 badges' Gym Leaders, in the profile's badge order: class (pret constants/trainer_constants.asm), gym
+     * and type, and the team of their first battle (TrainerGroups as {@link #trainerName}: after the name's "@" a
+     * type byte, TRAINERTYPE_MOVES bit 0 and TRAINERTYPE_ITEM bit 1, then per Pokémon level, species, [item],
+     * [4 moves], to $ff; data/trainers/parties.asm). Seafoam: Blaine's gym after Cinnabar's volcano.
+     */
+    private static final Object[][] LEADERS = {
+            {"Zephyr", "Johto", 0x01, "Violet City", "Flying"}, {"Hive", "Johto", 0x03, "Azalea Town", "Bug"},
+            {"Plain", "Johto", 0x02, "Goldenrod City", "Normal"}, {"Fog", "Johto", 0x04, "Ecruteak City", "Ghost"},
+            {"Storm", "Johto", 0x07, "Cianwood City", "Fighting"}, {"Mineral", "Johto", 0x06, "Olivine City", "Steel"},
+            {"Glacier", "Johto", 0x05, "Mahogany Town", "Ice"}, {"Rising", "Johto", 0x08, "Blackthorn City", "Dragon"},
+            {"Boulder", "Kanto", 0x11, "Pewter City", "Rock"}, {"Cascade", "Kanto", 0x12, "Cerulean City", "Water"},
+            {"Thunder", "Kanto", 0x13, "Vermilion City", "Electric"}, {"Rainbow", "Kanto", 0x15, "Celadon City", "Grass"},
+            {"Soul", "Kanto", 0x1A, "Fuchsia City", "Poison"}, {"Marsh", "Kanto", 0x23, "Saffron City", "Psychic"},
+            {"Volcano", "Kanto", 0x2E, "Seafoam Islands", "Fire"}, {"Earth", "Kanto", 0x40, "Viridian City", "Mixed"}};
+    private List<dev.pppp.model.GymLeader> leaders;
+
+    synchronized List<dev.pppp.model.GymLeader> leaders() {
+        if (leaders != null) return leaders;
+        List<dev.pppp.model.GymLeader> out = new ArrayList<>();
+        for (Object[] l : LEADERS) {
+            int cls = (int) l[2];
+            List<dev.pppp.model.GymLeader.Mon> team;
+            try {
+                team = team(cls, 1);
+            } catch (RuntimeException e) {
+                team = List.of(); // not pret's layout (a hack): no team rather than no leaders
+            }
+            String name = trainerName(cls, 1);
+            out.add(new dev.pppp.model.GymLeader((String) l[0], (String) l[1], name == null ? "?" : name, (String) l[3],
+                    (String) l[4], cls, team));
+        }
+        return leaders = List.copyOf(out);
+    }
+
+    /** The id-th trainer of a class's team, as {@link #leaders} reads it; empty when out of range. */
+    List<dev.pppp.model.GymLeader.Mon> team(int trainerClass, int id) {
+        int groups = at.crystal ? rom(0x0E, 0x5999) : rom(0x0E, 0x593E);
+        int p = rom(0x0E, u16le(rom, groups + (trainerClass - 1) * 2));
+        for (int i = 1; i < id; i++) {
+            while ((rom[p] & 0xFF) != 0xFF) p++;
+            p++;
+        }
+        while ((rom[p] & 0xFF) != 0x50) p++; // the name's "@"
+        int type = rom[++p] & 0xFF;
+        p++;
+        List<dev.pppp.model.GymLeader.Mon> team = new ArrayList<>();
+        while ((rom[p] & 0xFF) != 0xFF && team.size() < 6) {
+            int level = rom[p++] & 0xFF, species = rom[p++] & 0xFF;
+            String item = null;
+            if ((type & 2) != 0) item = itemName(rom[p++] & 0xFF);
+            List<String> moves = new ArrayList<>();
+            if ((type & 1) != 0) {
+                for (int m = 0; m < 4; m++, p++) {
+                    int move = rom[p] & 0xFF;
+                    if (move > 0 && move < moveNames.length) moves.add(moveNames[move]);
+                }
+            }
+            if (species < 1 || species > DEX_SIZE || level < 1 || level > 100) return List.of(); // not a party
+            team.add(new dev.pppp.model.GymLeader.Mon(species, speciesName(species), level, item, List.copyOf(moves)));
+        }
+        return List.copyOf(team);
+    }
+
+    /** A trainer class's front picture (PNG), from this ROM. */
+    byte[] trainerPic(int trainerClass) {
+        return cached(trainerPics, trainerClass, () -> PlayerPic.png(rom, trainerClass));
+    }
+
+    private final Map<Integer, byte[]> trainerPics = new java.util.concurrent.ConcurrentHashMap<>();
+
     String version() {
         return at.crystal ? "Crystal" : rom[0x13C] == 'G' ? "Gold" : "Silver"; // POKEMON_GLD / POKEMON_SLV
     }

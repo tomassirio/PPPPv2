@@ -704,8 +704,28 @@ public class ProgressTracker {
                     x.hidden(), x.unlockedAt() != null, progress, goal);
         }).toList();
         return new PlayerProfile(row, card.party(), entries, new PlayerProfile.Stats(row.caught(), row.seen(),
-                card.playTime(), log.trades(), log.linkWins(), log.linkLosses(), List.copyOf(log.partners())), repo.newest(userId, 10),
+                card.playTime(), log.trades(), log.linkWins(), log.linkLosses(), partners(userId, log)), repo.newest(userId, 10),
                 card.pin());
+    }
+
+    /** The badges' Gym Leaders and teams as this player's cartridge has them; empty for a game without them. */
+    public List<dev.pppp.model.GymLeader> leaders(String userId) {
+        if (!repo.ranking().contains(userId)) throw new NotFoundException("No player " + userId);
+        return profile(userId) instanceof PokemonGen2 g ? g.leaders() : List.of();
+    }
+
+    /** A Gym Leader's picture (PNG) from this player's cartridge, or null. */
+    public byte[] leaderPic(String userId, int trainerClass) {
+        if (!(profile(userId) instanceof PokemonGen2 g)) return null;
+        return g.leaders().stream().anyMatch(l -> l.trainerClass() == trainerClass) ? g.trainerPic(trainerClass) : null;
+    }
+
+    /** Everyone they linked with: the log's, and the link history's battles and trades (older links the log missed). */
+    private List<String> partners(String userId, TrainerLog log) {
+        Set<String> all = new java.util.TreeSet<>(log.partners());
+        history.all(userId).stream().filter(e -> !"WONDER".equals(e.kind()) && e.partner() != null && !e.partner().isBlank())
+                .forEach(e -> all.add(e.partner()));
+        return List.copyOf(all);
     }
 
     /** The activity feed, newest first. */

@@ -104,6 +104,16 @@ public final class PlayerPic {
         return tiles == null || tiles.length < PIC ? null : java.util.Arrays.copyOf(tiles, PIC);
     }
 
+    /** A trainer class's front picture in its TrainerPalettes colours, as a PNG (56x56); null when unreadable. */
+    static byte[] png(byte[] rom, int cls) {
+        Layout at = layout(rom);
+        byte[] tiles = at == null || cls < 1 ? null : pic(rom, at, cls);
+        if (tiles == null) return null;
+        int pal = at.palettes + cls * PALETTE;
+        int[] argb = {0xFFFFFFFF, Gen2Pic.rgb(rom, pal), Gen2Pic.rgb(rom, pal + 2), 0xFF000000};
+        return Gen2Pic.png(Gen2Pic.frontpic(tiles, SIDE), argb);
+    }
+
     /** Gold/Silver's card picture: the pic's middle five columns, its tiles in rows (5 wide, 7 high). */
     static byte[] card(byte[] pic) {
         byte[] out = new byte[CARD_COLUMNS * SIDE * TILE];

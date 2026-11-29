@@ -259,6 +259,25 @@
 	const badgeArt = import.meta.glob('../../../lib/assets/badges/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 	const art = (name: string, i: number) => badgeArt[`../../../lib/assets/badges/${name.toLowerCase()}.png`] ?? `/api/v1/game/badges/${i}.png`;
 	let broken = $state<Record<string, boolean>>({});
+	// A badge clicked shows its Gym Leader and their team, from this Pib's own cartridge (GET /players/{id}/leaders).
+	type Leader = {
+		badge: string;
+		region: string;
+		leader: string;
+		gym: string;
+		type: string;
+		trainerClass: number;
+		team: { species: number; name: string; level: number; item: string | null; moves: string[] }[];
+	};
+	let leaders = $state<Leader[] | null>(null);
+	let pickedBadge = $state<string | null>(null);
+	const leader = $derived(leaders?.find((l) => l.badge === pickedBadge) ?? null);
+	$effect(() => {
+		if (tab !== 'badges' || leaders) return;
+		api<Leader[]>('GET', `/players/${encodeURIComponent(id)}/leaders`)
+			.then((l) => (leaders = l))
+			.catch(() => (leaders = []));
+	});
 	const dexHover = new DexHover(); // hovering a party member: its Pokédex card, as far as the viewer's Pokédex knows it
 	const monNote = (m: { level: number; status: string | null; shiny: boolean }) =>
 		[`Lv ${m.level}`, m.status, m.shiny && 'shiny'].filter(Boolean).join(' · ');
@@ -680,12 +699,14 @@
 										{#each region.names as n, j (n)}
 											{@const earned = (region.mask & (1 << j)) !== 0}
 											{@const label = `${n} Badge: ${earned ? 'earned' : 'not earned'}`}
-											<li class:locked={!earned} title={label}>
-												{#if broken[n]}
-													<span class="letter" role="img" aria-label={label}>{n[0]}</span>
-												{:else}
-													<img src={art(n, region.offset + j)} alt={label} onerror={() => (broken[n] = true)} />
-												{/if}
+											<li class:locked={!earned}>
+												<button type="button" class:on={pickedBadge === n} title={label} aria-label="{label}. Show its Gym Leader" aria-pressed={pickedBadge === n} onclick={() => (pickedBadge = pickedBadge === n ? null : n)}>
+													{#if broken[n]}
+														<span class="letter" aria-hidden="true">{n[0]}</span>
+													{:else}
+														<img src={art(n, region.offset + j)} alt="" onerror={() => (broken[n] = true)} />
+													{/if}
+												</button>
 											</li>
 										{/each}
 									</ul>
@@ -694,29 +715,92 @@
 									{/if}
 								</div>
 							{/each}
+							{#if pickedBadge}
+								{@const earned = (() => {
+									const j = JOHTO.indexOf(pickedBadge);
+									return j >= 0 ? (masks.johto & (1 << j)) !== 0 : (masks.kanto & (1 << KANTO.indexOf(pickedBadge))) !== 0;
+								})()}
+								<div class="leader" role="region" aria-label="{pickedBadge} Badge's Gym Leader">
+									{#if leader}
+										<div class="leader-h">
+											<img class="leader-pic" src="/api/v1/players/{encodeURIComponent(id)}/leaders/{leader.trainerClass}.png" alt="" />
+											<div class="col tight">
+												<b class="leader-name">{leader.leader}</b>
+												<span class="muted small">{leader.gym} Gym · {leader.badge} Badge</span>
+												<span class="chips"
+													><span class="chip type-{leader.type.toLowerCase()}">{leader.type}</span><span class="chip" class:won={earned}>{earned ? 'Beaten' : 'Not beaten yet'}</span></span
+												>
+											</div>
+										</div>
+										<ul class="leader-team" aria-label="{leader.leader}'s team">
+											{#each leader.team as m, i (i)}
+												<li>
+													<img src="/api/v1/game/icons/{m.species}.png" alt="" />
+													<span class="col tight">
+														<b>{m.name} <span class="muted">Lv {m.level}</span></b>
+														{#if m.moves.length}<span class="muted xs">{m.moves.join(' · ')}</span>{/if}
+														{#if m.item}<span class="muted xs">holds {m.item}</span>{/if}
+													</span>
+												</li>
+											{/each}
+										</ul>
+									{:else if leaders}
+										<span class="muted small">No Gym Leader to show for this game.</span>
+									{:else}
+										<span class="muted small">Loading…</span>
+									{/if}
+								</div>
+							{:else}
+								<span class="muted xs">Pick a badge to see its Gym Leader and team.</span>
+							{/if}
 						</section>
 					</div>
 					<div class="col">
 						<section class="card stats" aria-labelledby="stats-h">
 							<h2 id="stats-h">Stats</h2>
-							<dl class="kv">
-								<dt>Pokédex</dt>
-								<dd>{profile.stats.caught} caught · {profile.stats.seen} seen</dd>
-								{#if profile.stats.playTime ?? row.playTime}<dt>Playtime</dt><dd>{profile.stats.playTime ?? row.playTime}</dd>{/if}
-								<dt>Achievements</dt>
-								<dd>{row.achievementsUnlocked} · {row.achievementPoints} pts</dd>
-								{#if top}<dt>Top Pokémon</dt><dd>{top.nickname || top.name} · Lv {topLevel(profile.party)}</dd>{/if}
-								<dt>Party</dt>
-								<dd>{profile.party.length} of 6</dd>
-								<dt>Badges</dt>
-								<dd>{johto} Johto · {bitCount(masks.kanto)} Kanto</dd>
-								<dt>Link battles</dt>
-								<dd>{lr.wins} won · {lr.losses} lost</dd>
-								<dt>Trades</dt>
-								<dd>{lr.trades}</dd>
-								<dt>Linked with</dt>
-								<dd>{partners.length ? `${partners.length} ${partners.length === 1 ? 'Pib' : 'Pibs'}` : 'Nobody yet'}</dd>
-							</dl>
+							<div class="tiles">
+								<div class="tile wide">
+									<span class="tl">Pokédex</span>
+									<span class="tv">{profile.stats.caught}<small> / 251 caught</small></span>
+									<span class="meter" aria-hidden="true"><b style:width="{(profile.stats.caught * 100) / 251}%"></b><i style:width="{(profile.stats.seen * 100) / 251}%"></i></span>
+									<span class="muted xs">{profile.stats.seen} seen</span>
+								</div>
+								<div class="tile wide">
+									<span class="tl">Badges</span>
+									<span class="tv">{johto + bitCount(masks.kanto)}<small> / 16</small></span>
+									<span class="meter" aria-hidden="true"><b style:width="{((johto + bitCount(masks.kanto)) * 100) / 16}%"></b></span>
+									<span class="muted xs">{johto} Johto · {bitCount(masks.kanto)} Kanto</span>
+								</div>
+								{#if profile.stats.playTime ?? row.playTime}
+									<div class="tile"><span class="tl">Playtime</span><span class="tv">{profile.stats.playTime ?? row.playTime}</span><span class="muted xs">hours</span></div>
+								{/if}
+								<div class="tile"><span class="tl">Achievements</span><span class="tv">{row.achievementsUnlocked}</span><span class="muted xs">{row.achievementPoints} pts</span></div>
+								{#if top}
+									<div class="tile top">
+										<span class="tl">Top Pokémon</span>
+										<span class="top-mon"><img src="/api/v1/game/icons/{top.species}.png" alt="" /><span class="col tight"><b>{top.nickname || top.name}</b><span class="muted xs">Lv {topLevel(profile.party)}</span></span></span>
+									</div>
+								{/if}
+								<div class="tile"><span class="tl">Party</span><span class="tv">{profile.party.length}<small> / 6</small></span></div>
+								<div class="tile">
+									<span class="tl">Link battles</span>
+									<span class="tv">{lr.wins}<small> W</small> {lr.losses}<small> L</small></span>
+									{#if lr.wins + lr.losses}
+										<span class="meter win" aria-hidden="true"><b style:width="{(lr.wins * 100) / (lr.wins + lr.losses)}%"></b></span>
+										<span class="muted xs">{Math.round((lr.wins * 100) / (lr.wins + lr.losses))}% won</span>
+									{/if}
+								</div>
+								<div class="tile"><span class="tl">Trades</span><span class="tv">{lr.trades}</span></div>
+								<div class="tile wide">
+									<span class="tl">Linked with</span>
+									{#if partners.length}
+										<span class="pals">{#each partners as p (p)}<a href="/pib/{encodeURIComponent(p)}" title={nameOf(p)}><Avatar user={p} size={28} /></a>{/each}</span>
+										<span class="muted xs">{partners.length} {partners.length === 1 ? 'Pib' : 'Pibs'}</span>
+									{:else}
+										<span class="muted small">Nobody yet</span>
+									{/if}
+								</div>
+							</div>
 						</section>
 					</div>
 				</div>
@@ -1868,6 +1952,171 @@
 		align-items: center;
 		justify-content: center;
 	}
+	.bdg button {
+		width: 100%;
+		height: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 2px;
+		border: 2px solid transparent;
+		border-radius: 12px;
+		background: none;
+		cursor: pointer;
+		transition: scale 0.1s;
+	}
+	.bdg button:hover {
+		scale: 1.08;
+	}
+	.bdg button.on {
+		border-color: var(--accent);
+		background: var(--accent-tint);
+	}
+	.bdg button:focus-visible {
+		outline: 3px solid var(--accent-text);
+		outline-offset: 2px;
+	}
+	/* The badge picked: its Gym Leader (their picture from the ROM) and team. */
+	.leader {
+		margin-top: 4px;
+		padding: 12px;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--sunk);
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.leader-h {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+	.leader-pic {
+		width: 84px;
+		height: 84px;
+		flex: none;
+		image-rendering: pixelated;
+		border-radius: 10px;
+		background: #fff;
+	}
+	.leader-name {
+		font-size: 18px;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.chip {
+		padding: 2px 8px;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		font-size: 11px;
+		font-weight: 700;
+	}
+	.chip.won {
+		border-color: color-mix(in srgb, #3ecf6e 60%, var(--border));
+		color: #3ecf6e;
+	}
+	.leader-team {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		gap: 8px;
+	}
+	.leader-team li {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 8px;
+		border-radius: 10px;
+		background: var(--panel);
+		font-size: 13px;
+	}
+	.leader-team img,
+	.top-mon img {
+		width: 44px;
+		height: 44px;
+		flex: none;
+		image-rendering: pixelated;
+	}
+	/* Stats as tiles: the number big, a meter where there is a whole to fill. */
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		gap: 10px;
+	}
+	.tile {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 12px;
+		border-radius: 12px;
+		background: var(--sunk);
+		border: 1px solid var(--border);
+		min-width: 0;
+	}
+	.tile.wide {
+		grid-column: span 2;
+	}
+	.tl {
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.tv {
+		font-size: 24px;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.1;
+	}
+	.tv small {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.meter {
+		position: relative;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.meter b,
+	.meter i {
+		position: absolute;
+		inset: 0 auto 0 0;
+		border-radius: inherit;
+	}
+	.meter i {
+		background: color-mix(in srgb, var(--accent) 35%, transparent);
+	}
+	.meter b {
+		z-index: 1;
+		background: var(--accent);
+	}
+	.meter.win b {
+		background: #3ecf6e;
+	}
+	.meter.win {
+		background: color-mix(in srgb, #e5534b 55%, var(--border));
+	}
+	.top-mon {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 14px;
+	}
+	.pals {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
 	.bdg img {
 		width: 100%;
 		height: 100%;
@@ -1891,22 +2140,6 @@
 	.bdg .locked .letter {
 		filter: grayscale(1) brightness(0.55);
 		opacity: 0.45;
-	}
-	.kv {
-		margin: 0;
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 8px 12px;
-		font-size: 13px;
-	}
-	.kv dt {
-		color: var(--muted);
-	}
-	.kv dd {
-		margin: 0;
-		font-weight: 600;
-		text-align: right;
-		font-variant-numeric: tabular-nums;
 	}
 	@media (max-width: 1180px) {
 		.grid,

@@ -224,6 +224,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   unnamed is LLOYD (bank 3 $7AF0). Crystal's gender menu adds "Apache Helicopter" ("Are you a boy, a girl, or
   something else?"): it leaves wPlayerGender 2, which `Intro.helicopter` (frame hook) makes a boy and walks as the
   Sailor (`pickSprite`). `IntroTest` uses data/'s ROMs.
+- Done: Gym Leaders. `PokemonGen2.leaders()`: the 16 badges' leaders (class, gym, type) and their first battle's team
+  from TrainerGroups (type byte: moves bit 0, item bit 1), `trainerPic` via `PlayerPic.png`; `GET
+  /api/v1/players/{id}/leaders` and `/leaders/{class}.png` (that Pib's cartridge). Profile Badges & stats: a badge
+  clicked shows its leader card; stats as tiles. Profile `stats.partners` adds the link history's partners.
 - Done: Game Boy Printer. sameboy_jni.c plugs SameBoy's printer (`GB_connect_printer`) into every console without a
   link cable (link swaps in the cable's bit callbacks, unlink puts the printer back on both); each print command's
   rows (margins as white rows) pile up as the console's paper, `EmulatorHost.takePaper`. `Printouts` (core, every 1 s)
