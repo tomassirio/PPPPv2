@@ -228,8 +228,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   link cable (link swaps in the cable's bit callbacks, unlink puts the printer back on both); each print command's
   rows (margins as white rows) pile up as the console's paper, `EmulatorHost.takePaper`. `Printouts` (core, every 1 s)
   takes each awake console's paper; a job (the Photo Studio's is two print commands, the next sent once the printer
-  finished the last: SameBoy's done callback, `SameBoy.printing`) ends once the printer is idle and 3 s pass with nothing
-  new, written 3x to data/prints/{user}/{id}.png (newest 20); `PRINTED`
+  finished the last: SameBoy's done callback, `SameBoy.printing`) ends once the printer is idle and the game has started
+  no serial transfer for 3 s (`SameBoy.transfers`: SC writes with bit 7, a write callback only while the printer is in;
+  60 s after the last image at most), written 3x to data/prints/{user}/{id}.png (newest 20); `PRINTED`
   {user, id, at}. `GET /api/v1/me/prints/{id}.png` (own only; ?download=true as a file). `Printout.svelte` on /play:
   the paper sliding out, Download PNG, Print or PDF (the browser's print dialog).
 - Done: the release number at the foot of the account menu (`UserMenu`, desktop and phones): `__APP_VERSION__`, baked in

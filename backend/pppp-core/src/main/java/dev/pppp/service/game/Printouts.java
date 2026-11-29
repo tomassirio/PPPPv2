@@ -21,18 +21,18 @@ import org.springframework.stereotype.Service;
 
 /**
  * The Game Boy Printer (SameBoy's, plugged into every console without a link cable: sameboy_jni.c). Once a second
- * each awake console's paper is taken. A job can be several print commands (the Photo Studio's is two, the next sent
- * only once the printer has finished the last): a printout is done once the printer is idle and nothing more came for
- * {@link #QUIET_MS}, then written 3x as data/prints/{user}/{id}.png (the newest {@link #KEEP} kept) and
+ * each awake console's paper is taken. A job can be several print commands (the Photo Studio's is two, the next one's
+ * data sent for seconds once the printer has finished the last): a printout is done once the printer is idle and the
+ * game has started no serial transfer for {@link #QUIET_MS}, then written 3x as data/prints/{user}/{id}.png (the newest {@link #KEEP} kept) and
  * announced as PRINTED {user, id, at}.
  */
 @Service
 public class Printouts {
     private static final Logger log = LoggerFactory.getLogger(Printouts.class);
     static final int WIDTH = 160, SCALE = 3, KEEP = 20;
-    static final long QUIET_MS = 3_000;
+    static final long QUIET_MS = 3_000, MAX_WAIT_MS = 60_000; // max: since the last image, whatever the serial port does
 
-    private record Paper(int[] pixels, long last) {}
+    private record Paper(int[] pixels, long last, long transfers, long image) {}
 
     private final PlayerConsoles consoles;
     private final ApplicationEventPublisher events;
@@ -51,14 +51,16 @@ public class Printouts {
         for (String user : consoles.awake()) {
             var paper = consoles.takePaper(user);
             if (paper == null) continue;
+            long t = paper.transfers();
             if (paper.pixels() != null) {
-                feeding.merge(user, new Paper(paper.pixels(), now), (a, b) -> new Paper(concat(a.pixels(), b.pixels()), now));
-            } else if (paper.printing()) {
-                feeding.computeIfPresent(user, (u, p) -> new Paper(p.pixels(), now)); // still printing: not quiet yet
+                feeding.merge(user, new Paper(paper.pixels(), now, t, now), (a, b) -> new Paper(concat(a.pixels(), b.pixels()), now, t, now));
+            } else {
+                // still printing, or the game still sending (the next part's data): not quiet yet
+                feeding.computeIfPresent(user, (u, p) -> paper.printing() || p.transfers() != t ? new Paper(p.pixels(), now, t, p.image()) : p);
             }
         }
         feeding.forEach((user, paper) -> {
-            if (now - paper.last() < QUIET_MS || !feeding.remove(user, paper)) return;
+            if ((now - paper.last() < QUIET_MS && now - paper.image() < MAX_WAIT_MS) || !feeding.remove(user, paper)) return;
             try {
                 String id = Long.toString(now);
                 write(paper.pixels(), file(user, id));

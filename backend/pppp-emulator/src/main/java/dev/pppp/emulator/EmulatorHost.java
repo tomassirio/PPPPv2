@@ -206,11 +206,14 @@ public class EmulatorHost {
      * pixels, 0xRRGGBB, margins as white rows, and whether it is still printing.
      */
     public Paper takePaper() {
-        return call(() -> new Paper(SameBoy.paper(h), SameBoy.printing(h)));
+        return call(() -> new Paper(SameBoy.paper(h), SameBoy.printing(h), SameBoy.transfers(h)));
     }
 
-    /** pixels: new rows (null when none); printing: the printer is still busy with the last print command. */
-    public record Paper(int[] pixels, boolean printing) {}
+    /**
+     * pixels: new rows (null when none); printing: the printer is still busy with the last print command; transfers:
+     * serial transfers the game has started so far (a change: it is still sending).
+     */
+    public record Paper(int[] pixels, boolean printing, long transfers) {}
 
     /** Pulls the link cable if plugged, flushes the battery save, then stops the emulator thread. */
     public void powerOff() {

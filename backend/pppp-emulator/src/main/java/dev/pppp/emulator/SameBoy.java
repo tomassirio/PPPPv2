@@ -77,6 +77,9 @@ final class SameBoy {
     /** True while the Game Boy Printer is still printing the last print command it got. */
     static native boolean printing(long h);
 
+    /** Serial transfers the game has started while the printer was plugged in (it is still sending a job's data). */
+    static native long transfers(long h);
+
     /** The last frame, 160x144 0xRRGGBB. */
     static native void pixels(long h, int[] out);
 

@@ -29,6 +29,7 @@ typedef struct Console {
     uint32_t *paper;      /* Game Boy Printer output not yet taken: rows of 160 pixels, margins as white rows */
     int paperRows;
     bool printing;        /* a print command came and the printer has not finished it yet */
+    long long transfers;  /* serial transfers the game started (SC written with bit 7) while the printer is in */
 } Console;
 
 static Console *of(jlong handle) { return (Console *) (intptr_t) handle; }
@@ -79,12 +80,21 @@ static void printed(GB_gameboy_t *gb, uint32_t *image, uint8_t height, uint8_t t
 
 static void printDone(GB_gameboy_t *gb) { ((Console *) GB_get_user_data(gb))->printing = false; }
 
+// A job's next print command comes only after its data, sent byte by byte for seconds: a transfer started means
+// the game is still talking to the printer.
+static bool onWrite(GB_gameboy_t *gb, uint16_t addr, uint8_t data) {
+    if (addr == 0xFF02 && (data & 0x80)) ((Console *) GB_get_user_data(gb))->transfers++;
+    return true;
+}
+
 static void printerIn(Console *c) {
     c->printing = false;
     GB_connect_printer(c->gb, printed, printDone);
+    GB_set_write_memory_callback(c->gb, onWrite);
 }
 
 static void cableIn(Console *c) {
+    GB_set_write_memory_callback(c->gb, NULL);
     GB_disconnect_serial(c->gb);
     GB_set_serial_transfer_bit_start_callback(c->gb, bitStart);
     GB_set_serial_transfer_bit_end_callback(c->gb, bitEnd);
@@ -188,6 +198,11 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_unlink(JNIEnv *env, jclass
 /** True while the printer is still printing what it was last sent (a job can be several print commands). */
 JNIEXPORT jboolean JNICALL Java_dev_pppp_emulator_SameBoy_printing(JNIEnv *env, jclass cls, jlong h) {
     return of(h)->printing;
+}
+
+/** Serial transfers the game has started while the printer was plugged in. */
+JNIEXPORT jlong JNICALL Java_dev_pppp_emulator_SameBoy_transfers(JNIEnv *env, jclass cls, jlong h) {
+    return of(h)->transfers;
 }
 
 /** The printer's paper since the last call (160 pixels a row, 0xRRGGBB), emptied; null when nothing printed. */
