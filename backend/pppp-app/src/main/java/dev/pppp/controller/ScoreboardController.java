@@ -82,6 +82,20 @@ class ScoreboardController {
         return tracker.playerProfile(userId.toLowerCase(Locale.ROOT));
     }
 
+    /** The badges' Gym Leaders and their teams, from that Pib's own cartridge (Crystal's differ from Gold/Silver's). */
+    @GetMapping("/players/{userId}/leaders")
+    List<dev.pppp.model.GymLeader> leaders(@PathVariable String userId) {
+        return tracker.leaders(userId.toLowerCase(Locale.ROOT));
+    }
+
+    @GetMapping("/players/{userId}/leaders/{trainerClass}.png")
+    ResponseEntity<byte[]> leaderPic(@PathVariable String userId, @PathVariable int trainerClass) {
+        byte[] png = tracker.leaderPic(userId.toLowerCase(Locale.ROOT), trainerClass);
+        if (png == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().contentType(org.springframework.http.MediaType.IMAGE_PNG)
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(7)).cachePrivate()).body(png);
+    }
+
     /** A Pib's link history, newest first: battles (result, both teams), trades and Wonder Trades (the last 200). */
     @GetMapping("/players/{userId}/link-history")
     java.util.List<dev.pppp.model.LinkEvent> linkHistory(@PathVariable String userId) {
