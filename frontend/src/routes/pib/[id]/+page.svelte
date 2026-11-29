@@ -13,6 +13,7 @@
 	import CableClubLocked from '#lib/components/CableClubLocked.svelte';
 	import { page } from '$app/state';
 	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import Activity from '#lib/components/Activity.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import RarityBall from '#lib/components/RarityBall.svelte';
@@ -44,6 +45,7 @@
 		versionOf,
 		type CatalogueEntry,
 		type Profile,
+		type ShownAchievement,
 		type ScoreRow } from '#lib/play.ts';
 	import { nameOf } from '#lib/pictures.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -183,6 +185,25 @@
 	let openCat = $state<string | null>(null);
 	let achPeek = $state<string | null>(null);
 	const shownAch = $derived(tierFilter ? achievements.filter((a) => a.rarity === tierFilter) : achievements);
+	// Wide screens show every category's balls in its row (MediaQuery: the phones' breakpoint).
+	const wide = new MediaQuery('min-width: 761px');
+	// The locked ones closest to done (they count up and are not hidden), for the "Next up" strip.
+	const nextUp = $derived(
+		shownAch
+			.filter((a) => progressPct(a) != null && (a.progress ?? 0) > 0)
+			.sort((x, y) => (progressPct(y) ?? 0) - (progressPct(x) ?? 0))
+			.slice(0, 4)
+	);
+	/** Shows a's card in its category (picking it again hides it); from Next up, scrolled into view. */
+	function pick(c: string, id: string, reveal = false) {
+		if (!reveal && openCat === c && achPeek === id) return void (achPeek = null);
+		openCat = c;
+		achPeek = id;
+		if (reveal)
+			requestAnimationFrame(() =>
+				document.getElementById(`ach-${id}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+			);
+	}
 	// ?ach=<name> (from an activity entry): that achievement's page, scrolled to and ringed for a moment.
 	const spotlight = $derived(page.url.searchParams.get('ach'));
 	let spotted = $state<string | null>(null);
@@ -309,6 +330,44 @@
 				{#if rank >= 0}<div class="summary-slot"><RunSummary {row} {rank} total={board.rows.length} /></div>{/if}
 			</div>
 		</section>
+
+		{#snippet ball(a: ShownAchievement, c: string, size: number)}
+			{@const pct = progressPct(a)}
+			<button
+				type="button"
+				id="ach-{a.id}"
+				class:on={achPeek === a.id}
+				class:locked={!a.unlocked}
+				class:spot={spotted === a.id}
+				title={size < 30 ? (a.name ?? '???') : undefined}
+				aria-label="{a.name ?? 'Hidden achievement'}, {a.rarity}, {a.unlocked ? 'unlocked' : pct != null ? `locked, ${pct}% there` : 'locked'}"
+				onclick={() => pick(c, a.id)}
+				><span class="ring" class:going={pct != null} style:--p="{pct ?? 0}%" style:--c="var(--r-{a.rarity ?? 'common'})"
+					><RarityBall rarity={a.rarity} locked={!a.unlocked} {size} /></span
+				>{#if size >= 30}<span class="tn">{a.name ?? '???'}</span>{/if}</button
+			>
+		{/snippet}
+		{#snippet card(pk: ShownAchievement | undefined)}
+			{@const pct = pk ? progressPct(pk) : null}
+			<div class="peek slot {pk?.rarity ?? 'common'}" class:empty={!pk} role="status">
+				{#if pk}
+					<div class="between">
+						<b>{pk.name ?? '???'}</b>
+						<span class="xs">{pk.unlocked ? 'Unlocked' : 'Locked'} · {pk.points} pts</span>
+					</div>
+					<span class="muted small">{pk.description ?? 'A secret, until someone unlocks it.'}</span>
+					{#if pct != null && pk.progress != null && pk.goal != null}
+						<div class="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax={pk.goal} aria-valuenow={pk.progress}>
+							<span class="track"><b style:width="{pct}%"></b></span>
+							<span class="count"><b>{pk.progress.toLocaleString('en')}</b> / {pk.goal.toLocaleString('en')}</span>
+						</div>
+						<span class="muted xs">{pct}% there · {(pk.goal - pk.progress).toLocaleString('en')} to go</span>
+					{/if}
+				{:else}
+					<span class="muted small">Pick one to see what it takes.</span>
+				{/if}
+			</div>
+		{/snippet}
 
 		<div class="tabs" role="tablist" aria-label="Profile">
 			{#each TABS as t (t.id)}
@@ -534,12 +593,47 @@
 								</li>
 							{/each}
 						</ul>
-							<ul class="shelves">
-								{#each categories as c (c)}
-									{@const inCat = shownAch.filter((x) => (x.category ?? 'Other') === c)}
-									{@const done = inCat.filter((x) => x.unlocked).length}
-									{#if inCat.length}
-										<li class="shelf" class:open={openCat === c}>
+						{#if nextUp.length}
+							<div class="next-up">
+								<h3 class="xs muted">Next up</h3>
+								<ul>
+									{#each nextUp as n (n.id)}
+										{@const pct = progressPct(n) ?? 0}
+										<li>
+											<button type="button" class="nu {n.rarity ?? 'common'}" onclick={() => pick(n.category ?? 'Other', n.id, true)}>
+												<span class="ring going" style:--p="{pct}%" style:--c="var(--r-{n.rarity ?? 'common'})"><RarityBall rarity={n.rarity} locked size={22} /></span>
+												<span class="nu-t">
+													<b>{n.name}</b>
+													<span class="nu-bar" aria-hidden="true"><b style:width="{pct}%"></b></span>
+													<span class="muted xs">{n.progress?.toLocaleString('en')} / {n.goal?.toLocaleString('en')}</span>
+												</span>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+						<ul class="shelves" class:wide={wide.current}>
+							{#each categories as c (c)}
+								{@const inCat = shownAch.filter((x) => (x.category ?? 'Other') === c)}
+								{@const done = inCat.filter((x) => x.unlocked).length}
+								{@const pk = openCat === c ? inCat.find((x) => x.id === achPeek) : undefined}
+								{#if inCat.length}
+									<li class="shelf" class:open={openCat === c}>
+										{#if wide.current}
+											<!-- Wide screens: every ball in its row, always; the one picked shows its card under the row. -->
+											<div class="shelf-h">
+												<b>{c}</b>
+												<ul class="mini" aria-label={c}>
+													{#each inCat as a (a.id)}
+														<li>{@render ball(a, c, 26)}</li>
+													{/each}
+												</ul>
+												<span class="sbar" aria-hidden="true"><b style:width="{(done * 100) / inCat.length}%"></b></span>
+												<span class="muted xs">{done} of {inCat.length}</span>
+											</div>
+											{#if pk}{@render card(pk)}{/if}
+										{:else}
 											<button
 												type="button"
 												class="shelf-h"
@@ -559,48 +653,17 @@
 											{#if openCat === c}
 												<ul class="trophies">
 													{#each inCat as a (a.id)}
-														<li>
-															<button
-																type="button"
-																id="ach-{a.id}"
-																class:on={achPeek === a.id}
-																class:locked={!a.unlocked}
-																class:spot={spotted === a.id}
-																aria-label="{a.name ?? 'Hidden achievement'}, {a.rarity}, {a.unlocked ? 'unlocked' : progressPct(a) != null ? `locked, ${progressPct(a)}% there` : 'locked'}"
-																onclick={() => (achPeek = achPeek === a.id ? null : a.id)}
-																><span class="ring" class:going={progressPct(a) != null} style:--p="{progressPct(a) ?? 0}%" style:--c="var(--r-{a.rarity ?? 'common'})"
-																	><RarityBall rarity={a.rarity} locked={!a.unlocked} size={30} /></span
-																><span class="tn">{a.name ?? '???'}</span></button
-															>
-														</li>
+														<li>{@render ball(a, c, 30)}</li>
 													{/each}
 												</ul>
-												{@const pk = inCat.find((x) => x.id === achPeek)}
-												{@const pct = pk ? progressPct(pk) : null}
 												<!-- Always there while the category is open, so picking a ball never resizes it. -->
-												<div class="peek slot {pk?.rarity ?? 'common'}" class:empty={!pk} role="status">
-													{#if pk}
-														<div class="between">
-															<b>{pk.name ?? '???'}</b>
-															<span class="xs">{pk.unlocked ? 'Unlocked' : 'Locked'} · {pk.points} pts</span>
-														</div>
-														<span class="muted small">{pk.description ?? 'A secret, until someone unlocks it.'}</span>
-														{#if pct != null && pk.progress != null && pk.goal != null}
-															<div class="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax={pk.goal} aria-valuenow={pk.progress}>
-																<span class="track"><b style:width="{pct}%"></b></span>
-																<span class="count"><b>{pk.progress.toLocaleString('en')}</b> / {pk.goal.toLocaleString('en')}</span>
-															</div>
-															<span class="muted xs">{pct}% there · {(pk.goal - pk.progress).toLocaleString('en')} to go</span>
-														{/if}
-													{:else}
-														<span class="muted small">Pick one to see what it takes.</span>
-													{/if}
-												</div>
+												{@render card(pk)}
 											{/if}
-										</li>
-									{/if}
-								{/each}
-							</ul>
+										{/if}
+									</li>
+								{/if}
+							{/each}
+						</ul>
 					{:else}
 						<p class="muted small">No achievements to show.</p>
 					{/if}
@@ -1498,8 +1561,8 @@
 		position: relative;
 		display: grid;
 		place-items: center;
-		width: 38px;
-		height: 38px;
+		padding: 4px;
+		border-radius: 50%;
 	}
 	.ring.going::before {
 		content: '';
@@ -1537,6 +1600,122 @@
 	.prog .count b {
 		color: var(--text);
 		font-size: 15px;
+	}
+	/* Wide screens: the row is name, every ball, bar, count; the card picked opens under it. */
+	.shelves.wide .shelf-h {
+		grid-template-columns: 120px minmax(0, 1fr) 64px auto;
+		cursor: default;
+		padding: 8px 12px;
+	}
+	.mini {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px;
+	}
+	.mini button {
+		display: grid;
+		padding: 0;
+		border: 1px solid transparent;
+		border-radius: 50%;
+		background: none;
+		cursor: pointer;
+		transition: scale 0.1s;
+	}
+	.mini button:hover {
+		scale: 1.15;
+	}
+	.mini button.on {
+		border-color: var(--accent-text);
+		background: var(--accent-tint);
+	}
+	.mini button.spot {
+		outline: 2px solid var(--accent-text);
+	}
+	.mini button:focus-visible {
+		outline: 3px solid var(--accent-text);
+	}
+	.shelves.wide .peek.slot {
+		min-height: 0;
+	}
+	/* The locked ones closest to done. */
+	.next-up {
+		margin: 4px 0 12px;
+	}
+	.next-up h3 {
+		margin: 0 0 6px;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		font-weight: 700;
+	}
+	.next-up ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		gap: 8px;
+	}
+	.nu {
+		--c: var(--r-common);
+		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 10px;
+		border: 1px solid var(--border);
+		border-left: 3px solid var(--c);
+		border-radius: 10px;
+		background: var(--sunk);
+		color: var(--text);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.nu.uncommon {
+		--c: var(--r-uncommon);
+	}
+	.nu.rare {
+		--c: var(--r-rare);
+	}
+	.nu.epic {
+		--c: var(--r-epic);
+	}
+	.nu.legendary {
+		--c: var(--r-legendary);
+	}
+	.nu:hover {
+		border-color: color-mix(in srgb, var(--c) 60%, var(--border));
+	}
+	.nu:focus-visible {
+		outline: 3px solid var(--accent-text);
+		outline-offset: 2px;
+	}
+	.nu-t {
+		min-width: 0;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		font-size: 13px;
+	}
+	.nu-t > b {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.nu-bar {
+		height: 4px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.nu-bar b {
+		display: block;
+		height: 100%;
+		background: var(--c);
 	}
 	.trophies button.locked .tn {
 		color: var(--muted);

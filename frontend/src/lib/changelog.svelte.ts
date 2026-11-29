@@ -10,6 +10,7 @@ export const CHANGELOG: Release[] = [
 		date: '2026-11-29',
 		items: [
 			'Achievements show how far along you are: a ring around each locked one, and a bar with what is left in its card (Pokémon of a set, levels, items, money, coins, Unown, phone numbers, eggs, trades, link wins; fills in the next time your game runs).',
+			'Profiles on a computer show every achievement at once, a row of balls per category; "Next up" lists the ones you are closest to.',
 			'Phones: swipe sideways on a profile to change its tab.'
 		]
 	},
