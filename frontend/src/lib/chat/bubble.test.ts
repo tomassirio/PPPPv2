@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bubble, handleFor, isEmote, letters, mentionAt, mentions, plainText, type BubbleContext } from './bubble';
+import { bubble, commandLine, handleFor, isEmote, letters, mentionAt, mentions, plainText, spoken, type BubbleContext } from './bubble';
 
 const ctx: BubbleContext = {
 	players: [{ id: 'ash@x.y', handles: ['ash', 'Ashy'] }],
@@ -104,5 +104,20 @@ describe('mention suggestions', () => {
 	it('writes the nickname without spaces, else the username', () => {
 		expect(handleFor('Sifón de Soda', 'sifon')).toBe('SifóndeSoda');
 		expect(handleFor('🔥 Blaze', 'blaze')).toBe('blaze');
+	});
+});
+
+describe('command lines', () => {
+	it('reads what only the server writes', () => {
+		expect(commandLine('/roll 17 d20')).toEqual({ kind: 'roll', text: '🎲 rolled 17 (d20)' });
+		expect(commandLine('/flip heads')).toEqual({ kind: 'flip', text: '🪙 flipped heads' });
+		expect(commandLine('/me waves')).toEqual({ kind: 'me', text: 'waves' });
+		expect(commandLine('/announce Tonight!')).toEqual({ kind: 'announce', text: '📣 Tonight!' });
+		expect(commandLine('hello /me')).toBeNull();
+	});
+	it('says a /me as a whisper, anything else as typed', () => {
+		expect(spoken('/me waves')).toBe('((waves))');
+		expect(plainText(spoken('/me waves'))).toBe('waves');
+		expect(spoken('hi')).toBe('hi');
 	});
 });

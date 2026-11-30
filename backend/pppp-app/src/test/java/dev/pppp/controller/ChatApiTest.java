@@ -258,4 +258,32 @@ class ChatApiTest {
         react("loud@y.z", system, "angry").andExpect(status().isForbidden());
         react("p@y.z", system, "angry").andExpect(status().isOk());
     }
+
+    ResultActions command(String userId, String text, String role) throws Exception {
+        return mvc.perform(post("/api/v1/chat/commands").with(user(userId).roles(role)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("text", text))));
+    }
+
+    /** Only the server writes "/" lines; rolls and flips land in the chat, private answers come back, admin ones are guarded. */
+    @Test
+    void chatCommands() throws Exception {
+        send("p@y.z", "/roll 20 d20").andExpect(status().isBadRequest()); // no faking a roll
+        command("p@y.z", "/flip", "PLAYER").andExpect(status().isOk()).andExpect(jsonPath("$.reply").doesNotExist());
+        Thread.sleep(1100);
+        command("p@y.z", "/roll d20", "PLAYER").andExpect(status().isOk());
+        List<ChatMessage> lines = chat.history(null, 2, false);
+        assertThat(lines.get(0).text()).matches("/roll ([1-9]|1[0-9]|20) d20");
+        assertThat(lines.get(1).text()).matches("/flip (heads|tails)");
+        command("p@y.z", "/roll d1", "PLAYER").andExpect(status().isBadRequest());
+        command("p@y.z", "/nope", "PLAYER").andExpect(status().isBadRequest());
+        command("p@y.z", "/announce hi", "PLAYER").andExpect(status().isForbidden());
+        command("p@y.z", "/unmute @p", "PLAYER").andExpect(status().isForbidden());
+        command("p@y.z", "/help", "PLAYER").andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").value(org.hamcrest.Matchers.containsString("/roll")))
+                .andExpect(jsonPath("$.reply").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("/god"))));
+        command("p@y.z", "/whisper @nobody hi", "PLAYER").andExpect(status().isNotFound());
+        allowlist.rememberProfile("pal@y.z", "Pal Friend", null);
+        Thread.sleep(1100);
+        command("p@y.z", "/w @PalFriend psst", "PLAYER").andExpect(status().isConflict()); // no tab open
+    }
 }

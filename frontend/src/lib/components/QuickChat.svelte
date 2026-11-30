@@ -1,15 +1,18 @@
-<!-- The chat key's box (M unless changed): write one chat line (or a /pray) without leaving the panel you are on.
-     Enter sends and closes, Esc closes; either way the keys go back to the game. Text only. -->
+<!-- The chat key's box (M unless changed): write one chat line or command (/pray, /roll ...) without leaving the panel
+     you are on. Enter sends and closes (a command's answer for you stays open under the box), Esc closes; either way
+     the keys go back to the game. Text only. -->
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.ts';
+	import { runCommand } from '#lib/chat/commands.ts';
 
 	let dialog = $state<HTMLDialogElement>();
 	let draft = $state('');
 	let error = $state('');
+	let reply = $state('');
 	let sending = $state(false);
 
 	export function open() {
-		error = '';
+		error = reply = '';
 		dialog?.showModal();
 	}
 
@@ -18,18 +21,14 @@
 		const text = draft.trim();
 		if (!text || sending) return;
 		sending = true;
-		error = '';
-		const prayer = /^\/pray(?:\s+([\s\S]*))?$/i.exec(text);
+		error = reply = '';
 		try {
-			if (!prayer) await api('POST', '/chat/messages', { text });
-			else if (prayer[1]?.trim()) await api('POST', '/me/prayers', { text: prayer[1] });
+			if (text.startsWith('/')) reply = (await runCommand(text)) ?? '';
+			else await api('POST', '/chat/messages', { text });
 			draft = '';
-			dialog?.close();
+			if (!reply) dialog?.close();
 		} catch (err) {
-			if (prayer && err instanceof ApiError && err.status === 429) {
-				draft = ''; // past one prayer per 10 minutes: lost in the void, as in Chat
-				dialog?.close();
-			} else if (!(err instanceof ApiError)) error = 'Could not send. Check your connection.';
+			if (!(err instanceof ApiError)) error = 'Could not send. Check your connection.';
 			else error = err.status === 429 ? 'Slow down: one message per second.' : err.detail;
 		} finally {
 			sending = false;
@@ -44,6 +43,7 @@
 		<button class="send" disabled={sending || !draft.trim()}>Send</button>
 	</form>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if reply}<p class="reply" role="status">{reply}</p>{/if}
 </dialog>
 
 <style>
@@ -95,6 +95,12 @@
 	.send:focus-visible {
 		outline: 2px solid var(--accent-text);
 		outline-offset: 2px;
+	}
+	.reply {
+		margin: 6px 12px 4px;
+		font-size: 13px;
+		color: var(--muted);
+		white-space: pre-wrap;
 	}
 	.error {
 		margin: 6px 12px 2px;

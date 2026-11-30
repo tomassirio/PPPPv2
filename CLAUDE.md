@@ -45,6 +45,16 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `PRAYER` {user, text, at} to the player's tabs and to admins; `Prayer.svelte user=` (GameScreen) floats it up off that
   screen in gold (no chat notice; a 429 just empties the box). Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
   live from PRAYER), Answer focuses the reply box. Not answering is fine.
+- Done: chat commands. Text starting with "/" (Chat, the M box) goes to `POST /api/v1/chat/commands` {text} -> {reply}
+  (`ChatCommandController`; `GET` lists them for the Aa panel and /help); plain chat refuses "/" lines, so only the
+  server writes "/me x", "/roll 17 d20", "/flip heads", "/announce x" (stored as the player's USER lines via
+  `ChatService.postCommand`, chat's mute + 1/s; the browser draws them with `commandLine` / `spoken` in chat/bubble.ts).
+  /whisper (/w) @name: `WHISPER` {from, to, text, at} to both players' tabs only (`EventPublisher.publishTo`), not
+  stored, 409 without a tab; shown as "only you" lines in Chat and a 🤫 line on the screen (MentionPing). /gg @name
+  ("gg @name" + `ChatService.cheer`), /challenge @name [trade|battle] (`LinkService.challenge`); answers only you:
+  /where, /dex (GroupDex firsts), /rank, /help. Admin: /god (`GodMessages`, shared with the admin player page),
+  /gift @name|everyone <gift> [n] (no confirm for everyone), /mute @name [10m|1h|1d], /unmute, /announce. @name =
+  username or shown name without spaces. /pray keeps `POST /api/v1/me/prayers` (`runCommand` in chat/commands.ts).
 - Done: lobby and link sessions. `LinkService` (core): ready to TRADE/BATTLE in Redis hash `pibs:lobby`, challenges
   (60 s) and sessions (no time cap; a player with no tab open for 60 s leaves, via `LinkService.presence` = EventPublisher.isOnline) in memory, `PlayerConsoles.link/unlink`. REST under `/api/v1/link`; events
   `LOBBY_CHANGED`, `LINK_CHALLENGE`, `LINK_SESSION` (to everyone, with user ids). Panel: `LinkPanel.svelte`.

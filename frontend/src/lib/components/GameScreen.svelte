@@ -15,7 +15,7 @@
 	import { on } from '#lib/events.ts';
 	import { nameOf, needPicture, usernameOf } from '#lib/pictures.svelte.ts';
 	import { nameColor, REACTIONS, type ChatMessage } from '#lib/chat/messages.ts';
-	import { bubble, letters, type BubbleContext } from '#lib/chat/bubble.ts';
+	import { bubble, letters, spoken, type BubbleContext } from '#lib/chat/bubble.ts';
 	import { board } from '#lib/board.svelte.ts';
 	import { game } from '#lib/game.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -313,7 +313,7 @@
 					{@const left = `${((g.x + 8) / 160) * 100}%`}
 					{#if said[g.user]}
 						{#key said[g.user].id}
-							{@const b = bubble(said[g.user].text, bubbleCtx)}
+							{@const b = bubble(spoken(said[g.user].text), bubbleCtx)}
 							{#if 'special' in b && b.special === 'youlost'}
 								<!-- The circle game: an upside-down OK sign held on the sprite's right thigh (facing us: our left,
 								     about 5 px in and 13.5 down of its 16x16). -->

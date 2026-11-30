@@ -1,7 +1,8 @@
 <!-- CONTRACT: self-contained chat panel; only prop: onminimize (a "−" that hides it). Fills its container's height; the play page decides placement. -->
 <script lang="ts">
 	import { handlesOf, nameOf, usernameOf } from '#lib/pictures.svelte.ts';
-	import { EMOTES, FORMATS, handleFor, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
+	import { commandLine, EMOTES, FORMATS, handleFor, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
+	import { commands, runCommand, type Command, type Whisper } from '#lib/chat/commands.ts';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { onMount, tick } from 'svelte';
@@ -104,6 +105,20 @@
 	}
 
 	/** Adds messages; follows the bottom unless the reader scrolled up. */
+	// Lines only this browser has: a command's answer (LOCAL) and whispers (WHISPER, to and from you). Not stored: gone
+	// on reload. Their ids sort right after the newest line so far (stored ids carry the server's clock, not ours).
+	let localSeq = 0;
+	function local(m: Omit<ChatMessage, 'id' | 'name'>) {
+		const newest = messages.at(-1)?.id.split('-')[0] ?? `${m.at}`;
+		return add([{ ...m, id: `${newest}-${900_000_000 + ++localSeq}`, name: '' }]);
+	}
+	const isPrivate = (m: ChatMessage) => m.kind === 'LOCAL' || m.kind === 'WHISPER';
+	// The Aa panel's command list (GET /chat/commands: admins see theirs too).
+	let commandList = $state<Command[]>([]);
+	onMount(() => {
+		commands().then((c) => (commandList = c));
+	});
+
 	async function add(incoming: ChatMessage[]) {
 		messages = merge(messages, incoming);
 		await tick();
@@ -141,6 +156,10 @@
 		resized.observe(list);
 		const offs = [
 			on('CHAT_MESSAGE', (m: ChatMessage) => add([m])),
+			on('WHISPER', (w: Whisper) => {
+				if (session.me?.id === w.from) stick = true;
+				local({ user: w.from, to: w.to, text: w.text, kind: 'WHISPER', at: w.at });
+			}),
 			on('CHAT_DELETED', ({ id }: { id: string }) => (messages = remove(messages, id))),
 			on('CHAT_REACTION', async ({ id, reactions }: { id: string; reactions: Record<string, string[]> }) => {
 				messages = setReactions(messages, id, reactions);
@@ -211,16 +230,18 @@
 		if (!text || sending) return;
 		sending = true;
 		error = note = '';
-		// "/pray ..." goes up to god (the admins), not into the chat: it rises off your screen (Prayer).
-		const prayer = /^\/pray(?:\s+([\s\S]*))?$/i.exec(text);
-		if (prayer) {
-			// No notices: it rises off the screen (Prayer) or, past one per 10 minutes, is lost in the void.
+		// A command (lib/chat/commands.ts): what everyone sees comes back as CHAT_MESSAGE; an answer only for you
+		// shows here as an "Only you" line.
+		if (text.startsWith('/')) {
 			try {
-				if (prayer[1]?.trim()) await api('POST', '/me/prayers', { text: prayer[1] });
+				const reply = await runCommand(text);
 				draft = '';
+				stick = true;
+				if (reply) await local({ user: session.me?.id ?? '', text: reply, kind: 'LOCAL', at: Date.now() });
 			} catch (err) {
-				if (err instanceof ApiError && err.status === 429) draft = '';
-				else error = err instanceof ApiError ? err.detail : 'Could not pray. Check your connection.';
+				if (!(err instanceof ApiError)) error = 'Could not send. Check your connection.';
+				else if (err.status === 429) error = 'Slow down: one message per second.';
+				else error = err.detail;
 			} finally {
 				sending = false;
 			}
@@ -364,6 +385,16 @@
 		{/if}
 		{#each shown as m (m.id)}
 			{@const system = isSystem(m)}
+			{#if isPrivate(m)}
+				<!-- Only this browser has it: an answer to your command, or a whisper. Text only. -->
+				<li class="private" class:whisper={m.kind === 'WHISPER'}>
+					<div class="head">
+						<span class="who grow">{m.kind === 'LOCAL' ? 'Only you' : m.user === session.me?.id ? `🤫 To ${nameOf(m.to ?? '')}` : `🤫 ${nameOf(m.user)} whispers`}</span>
+						<time class="ts" datetime={new Date(m.at).toISOString()}>{time(m.at)}</time>
+					</div>
+					<p class="text body">{m.text}</p>
+				</li>
+			{:else}
 			<li class:system class:mine={m.user === session.me?.id} class:tagged={!system && tagsMe(m)}>
 				<!-- Name, react and time on one line; the message underneath. System lines keep their text on the first line. -->
 				<div class="head">
@@ -382,7 +413,11 @@
 					{/if}
 					<time class="ts" datetime={new Date(m.at).toISOString()}>{time(m.at)}</time>
 				</div>
-				{#if !system}<p class="text body">{#each pieces(m.text) as p, k (k)}{#if p.user}<b class="at" style:--name={nameColor(p.user)}>{p.text}</b>{:else}{p.text}{/if}{/each}</p>{/if}
+				{#if !system}
+					{@const c = commandLine(m.text)}
+					{#if c}<p class="text body cmd {c.kind}">{c.text}</p>
+					{:else}<p class="text body">{#each pieces(m.text) as p, k (k)}{#if p.user}<b class="at" style:--name={nameColor(p.user)}>{p.text}</b>{:else}{p.text}{/if}{/each}</p>{/if}
+				{/if}
 				{#if admin && !system}
 					<span class="mod">
 						<button type="button" onclick={() => del(m)} aria-label="Delete message from {nameOf(m.user)}">Delete</button>
@@ -413,6 +448,7 @@
 					</div>
 				{/if}
 			</li>
+			{/if}
 		{/each}
 	</ul>
 
@@ -460,6 +496,14 @@
 						<li><button type="button" onclick={() => insert(f.insert)}><code>{f.example}</code><span>{f.label}</span></button></li>
 					{/each}
 				</ul>
+				{#if commandList.length}
+					<p class="help-h">Commands</p>
+					<ul class="commands">
+						{#each commandList as c (c.usage)}
+							<li><button type="button" onclick={() => insert(`${c.usage.split(' ')[0]} `, true)}><code>{c.usage}</code><span>{c.about}</span></button></li>
+						{/each}
+					</ul>
+				{/if}
 				<p class="help-h">Emotes <span>(sent alone: over your head on the screen)</span></p>
 				<ul class="emotes">
 					{#each EMOTES as e (e.example)}
@@ -803,6 +847,37 @@
 		padding-left: 8px;
 	}
 	/* A line that tags the player: an accent bar and a light tint. */
+	/* Lines only you see: a command's answer, a whisper (purple). */
+	.private {
+		border-left: 2px dashed var(--border-strong);
+		padding-left: 8px;
+	}
+	.private .who {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.private .text {
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.private.whisper {
+		border-left-color: #a78bfa;
+	}
+	.private.whisper .who,
+	.private.whisper .text {
+		color: #c4b5fd;
+		font-style: italic;
+	}
+	/* Command lines: /me in italics, an /announce stands out. */
+	.cmd.me {
+		font-style: italic;
+	}
+	.cmd.announce {
+		padding: 6px 10px;
+		border-radius: 8px;
+		background: color-mix(in oklab, var(--accent) 18%, transparent);
+		font-weight: 700;
+	}
 	.tagged {
 		border-left: 3px solid var(--accent);
 		padding-left: 8px;

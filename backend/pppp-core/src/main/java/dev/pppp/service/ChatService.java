@@ -37,14 +37,29 @@ public class ChatService {
 
     public ChatMessage send(String userId, String displayName, String text) {
         text = text == null ? "" : text.strip();
+        // Lines starting with "/" are chat commands' (/me, /roll ...): only the server writes those (postCommand).
+        if (text.startsWith("/")) throw new IllegalArgumentException("Unknown command: try /help");
+        return postCommand(userId, displayName, text);
+    }
+
+    /**
+     * A USER line a chat command writes for the player (ChatCommandController: "/me waves", "/roll 17 d20"), with
+     * plain chat's rules: length, mute, one per second.
+     */
+    public ChatMessage postCommand(String userId, String displayName, String text) {
         if (text.isEmpty() || text.length() > MAX_LENGTH) {
             throw new IllegalArgumentException("Message must be 1 to " + MAX_LENGTH + " characters");
         }
+        speakSlot(userId);
+        return store(userId, displayName, text, "USER");
+    }
+
+    /** Throws unless the player may say something now: not muted, one line per second (chat and whispers). */
+    public void speakSlot(String userId) {
         if (isMuted(userId)) throw new ForbiddenException("You are muted");
         if (!repo.tryAcquireSendSlot(userId, Duration.ofSeconds(1))) {
             throw new RateLimitedException("One message per second");
         }
-        return store(userId, displayName, text, "USER");
     }
 
     /** A SYSTEM message everyone sees. Stored in chat:stream, published as CHAT_MESSAGE. Never throws. */

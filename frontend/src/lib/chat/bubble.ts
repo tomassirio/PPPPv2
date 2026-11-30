@@ -121,6 +121,29 @@ export function isEmote(text: string): boolean {
 	return !('segs' in bubble(text)) || /^\s*:shrug:\s*$/i.test(text);
 }
 
+/**
+ * A line a chat command wrote (only the server writes lines starting with "/"): "/me waves", "/roll 17 d20",
+ * "/flip heads", "/announce Tonight!". Null for anything else.
+ */
+export function commandLine(text: string): { kind: 'me' | 'roll' | 'flip' | 'announce'; text: string } | null {
+	const m = /^\/(me|roll|flip|announce) ([\s\S]+)$/.exec(text);
+	if (!m) return null;
+	const kind = m[1] as 'me' | 'roll' | 'flip' | 'announce';
+	if (kind === 'roll') {
+		const [n, die] = m[2].split(' ');
+		return { kind, text: `🎲 rolled ${n}${die ? ` (${die})` : ''}` };
+	}
+	if (kind === 'flip') return { kind, text: `🪙 flipped ${m[2]}` };
+	if (kind === 'announce') return { kind, text: `📣 ${m[2]}` };
+	return { kind, text: m[2] };
+}
+
+/** What a line says out loud (speech bubbles, the screen's chat lines): a command line's words, a /me whispered. */
+export function spoken(text: string): string {
+	const c = commandLine(text);
+	return !c ? text : c.kind === 'me' ? `((${c.text}))` : c.text;
+}
+
 /** The line as plain text: the effect markers taken out (**hi** -> hi), :shrug: and :fucku: drawn. */
 export const plainText = (text: string) => parse(text, {}).map((s) => s.text).join('');
 
