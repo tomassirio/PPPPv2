@@ -251,7 +251,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Sailor (`pickSprite`). `IntroTest` uses data/'s ROMs.
 - Done: Gym Leaders. `PokemonGen2.leaders()`: the 16 badges' leaders (class, gym, type) and their first battle's team
   from TrainerGroups (type byte: moves bit 0, item bit 1), `trainerPic` via `PlayerPic.png`; `GET
-  /api/v1/players/{id}/leaders` and `/leaders/{class}.png` (that Pib's cartridge). Profile Badges & stats: a badge
+  /api/v1/players/{id}/leaders` and `/leaders/{class}.png` (that Pib's cartridge); a leader whose badge they have not
+  earned (`Progress.badges`) comes back with only badge, region and gym, and their picture 404s (the profile shows "???"). Profile Badges & stats: a badge
   clicked shows its leader card; stats as tiles. Profile `stats.partners` adds the link history's partners.
 - Done: Game Boy Printer. sameboy_jni.c plugs SameBoy's printer (`GB_connect_printer`) into every console without a
   link cable (link swaps in the cable's bit callbacks, unlink puts the printer back on both); each print command's

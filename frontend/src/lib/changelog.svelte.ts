@@ -12,7 +12,8 @@ export const CHANGELOG: Release[] = [
 			'/dance in the chat: your trainer spins in place, and everyone around sees it. Stand still in the open to dance.',
 			'/help lists the commands; click one to start typing it.',
 			'Announcements from the admins pop up on everyone\'s screen.',
-			'The M box suggests names after @, like the chat does.'
+			'The M box suggests names after @, like the chat does.',
+			'Badges & stats: a Gym Leader stays a mystery until you win their badge.'
 		]
 	},
 	{

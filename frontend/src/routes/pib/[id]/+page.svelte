@@ -260,12 +260,13 @@
 	const art = (name: string, i: number) => badgeArt[`../../../lib/assets/badges/${name.toLowerCase()}.png`] ?? `/api/v1/game/badges/${i}.png`;
 	let broken = $state<Record<string, boolean>>({});
 	// A badge clicked shows its Gym Leader and their team, from this Pib's own cartridge (GET /players/{id}/leaders).
+	// One not beaten yet comes without leader, type and team: a mystery until they win the badge.
 	type Leader = {
 		badge: string;
 		region: string;
-		leader: string;
+		leader: string | null;
 		gym: string;
-		type: string;
+		type: string | null;
 		trainerClass: number;
 		team: { species: number; name: string; level: number; item: string | null; moves: string[] }[];
 	};
@@ -721,14 +722,24 @@
 									return j >= 0 ? (masks.johto & (1 << j)) !== 0 : (masks.kanto & (1 << KANTO.indexOf(pickedBadge))) !== 0;
 								})()}
 								<div class="leader" role="region" aria-label="{pickedBadge} Badge's Gym Leader">
-									{#if leader}
+									{#if leader && !leader.leader}
+										<div class="leader-h">
+											<span class="leader-pic mystery" aria-hidden="true">?</span>
+											<div class="col tight">
+												<b class="leader-name">???</b>
+												<span class="muted small">{leader.gym} Gym · {leader.badge} Badge</span>
+												<span class="chips"><span class="chip">Not beaten yet</span></span>
+											</div>
+										</div>
+										<span class="muted small">Win the {leader.badge} Badge to meet its Gym Leader and their team.</span>
+									{:else if leader}
 										<div class="leader-h">
 											<img class="leader-pic" src="/api/v1/players/{encodeURIComponent(id)}/leaders/{leader.trainerClass}.png" alt="" />
 											<div class="col tight">
 												<b class="leader-name">{leader.leader}</b>
 												<span class="muted small">{leader.gym} Gym · {leader.badge} Badge</span>
 												<span class="chips"
-													><span class="chip type-{leader.type.toLowerCase()}">{leader.type}</span><span class="chip" class:won={earned}>{earned ? 'Beaten' : 'Not beaten yet'}</span></span
+													><span class="chip type-{leader.type?.toLowerCase()}">{leader.type}</span><span class="chip" class:won={earned}>{earned ? 'Beaten' : 'Not beaten yet'}</span></span
 												>
 											</div>
 										</div>
@@ -2002,6 +2013,16 @@
 	}
 	.leader-name {
 		font-size: 18px;
+	}
+	/* Not beaten yet: a question mark where their picture goes. */
+	.leader-pic.mystery {
+		display: grid;
+		place-items: center;
+		background: var(--panel);
+		border: 1px dashed var(--border-strong);
+		color: var(--muted);
+		font-size: 36px;
+		font-weight: 700;
 	}
 	.chips {
 		display: flex;
