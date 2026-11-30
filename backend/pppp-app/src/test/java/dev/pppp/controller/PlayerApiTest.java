@@ -216,4 +216,20 @@ class PlayerApiTest {
         mvc.perform(post(url).with(ADMIN).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Behold\"}"))
                 .andExpect(status().isConflict()); // no tab open
     }
+
+    /** Players pray (1-200 characters, once per 10 minutes); only admins read the prayers. */
+    @Test
+    void prayersGoUpOnceEveryTenMinutes() throws Exception {
+        mvc.perform(post("/api/v1/me/prayers").with(PIB).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/me/prayers").with(PIB).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Please, a Rare Candy\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/me/prayers").with(PIB).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Again\"}"))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(get("/api/v1/admin/players/pib@x.y/prayers").with(PIB)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/players/PIB@x.y/prayers").with(ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].text").value("Please, a Rare Candy"));
+    }
 }

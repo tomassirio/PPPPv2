@@ -57,13 +57,13 @@
 		setStrips([id, ...controls.strips.filter((s) => s !== id)]);
 	}
 
-	const LABELS: Record<KeyBinding, string> = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', start: 'Start', select: 'Select', fast: 'Fast forward', full: 'Full screen', chat: 'Chat' };
+	const LABELS: Record<KeyBinding, string> = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', start: 'Start', select: 'Select', fast: 'Fast forward', full: 'Full screen', chat: 'Write a message', scores: 'Scoreboard', activity: 'Activity', chatTab: 'Chat' };
 	const LAYOUTS: { id: keyof typeof PRESETS; label: string }[] = [
 		{ id: 'arrows', label: 'Arrows' },
 		{ id: 'wasd', label: 'WASD' }
 	];
 	/** What each pad button is called on its key in the drawing. */
-	const TAGS: Record<KeyBinding, string> = { up: '▲', down: '▼', left: '◀', right: '▶', a: 'A', b: 'B', start: 'START', select: 'SEL', fast: 'FAST', full: 'FULL', chat: 'CHAT' };
+	const TAGS: Record<KeyBinding, string> = { up: '▲', down: '▼', left: '◀', right: '▶', a: 'A', b: 'B', start: 'START', select: 'SEL', fast: 'FAST', full: 'FULL', chat: 'MSG', scores: 'SCORE', activity: 'FEED', chatTab: 'CHAT' };
 	/** The keyboard drawn: rows of [key as stored, label, width in key units]. */
 	type Cap = [string, string, number];
 	const k = (keys: string): Cap[] => [...keys].map((c) => [c, c.toUpperCase(), 1]);

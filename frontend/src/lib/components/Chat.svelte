@@ -1,12 +1,10 @@
-<!-- CONTRACT: self-contained chat panel, no props. Fills its container's height; the play page decides placement. -->
+<!-- CONTRACT: self-contained chat panel; only prop: onminimize (a "−" that hides it). Fills its container's height; the play page decides placement. -->
 <script lang="ts">
 	import { handlesOf, nameOf, usernameOf } from '#lib/pictures.svelte.ts';
 	import { EMOTES, FORMATS, handleFor, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { onMount, tick } from 'svelte';
-	import { keys } from '#lib/keys.svelte.ts';
-	import { keyName } from '#lib/play.ts';
 	import { api, ApiError } from '../api';
 	import { on } from '../events';
 	import { session, isAdmin } from '../session.svelte';
@@ -19,6 +17,9 @@
 		setReactions,
 		type ChatMessage
 	} from '../chat/messages';
+
+	// onminimize: a "−" in the header that hides the chat (admin watch).
+	let { onminimize }: { onminimize?: () => void } = $props();
 
 	const PAGE = 50;
 	const MAX = 300;
@@ -157,8 +158,6 @@
 	// @ suggestions: the players whose nickname or username starts with what follows the @ by the cursor, playing ones
 	// first (the scoreboard's rows, as the bubbles resolve mentions). ↑/↓ move, Tab or Enter picks, Esc closes them.
 	$effect(() => watchBoard());
-	// Touch screens (phones) have no chat key: no "(M)" in the message box.
-	const touch = typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse), (max-width: 760px)').matches;
 	// @mentions in a line: each @handle of a Pib in their name colour, as the bubbles over the game show them; a line
 	// that tags the player is marked (.tagged).
 	const handleUsers = $derived(new Map(board.rows.flatMap((r) => handlesOf(r.userId).map((h) => [h.toLowerCase(), r.userId] as const))));
@@ -212,6 +211,21 @@
 		if (!text || sending) return;
 		sending = true;
 		error = note = '';
+		// "/pray ..." goes up to god (the admins), not into the chat: it rises off your screen (Prayer).
+		const prayer = /^\/pray(?:\s+([\s\S]*))?$/i.exec(text);
+		if (prayer) {
+			// No notices: it rises off the screen (Prayer) or, past one per 10 minutes, is lost in the void.
+			try {
+				if (prayer[1]?.trim()) await api('POST', '/me/prayers', { text: prayer[1] });
+				draft = '';
+			} catch (err) {
+				if (err instanceof ApiError && err.status === 429) draft = '';
+				else error = err instanceof ApiError ? err.detail : 'Could not pray. Check your connection.';
+			} finally {
+				sending = false;
+			}
+			return;
+		}
 		try {
 			const m = await api<ChatMessage>('POST', '/chat/messages', { text });
 			draft = '';
@@ -316,8 +330,13 @@
 	}}
 	onkeyup={(e) => e.stopPropagation()}
 >
-	<header>
-		<h2>Chat</h2>
+	<header class:split={!!onminimize}>
+		{#if onminimize}
+			<!-- Its own row: the title and the "−"; the admin switches wrap under it. -->
+			<div class="top"><h2>Chat</h2><button type="button" class="minimize" aria-label="Hide chat" title="Hide chat" onclick={onminimize}>−</button></div>
+		{:else}
+			<h2>Chat</h2>
+		{/if}
 		{#if admin}
 			<!-- Admins only: switch system lines and emotes into the list. -->
 			<div class="filters" role="group" aria-label="Show in the list">
@@ -403,7 +422,7 @@
 			id="chat-input"
 			rows="1"
 			maxlength={MAX}
-			placeholder={keys.bindings.chat && !touch ? `Message the group (${keyName(keys.bindings.chat)})` : 'Message the group'}
+			placeholder="Message the group"
 			bind:value={draft}
 			onkeydown={onKey}
 			oninput={track}
@@ -449,6 +468,7 @@
 				</ul>
 			</div>
 		</div>
+		<button type="button" class="help-btn pray" aria-label="Pray to god" title="Pray to god (/pray)" onclick={() => insert(/^\/pray\b/i.test(draft) ? draft : '/pray ', true)}>🙏</button>
 		<button type="submit" class="send" disabled={sending || !draft.trim()}>Send</button>
 	</form>
 	<div class="foot">
@@ -531,6 +551,9 @@
 		color: var(--muted);
 		font: 700 14px var(--body-font);
 		cursor: help;
+	}
+	.pray {
+		cursor: pointer;
 	}
 	.help-panel {
 		position: absolute;
@@ -628,10 +651,42 @@
 		gap: 14px;
 	}
 	header {
+		flex: none; /* the list below takes the squeeze, not the header */
 		display: flex;
 		align-items: center;
 		gap: 12px;
 		min-height: 28px;
+	}
+	header.split {
+		flex-wrap: wrap;
+		row-gap: 8px;
+	}
+	.split .filters {
+		margin-left: 0;
+	}
+	.split .mute-pick {
+		margin-left: auto;
+	}
+	.top {
+		flex-basis: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.minimize {
+		flex: none;
+		width: 28px;
+		height: 28px;
+		border: 1px solid var(--border-strong);
+		border-radius: 8px;
+		background: transparent;
+		color: var(--text);
+		font-size: 18px;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.minimize:hover {
+		border-color: var(--accent-text);
 	}
 	h2 {
 		margin: 0;
@@ -690,6 +745,7 @@
 		color: var(--muted);
 	}
 	.mute-pick {
+		white-space: nowrap;
 		display: flex;
 		align-items: center;
 		gap: 6px;

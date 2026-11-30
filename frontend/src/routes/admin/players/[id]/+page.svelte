@@ -90,6 +90,19 @@
 		const sent = await act(`God message to ${nameOf(id)}`, () => api('POST', `/admin/players/${encodeURIComponent(id)}/god-message`, { text }).then(() => true));
 		if (sent) godText = '';
 	}
+	// Their prayers of the last week (/pray in chat or 🙏), newest first, live from PRAYER; Answer focuses the box.
+	type Prayer = { text: string; at: number };
+	let prayers = $state<Prayer[]>([]);
+	$effect(() => {
+		const user = id;
+		prayers = [];
+		api<Prayer[]>('GET', `/admin/players/${encodeURIComponent(user)}/prayers`)
+			.then((p) => (prayers = p))
+			.catch(() => {});
+		return on('PRAYER', (p: Prayer & { user: string }) => {
+			if (p.user === user && !prayers.some((q) => q.at === p.at)) prayers = [{ text: p.text, at: p.at }, ...prayers].slice(0, 20);
+		});
+	});
 
 	// Their link cable: where their game is on the way to the Cable Club, their session or lobby, and an admin's
 	// setting (Auto: the game decides; Open; Locked). GET/PUT /admin/players/{id}/cable-club.
@@ -109,6 +122,16 @@
 		const next = await act(`Cable Club ${mode.toLowerCase()} for ${nameOf(id)}`, () => api<Club>('PUT', clubUrl(), { mode }));
 		if (next) club = next;
 	}
+	// The card under the god message: one of these at a time.
+	const TABS = [
+		{ id: 'overview', label: 'Overview' },
+		{ id: 'recent', label: 'Recent' },
+		{ id: 'link', label: 'Link cable' },
+		{ id: 'gb', label: 'Game Boy' }
+	] as const;
+	let tab = $state<(typeof TABS)[number]['id']>('overview');
+	let giftDialog = $state<HTMLDialogElement>();
+	let more = $state<HTMLDetailsElement>();
 	const GAME_STEPS = ['No starter yet', 'Has a starter', 'Has the Mystery Egg', 'Open (gave Elm the egg)'];
 
 	async function reset() {
@@ -141,6 +164,8 @@
 </script>
 
 <svelte:head><title>{nameOf(id)} · Admin · PPPPv2</title></svelte:head>
+<!-- The ⋯ menu closes on a click anywhere else. -->
+<svelte:window onclick={(e) => more?.open && !more.contains(e.target as Node) && (more.open = false)} />
 
 <div class="admin">
 	<header>
@@ -164,8 +189,9 @@
 			{/if}
 		</div>
 
+		<!-- Who they are, how their Game Boy is, and everything you can do to it, in one bar. -->
 		<section class="panel who">
-			<Avatar user={id} size={64} />
+			<Avatar user={id} size={56} />
 			<div class="grow">
 				<h2 class="name">{nameOf(id)}</h2>
 				<span class="muted">{usernameOf(id)} · {id}</span>
@@ -179,175 +205,206 @@
 					{#if row?.trainerName}<span class="chip">Trainer {row.trainerName}</span>{/if}
 					{#if row?.location}<span class="chip">{row.location}</span>{/if}
 					{#if row}<span class="chip" class:on={row.online}><span class="dot"></span>{row.online ? 'Online' : 'Offline'}</span>{/if}
+					{#if gb}<span class="chip state s-{gb.state.toLowerCase()}"><span class="dot"></span>Game Boy {LABEL[gb.state].toLowerCase()}</span>{/if}
 				</div>
 			</div>
-			<a class="btn" href="/pib/{encodeURIComponent(id)}">Public profile</a>
+			<div class="actions">
+				<a class="tool" href="/pib/{encodeURIComponent(id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>Profile</a>
+				<button type="button" class="tool" onclick={() => giftDialog?.showModal()}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg>Gift</button>
+				{#if gb?.save}<a class="tool" href="/api/v1/admin/sessions/{encodeURIComponent(id)}/save" download><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>Download save</a>{/if}
+				{#if gb && gb.state !== 'CLOSED'}<button type="button" class="tool" onclick={closeGb}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg>Close Game Boy</button>{/if}
+				<details class="more" bind:this={more}>
+					<summary class="tool" aria-label="More actions">⋯</summary>
+					<div class="menu">
+						<button type="button" class="danger-item" onclick={() => ((more!.open = false), reset())}>Reset run…</button>
+						<p class="muted small">Deletes their game choice, saves, points, achievements and activity.</p>
+					</div>
+				</details>
+			</div>
 		</section>
 
-		<main class="cols">
-			<section class="panel gb-panel" aria-labelledby="gb-h">
-				<div class="between">
-					<h2 id="gb-h" class="pixel">Game Boy</h2>
-					{#if gb}<span class="state s-{gb.state.toLowerCase()}"><span class="dot"></span>{LABEL[gb.state]}</span>{/if}
-				</div>
-				<div class="gb">
-					<div class="screen">
-						{#if gb?.state === 'RUNNING'}
-							<!-- What they see: their screen with name tags, chat bubbles, notes and god messages (GameScreen),
-							     their notification cards and the chat floating over it. -->
-							<GameScreen watch={id} />
-							<GameToasts user={id} />
-							<ChatOverlay user={id} />
-						{:else}
-							<!-- Powered off (or paused): an unlit LCD in the same bezel as the live one. -->
-							<div class="bezel">
-								<div class="lcd" role="img" aria-label="{nameOf(id)}'s Game Boy is {gb ? LABEL[gb.state].toLowerCase() : 'loading'}">
-									<span class="pixel">{gb ? OFF[gb.state as keyof typeof OFF] : '…'}</span>
-								</div>
-								<div class="strip"><span class="led" aria-hidden="true">●</span> {gb?.state === 'CLOSED' || !gb ? 'POWER OFF' : 'PAUSED'}</div>
-							</div>
-						{/if}
-					</div>
-					{#if gb}
-						<div class="info">
-							<div class="cart" style:--cart={cart ? color(cart) : null}>
-								{#if cart && cover(cart)}<img src={cover(cart)} alt="" width="40" height="40" />{/if}
-								<div>
-									<span class="label">Game</span>
-									<b>{cart?.name ?? gb.cartridgeId ?? 'Not picked yet'}</b>
-								</div>
-							</div>
-							<dl class="tiles">
-								<div><dt>Last action</dt><dd>{when(gb.lastActive)}</dd></div>
-								<div>
-									<dt>{gb.linkedWith ? 'Linked with' : gb.state === 'RUNNING' ? 'Pauses' : 'Shuts down'}</dt>
-									<dd>{gb.linkedWith ? nameOf(gb.linkedWith) : gb.closesAt ? `in ${left(gb.closesAt)}` : '–'}</dd>
-								</div>
-								<div>
-									<dt>Game save</dt>
-									<dd>{#if gb.save}{kb(gb.save.size)}<small>{when(gb.save.modified)}</small>{:else}<span class="muted">None yet</span>{/if}</dd>
-								</div>
-								<div>
-									<dt>Resume point</dt>
-									<dd>{#if gb.snapshot}{kb(gb.snapshot.size)}<small>{when(gb.snapshot.modified)}</small>{:else}<span class="muted">None</span>{/if}</dd>
-								</div>
-							</dl>
-							<div class="row">
-								{#if gb.save}<a class="btn" href="/api/v1/admin/sessions/{encodeURIComponent(id)}/save" download>Download save</a>{/if}
-								{#if gb.state !== 'CLOSED'}<button class="danger" onclick={closeGb}>Close Game Boy</button>{/if}
-							</div>
-							{#if club}
-								<div class="club" aria-labelledby="club-h" role="group">
-									<div class="club-head">
-										<h3 id="club-h" class="pixel">Link cable</h3>
-										<span class="chip" class:on={club.open}><span class="dot"></span>{club.open ? 'Can link' : 'Locked'}</span>
+		<main class="room">
+			<!-- What they see, staying in view while the right side scrolls. -->
+			<div class="stage">
+				<div class="screen">
+					{#if gb?.state === 'RUNNING'}
+								<!-- What they see: their screen with name tags, chat bubbles, notes and god messages (GameScreen),
+								     their notification cards and the chat floating over it. -->
+								<GameScreen watch={id} />
+								<GameToasts user={id} />
+								<ChatOverlay user={id} always />
+							{:else}
+								<!-- Powered off (or paused): an unlit LCD in the same bezel as the live one. -->
+								<div class="bezel">
+									<div class="lcd" role="img" aria-label="{nameOf(id)}'s Game Boy is {gb ? LABEL[gb.state].toLowerCase() : 'loading'}">
+										<span class="pixel">{gb ? OFF[gb.state as keyof typeof OFF] : '…'}</span>
 									</div>
-									<dl>
-										<div><dt>Their game</dt><dd>{club.gameStep < 0 ? 'No Cable Club in this game' : GAME_STEPS[club.gameStep] ?? club.gameStep}</dd></div>
-										<div><dt>Now</dt><dd>{club.linkedWith ? `Linked with ${nameOf(club.linkedWith)}` : club.ready ? `Waiting in the lobby (${club.ready.toLowerCase()})` : 'Not linked'}</dd></div>
-									</dl>
-									<div class="seg" role="radiogroup" aria-label="Cable Club access">
-										{#each [['AUTO', 'Auto'], ['OPEN', 'Open'], ['LOCKED', 'Locked']] as [m, label] (m)}
-											<button type="button" role="radio" aria-checked={club.mode === m} class:sel={club.mode === m} onclick={() => setClub(m as Club['mode'])}>{label}</button>
-										{/each}
-									</div>
-									<p class="muted">Auto: their game decides. Open: they can link now (their game's flag is set while it's free; they save to keep it). Locked: no links.</p>
-									{#if club.note}<p class="warn">{club.note}</p>{/if}
+									<div class="strip"><span class="led" aria-hidden="true">●</span> {gb?.state === 'CLOSED' || !gb ? 'POWER OFF' : 'PAUSED'}</div>
 								</div>
 							{/if}
-							<div class="god" aria-labelledby="god-h" role="group">
-								<h3 id="god-h" class="pixel">God message</h3>
-								<p class="muted">Glows across {nameOf(id)}'s Game Boy screen for a few seconds. Nobody else sees it.</p>
-								<form onsubmit={sendGod}>
-									<label class="sr-only" for="god-text">Message</label>
-									<!-- Enter sends; Shift+Enter starts a new line. -->
-									<textarea
-										id="god-text"
-										bind:value={godText}
-										maxlength="200"
-										rows="2"
-										placeholder="Thou shalt catch them all…"
-										onkeydown={(e) => {
-											if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-												e.preventDefault();
-												e.currentTarget.form?.requestSubmit();
-											}
-										}}
-									></textarea>
-									<div class="between">
-										<span class="muted small">{isOnline ? `${godText.trim().length} / 200` : `${nameOf(id)} has no tab open`}</span>
-										<button class="send" disabled={!godText.trim() || !isOnline}>Send from above</button>
-									</div>
-								</form>
-							</div>
-						</div>
-					{/if}
 				</div>
-			</section>
-
-			<section class="panel stats-panel" aria-labelledby="stats-h">
-				<h2 id="stats-h" class="pixel">Stats</h2>
-				{#if row && profile}
-					<div class="score">
-						<div>
-							<span class="label">Trainer Score</span>
-							<span class="big">{row.trainerScore}<small> / 1000</small></span>
-							<span class="muted">{row.title}</span>
-						</div>
-						<GradeChip grade={row.grade} rating={row.trainerScore} size={14} />
-					</div>
-					<div class="bar" aria-hidden="true"><span style:width={pct(row.trainerScore, 1000)}></span></div>
-					<dl class="tiles three">
-						<div><dt>Points</dt><dd>{row.points.toLocaleString()}</dd></div>
-						<div>
-							<dt>Badges</dt>
-							<dd>{row.badges}<small>of 16</small><span class="bar" aria-hidden="true"><span style:width={pct(row.badges, 16)}></span></span></dd>
-						</div>
-						<div>
-							<dt>Pokédex</dt>
-							<dd>{profile.stats.caught}<small>{profile.stats.seen} seen</small><span class="bar" aria-hidden="true"><span style:width={pct(profile.stats.caught, 251)}></span></span></dd>
-						</div>
-						<div><dt>Achievements</dt><dd>{row.achievementsUnlocked}<small>{row.achievementPoints} pts</small></dd></div>
-						<div><dt>Link</dt><dd>{row.link?.wins ?? 0} W · {row.link?.losses ?? 0} L<small>{row.link?.trades ?? 0} trades</small></dd></div>
-						<div><dt>Play time</dt><dd>{profile.stats.playTime ?? '–'}</dd></div>
-					</dl>
-					{#if row.party?.length}
-						<div class="party">
-							<span class="label">Party</span>
-							<PartyIcons party={row.party} size={36} />
-						</div>
+				{#if gb}
+					<p class="facts muted small">
+						<span>Last action <b>{when(gb.lastActive)}</b></span>
+						<span>{gb.linkedWith ? 'Linked with' : gb.state === 'RUNNING' ? 'Pauses' : 'Shuts down'} <b>{gb.linkedWith ? nameOf(gb.linkedWith) : gb.closesAt ? `in ${left(gb.closesAt)}` : '–'}</b></span>
+					</p>
+				{/if}
+			</div>
+			<div class="side">
+				<section class="panel god" aria-labelledby="god-h">
+					<h2 id="god-h" class="pixel">God message</h2>
+					{#if prayers.length}
+						<ul class="prayers" aria-label="{nameOf(id)}'s prayers">
+							{#each prayers.slice(0, 5) as p (p.at)}
+								<li>
+									<span class="pray-text">🙏 {p.text}</span>
+									<span class="muted small">{new Date(p.at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+									<button type="button" class="answer" onclick={() => document.getElementById('god-text')?.focus()}>Answer</button>
+								</li>
+							{/each}
+						</ul>
 					{/if}
-				{:else}
-					<p class="muted">No run yet: they have not picked a game.</p>
-				{/if}
-			</section>
-
-			<section class="panel recent-panel" aria-labelledby="recent-h">
-				<h2 id="recent-h" class="pixel">Recent</h2>
-				{#if profile?.recent.length}
-					<ul class="recent">
-						{#each profile.recent as e, i (i)}
-							<li>
-								<span class="icon"><FeedIcon {e} /></span>
-								<span class="what">{activityText(e, nameOf(id), nameOf)}</span>
-								<span class="muted">{when(e.at)}</span>
-							</li>
+					<form onsubmit={sendGod}>
+						<label class="sr-only" for="god-text">Message</label>
+						<!-- Enter sends; Shift+Enter starts a new line. -->
+						<textarea
+							id="god-text"
+							data-gramm="false"
+							data-gramm_editor="false"
+							data-enable-grammarly="false"
+							bind:value={godText}
+							maxlength="200"
+							rows="2"
+							placeholder="Thou shalt catch them all…"
+							onkeydown={(e) => {
+								if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+									e.preventDefault();
+									e.currentTarget.form?.requestSubmit();
+								}
+							}}
+						></textarea>
+						<div class="between">
+							<span class="muted small">{!isOnline ? `${nameOf(id)} has no tab open` : godText.length > 150 ? `${godText.trim().length} / 200` : ''}</span>
+							<button class="send" disabled={!godText.trim() || !isOnline}>Send from above</button>
+						</div>
+					</form>
+				</section>
+				<section class="panel card">
+					<div class="tablist" role="tablist" aria-label="About {nameOf(id)}">
+						{#each TABS as t (t.id)}
+							<button type="button" role="tab" id="tab-{t.id}" aria-selected={tab === t.id} aria-controls="pane-{t.id}" onclick={() => (tab = t.id)}>{t.label}</button>
 						{/each}
-					</ul>
-				{:else}
-					<p class="muted">Nothing yet.</p>
-				{/if}
-			</section>
-
-
-			<GiftsPanel to={id} />
-
-			<section class="panel danger-zone" aria-labelledby="danger-h">
-				<h2 id="danger-h" class="pixel">Danger zone</h2>
-				<p class="muted">Reset deletes their game choice, saves, points, achievements and activity. They pick a game again. It cannot be undone.</p>
-				<button class="danger" onclick={reset}>Reset run</button>
-			</section>
+					</div>
+					<div class="pane" role="tabpanel" id="pane-{tab}" aria-labelledby="tab-{tab}">
+						{#if tab === 'overview'}
+							
+					{#if row && profile}
+						<div class="score">
+							<div>
+								<span class="label">Trainer Score</span>
+								<span class="big">{row.trainerScore}<small> / 1000</small></span>
+								<span class="muted">{row.title}</span>
+							</div>
+							<GradeChip grade={row.grade} rating={row.trainerScore} size={14} />
+						</div>
+						<div class="bar" aria-hidden="true"><span style:width={pct(row.trainerScore, 1000)}></span></div>
+						<dl class="tiles three">
+							<div><dt>Points</dt><dd>{row.points.toLocaleString()}</dd></div>
+							<div>
+								<dt>Badges</dt>
+								<dd>{row.badges}<small>of 16</small><span class="bar" aria-hidden="true"><span style:width={pct(row.badges, 16)}></span></span></dd>
+							</div>
+							<div>
+								<dt>Pokédex</dt>
+								<dd>{profile.stats.caught}<small>{profile.stats.seen} seen</small><span class="bar" aria-hidden="true"><span style:width={pct(profile.stats.caught, 251)}></span></span></dd>
+							</div>
+							<div><dt>Achievements</dt><dd>{row.achievementsUnlocked}<small>{row.achievementPoints} pts</small></dd></div>
+							<div><dt>Link</dt><dd>{row.link?.wins ?? 0} W · {row.link?.losses ?? 0} L<small>{row.link?.trades ?? 0} trades</small></dd></div>
+							<div><dt>Play time</dt><dd>{profile.stats.playTime ?? '–'}</dd></div>
+						</dl>
+						{#if row.party?.length}
+							<div class="party">
+								<span class="label">Party</span>
+								<PartyIcons party={row.party} size={36} />
+							</div>
+						{/if}
+					{:else}
+						<p class="muted">No run yet: they have not picked a game.</p>
+					{/if}
+				
+						{:else if tab === 'recent'}
+							
+					{#if profile?.recent.length}
+						<ul class="recent">
+							{#each profile.recent as e, i (i)}
+								<li>
+									<span class="icon"><FeedIcon {e} /></span>
+									<span class="what">{activityText(e, nameOf(id), nameOf)}</span>
+									<span class="muted">{when(e.at)}</span>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="muted">Nothing yet.</p>
+					{/if}
+				
+						{:else if tab === 'link'}
+							{#if !club}<p class="muted">Loading…</p>{/if}
+							{#if club}
+					<div class="club">
+						<div class="club-head">
+							<span class="label">Cable Club</span>
+							<span class="chip" class:on={club.open}><span class="dot"></span>{club.open ? 'Can link' : 'Locked'}</span>
+						</div>
+						<dl>
+							<div><dt>Their game</dt><dd>{club.gameStep < 0 ? 'No Cable Club in this game' : GAME_STEPS[club.gameStep] ?? club.gameStep}</dd></div>
+							<div><dt>Now</dt><dd>{club.linkedWith ? `Linked with ${nameOf(club.linkedWith)}` : club.ready ? `Waiting in the lobby (${club.ready.toLowerCase()})` : 'Not linked'}</dd></div>
+						</dl>
+						<div class="seg" role="radiogroup" aria-label="Cable Club access">
+							{#each [['AUTO', 'Auto'], ['OPEN', 'Open'], ['LOCKED', 'Locked']] as [m, label] (m)}
+								<button type="button" role="radio" aria-checked={club.mode === m} class:sel={club.mode === m} onclick={() => setClub(m as Club['mode'])}>{label}</button>
+							{/each}
+						</div>
+						<p class="muted">Auto: their game decides. Open: they can link now (their game's flag is set while it's free; they save to keep it). Locked: no links.</p>
+						{#if club.note}<p class="warn">{club.note}</p>{/if}
+							</div>
+							{/if}
+						{:else}
+							<div class="cart" style:--cart={cart ? color(cart) : null}>
+								{#if cart && cover(cart)}<img src={cover(cart)} alt="" width="40" height="40" />{/if}
+								<div class="grow">
+									<span class="label">Game</span>
+									<b>{cart?.name ?? gb?.cartridgeId ?? 'Not picked yet'}</b>
+								</div>
+							</div>
+							{#if gb}
+								<dl class="tiles">
+									<div><dt>Last action</dt><dd>{when(gb.lastActive)}</dd></div>
+									<div>
+										<dt>{gb.linkedWith ? 'Linked with' : gb.state === 'RUNNING' ? 'Pauses' : 'Shuts down'}</dt>
+										<dd>{gb.linkedWith ? nameOf(gb.linkedWith) : gb.closesAt ? `in ${left(gb.closesAt)}` : '–'}</dd>
+									</div>
+									<div>
+										<dt>Game save</dt>
+										<dd>{#if gb.save}{kb(gb.save.size)}<small>{when(gb.save.modified)}</small>{:else}<span class="muted">None yet</span>{/if}</dd>
+									</div>
+									<div>
+										<dt>Resume point</dt>
+										<dd>{#if gb.snapshot}{kb(gb.snapshot.size)}<small>{when(gb.snapshot.modified)}</small>{:else}<span class="muted">None</span>{/if}</dd>
+									</div>
+								</dl>
+							{/if}
+						{/if}
+					</div>
+				</section>
+			</div>
 		</main>
+		<dialog class="gifts-dialog" bind:this={giftDialog} aria-label="Mystery Gift for {nameOf(id)}" onclick={(e) => e.target === giftDialog && giftDialog?.close()}>
+			<button type="button" class="x close-gifts" aria-label="Close" onclick={() => giftDialog?.close()}>
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+			</button>
+			<GiftsPanel to={id} folded={false} />
+		</dialog>
 	{:else if session.me}
 		<section class="panel"><p>Admins only. <a href="/play">Go to play</a></p></section>
 	{:else if loadFailed}
@@ -365,8 +422,171 @@
 	}
 	.who {
 		flex-direction: row !important;
+		flex-wrap: wrap;
 		align-items: center;
 		margin-bottom: 16px;
+	}
+	/* Every action on them in the bar: Reset only from the ⋯ menu (it asks first too). */
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 36px;
+		padding: 0 14px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+		background: var(--panel);
+		color: var(--text);
+		font: 600 14px var(--body-font, inherit);
+		text-decoration: none;
+		cursor: pointer;
+		list-style: none;
+	}
+	.tool::-webkit-details-marker {
+		display: none;
+	}
+	.tool:hover {
+		border-color: var(--accent-text);
+	}
+	.tool:focus-visible {
+		outline: 2px solid var(--accent-text);
+		outline-offset: 2px;
+	}
+	.more {
+		position: relative;
+	}
+	.more .menu {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 6px);
+		z-index: 5;
+		width: 240px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 10px;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+		background: var(--panel);
+		box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+	}
+	.more p {
+		margin: 0;
+	}
+	.danger-item {
+		height: 34px;
+		border-radius: 8px;
+		border: 1px solid color-mix(in srgb, var(--danger) 50%, var(--border));
+		background: transparent;
+		color: var(--danger);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	/* The screen on the left, staying in view; the god message and the tabbed card on the right. */
+	.room {
+		display: grid;
+		gap: 16px;
+		align-items: start;
+	}
+	.stage {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+	}
+	.screen {
+		position: relative; /* the cards and the chat overlay sit over the live screen */
+		width: 100%;
+	}
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+		margin: 0;
+		padding: 0 4px;
+	}
+	.facts b {
+		color: var(--text);
+		font-weight: 600;
+	}
+	.side {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+	}
+	@media (min-width: 1000px) {
+		.room {
+			grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
+		}
+		.stage {
+			position: sticky;
+			top: 16px;
+		}
+	}
+	.tablist {
+		display: flex;
+		gap: 4px;
+		border-bottom: 1px solid var(--border);
+		overflow-x: auto; /* sideways on narrow screens, no scrollbar */
+		overflow-y: hidden;
+		scrollbar-width: none;
+	}
+	.tablist button {
+		flex: none;
+		padding: 8px 12px;
+		border: none;
+		border-bottom: 2px solid transparent;
+		margin-bottom: -1px;
+		background: none;
+		color: var(--muted);
+		font: 600 14px var(--body-font, inherit);
+		cursor: pointer;
+	}
+	.tablist button[aria-selected='true'] {
+		color: var(--text);
+		border-bottom-color: var(--accent);
+	}
+	.tablist button:focus-visible {
+		outline: 2px solid var(--accent-text);
+		outline-offset: -2px;
+	}
+	.pane {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.gifts-dialog {
+		width: min(760px, calc(100vw - 24px));
+		max-height: calc(100dvh - 32px);
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: var(--text);
+		overflow: auto;
+	}
+	.gifts-dialog::backdrop {
+		background: rgb(8 11 13 / 0.6);
+	}
+	.close-gifts {
+		position: absolute;
+		top: 14px;
+		right: 14px;
+		z-index: 1;
+		width: 34px;
+		height: 34px;
+		padding: 0;
+		display: grid;
+		place-items: center;
+	}
+	.gifts-dialog :global(.gifts .head) {
+		padding-right: 44px;
 	}
 	.grow {
 		flex: 1;
@@ -378,52 +598,6 @@
 	.name {
 		font-size: 18px !important;
 		color: var(--text);
-	}
-	.cols {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
-		gap: 16px;
-		align-items: start;
-	}
-	/* Their Game Boy across the top, big; then what to do (god message, gift); then how they're doing; the danger
-	   zone last, alone. */
-	.gb-panel {
-		grid-column: 1 / -1;
-		order: 0;
-	}
-	.cols > :global(.gifts) {
-		order: 2;
-	}
-	.stats-panel {
-		order: 3;
-	}
-	.recent-panel {
-		order: 4;
-	}
-	.danger-zone {
-		order: 5;
-		grid-column: 1 / -1;
-	}
-	/* Two columns: the gift picker on the left, Stats and Recent stacked on the right. */
-	@media (min-width: 1000px) {
-		.cols {
-			grid-template-columns: 1fr 1fr;
-		}
-		.cols > :global(.gifts) {
-			grid-column: 1;
-			grid-row: 2 / span 2;
-		}
-		.stats-panel {
-			grid-column: 2;
-			grid-row: 2;
-		}
-		.recent-panel {
-			grid-column: 2;
-			grid-row: 3;
-		}
-		.danger-zone {
-			grid-row: 4;
-		}
 	}
 	.between {
 		display: flex;
@@ -448,24 +622,6 @@
 		font-weight: 600;
 		text-decoration: none;
 		cursor: pointer;
-	}
-	/* Screen and its facts side by side; stacked when the panel is narrow. */
-	.gb {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 20px;
-		align-items: flex-start;
-	}
-	.screen {
-		position: relative; /* the cards and the chat overlay sit over the live screen */
-		flex: 2 1 400px;
-		max-width: 560px;
-	}
-	.info {
-		flex: 1 1 220px;
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
 	}
 	/* The powered-off screen: GameScreen's bezel with an unlit LCD. */
 	.bezel {
@@ -500,6 +656,7 @@
 	}
 	.cart {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 12px;
 		padding: 10px 12px;
@@ -526,7 +683,7 @@
 	.tiles {
 		margin: 0;
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 		gap: 10px;
 	}
 	.tiles > div {
@@ -603,25 +760,17 @@
 	.recent .muted {
 		white-space: nowrap;
 	}
-	/* The god message, under the Game Boy's facts: a purple-edged box. */
+	/* Link cable (accent edge) and God message (purple edge) are panels of their own. */
 	.club {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		margin-top: 4px;
-		padding: 12px;
-		border-radius: 12px;
-		border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+		gap: 10px;
 	}
 	.club-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-	}
-	.club h3 {
-		margin: 0;
-		font-size: 12px;
 	}
 	.club dl {
 		margin: 0;
@@ -671,21 +820,40 @@
 	.god {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		margin-top: 4px;
-		padding: 12px;
-		border-radius: 12px;
+		gap: 10px;
 		border: 1px solid color-mix(in srgb, #8b5cf6 45%, var(--border));
 		background: color-mix(in srgb, #8b5cf6 6%, transparent);
 	}
-	.god h3 {
+	.god h2 {
 		margin: 0;
-		font-size: 12px;
 		color: #8b5cf6;
 	}
-	.god p {
+	.prayers {
+		list-style: none;
 		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 6px;
+	}
+	.prayers li {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
 		font-size: 13px;
+	}
+	.pray-text {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		font-style: italic;
+	}
+	.answer {
+		border: none;
+		background: none;
+		padding: 0;
+		color: #8b5cf6;
+		font: 600 12px var(--body-font);
+		cursor: pointer;
 	}
 	.god form {
 		display: flex;
@@ -727,13 +895,6 @@
 	.send:focus-visible {
 		outline: 3px solid #c4b5fd;
 		outline-offset: 2px;
-	}
-	.danger-zone {
-		align-items: flex-start;
-		border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
-	}
-	.danger-zone p {
-		margin: 0;
 	}
 	.chips {
 		display: flex;
@@ -827,8 +988,7 @@
 		.chips {
 			justify-content: center;
 		}
-		.who > .btn {
-			align-self: stretch;
+		.actions {
 			justify-content: center;
 		}
 	}

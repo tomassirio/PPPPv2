@@ -144,6 +144,25 @@ public class ChatRepository {
         return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("ratelimit:wave:" + userId + ":" + to, "1", window));
     }
 
+    /** Claims the user's prayer slot for {@code window}; false if already taken. */
+    public boolean tryAcquirePraySlot(String userId, Duration window) {
+        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("ratelimit:pray:" + userId, "1", window));
+    }
+
+    /** Keeps a prayer as "at|text" in pibs:prayers:{userId}, newest first: the last {@code keep}, for {@code ttl}. */
+    public void pray(String userId, long at, String text, int keep, Duration ttl) {
+        String key = "pibs:prayers:" + userId;
+        redis.opsForList().leftPush(key, at + "|" + text);
+        redis.opsForList().trim(key, 0, keep - 1);
+        redis.expire(key, ttl);
+    }
+
+    /** Newest first, as "at|text". */
+    public List<String> prayers(String userId) {
+        List<String> all = redis.opsForList().range("pibs:prayers:" + userId, 0, -1);
+        return all == null ? List.of() : all;
+    }
+
     private static Map<String, List<String>> byReaction(Map<?, ?> userToReaction) {
         Map<String, List<String>> out = new TreeMap<>();
         if (userToReaction == null) return out;

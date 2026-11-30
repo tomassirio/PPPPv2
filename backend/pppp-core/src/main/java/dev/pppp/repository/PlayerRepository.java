@@ -9,7 +9,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Per-player facts in the Redis hash "pibs:player:{userId}" {game, sprite (the trainer they walk as, PlayerSprites), spriteColor (null: its own),
  * aaaaMail, cableClub, konamiGift, call:{id} (AAAA's phone calls: "pending" or when it rang)}. Picking also enters the player on the scoreboard.
- * Key bindings live apart in "pibs:keys:{userId}" {up, down, left, right, a, b, start, select, fast, full, chat ("" = none)}, so a reset keeps them.
+ * Key bindings live apart in "pibs:keys:{userId}" {up, down, left, right, a, b, start, select, fast, full, chat, scores, activity, chatTab ("" = none)}, so a reset keeps them.
  */
 @Repository
 public class PlayerRepository {
@@ -122,20 +122,34 @@ public class PlayerRepository {
         // Saved before the chat had a key: M, unless another already has it.
         Object chat = v.get(10);
         String c = chat == null ? (v.contains("m") || "m".equals(f) || "m".equals(u) ? null : "m") : chat.toString().isEmpty() ? null : chat.toString();
+        // Saved before the scoreboard, activity and chat panels had keys: 1, 2 and 3, unless another already has it.
+        java.util.Set<Object> taken = new java.util.HashSet<>(v.subList(0, 8));
+        taken.addAll(java.util.Arrays.asList(f, u, c));
+        String s = panelKey(v.get(11), "1", taken);
+        taken.add(s);
+        String a = panelKey(v.get(12), "2", taken);
+        taken.add(a);
+        String t = panelKey(v.get(13), "3", taken);
         return new KeyBindings((String) v.get(0), (String) v.get(1), (String) v.get(2), (String) v.get(3),
-                (String) v.get(4), (String) v.get(5), (String) v.get(6), (String) v.get(7), f, u, c);
+                (String) v.get(4), (String) v.get(5), (String) v.get(6), (String) v.get(7), f, u, c, s, a, t);
+    }
+
+    private static String panelKey(Object saved, String fallback, java.util.Set<Object> taken) {
+        if (saved != null) return saved.toString().isEmpty() ? null : saved.toString();
+        return taken.contains(fallback) ? null : fallback;
     }
 
     public void saveKeys(String userId, KeyBindings b) {
         List<String> k = List.of(b.up(), b.down(), b.left(), b.right(), b.a(), b.b(), b.start(), b.select(),
                 b.fast() == null ? "" : b.fast(), b.full() == null ? "" : b.full(),
-                b.chat() == null ? "" : b.chat());
+                b.chat() == null ? "" : b.chat(), b.scores() == null ? "" : b.scores(),
+                b.activity() == null ? "" : b.activity(), b.chatTab() == null ? "" : b.chatTab());
         Map<String, String> fields = new java.util.LinkedHashMap<>();
         for (int i = 0; i < FIELDS.length; i++) fields.put((String) FIELDS[i], k.get(i));
         redis.opsForHash().putAll(keysKey(userId), fields);
     }
 
-    private static final Object[] FIELDS = {"up", "down", "left", "right", "a", "b", "start", "select", "fast", "full", "chat"};
+    private static final Object[] FIELDS = {"up", "down", "left", "right", "a", "b", "start", "select", "fast", "full", "chat", "scores", "activity", "chatTab"};
 
     private static String keysKey(String userId) {
         return "pibs:keys:" + userId;

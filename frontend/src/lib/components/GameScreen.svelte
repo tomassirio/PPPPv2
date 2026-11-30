@@ -6,6 +6,7 @@
 <script lang="ts">
 	import Name from '#lib/components/Name.svelte';
 	import GodMessage from '#lib/components/GodMessage.svelte';
+	import Prayer from '#lib/components/Prayer.svelte';
 	import ReactionFloats from '#lib/components/ReactionFloats.svelte';
 	import MentionPing from '#lib/components/MentionPing.svelte';
 	import type { Snippet } from 'svelte';
@@ -428,6 +429,7 @@
 				</figure>
 			{/if}
 			<GodMessage user={watch ?? session.me?.id} />
+			<Prayer user={watch ?? session.me?.id} />
 			<ReactionFloats user={watch ?? session.me?.id} />
 			<MentionPing user={watch ?? session.me?.id} />
 			<p class="sr-only" role="status">{overlay ?? ''}</p>

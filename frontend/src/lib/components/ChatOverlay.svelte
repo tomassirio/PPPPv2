@@ -1,4 +1,4 @@
-<!-- Phones: new player chat messages float over the bottom of the game screen and fade out. Text only (never
+<!-- Phones (or anywhere with `always`: admins watching screens): new player chat messages float over the bottom of the game screen and fade out. Text only (never
      HTML). Off on the Chat tab (`hidden`) or when muted from the bezel. Lines that tag `user` (the screen's player,
      default the signed-in one) are left to MentionPing. Place inside a positioned container. -->
 <script lang="ts">
@@ -9,7 +9,7 @@
 	import { on } from '#lib/events.ts';
 	import { isEmote, mentions, plainText } from '#lib/chat/bubble.ts';
 
-	let { hidden = false, user }: { hidden?: boolean; user?: string } = $props();
+	let { hidden = false, user, always = false }: { hidden?: boolean; user?: string; always?: boolean } = $props();
 	const whose = $derived(user ?? session.me?.id);
 
 	const SHOW_MS = 6000;
@@ -28,7 +28,7 @@
 	});
 </script>
 
-<ul class="overlay" aria-hidden="true">
+<ul class="overlay" class:always aria-hidden="true">
 	{#each lines as m (m.id)}
 		<li><b style:color={nameColor(m.user)}>{nameOf(m.user)}</b> {plainText(m.text)}</li>
 	{/each}
@@ -36,23 +36,26 @@
 
 <style>
 	.overlay {
+		position: absolute;
+		left: 24px;
+		right: 24px;
+		bottom: 56px; /* above the LIVE strip */
+		z-index: 3;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+		pointer-events: none;
+	}
+	.overlay:not(.always) {
 		display: none;
 	}
 	@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
-		.overlay {
-			position: absolute;
-			left: 24px;
-			right: 24px;
-			bottom: 56px; /* above the LIVE strip */
-			z-index: 3;
-			margin: 0;
-			padding: 0;
-			list-style: none;
+		.overlay:not(.always) {
 			display: flex;
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 4px;
-			pointer-events: none;
 		}
 	}
 	li {

@@ -226,6 +226,9 @@ describe('isChatKey', () => {
 		expect(isChatKey({ key: 'm', target: { tagName: 'TEXTAREA' } as never }, PRESETS.arrows)).toBe(false);
 		expect(isChatKey({ key: 'm', ctrlKey: true }, PRESETS.arrows)).toBe(false);
 		expect(isChatKey({ key: 'm' }, { ...PRESETS.arrows, chat: null })).toBe(false);
+		expect(isChatKey({ key: '1' }, PRESETS.arrows, 'scores')).toBe(true);
+		expect(isChatKey({ key: '2' }, PRESETS.arrows, 'scores')).toBe(false);
+		expect(isChatKey({ key: '3' }, PRESETS.arrows, 'chatTab')).toBe(true);
 	});
 });
 

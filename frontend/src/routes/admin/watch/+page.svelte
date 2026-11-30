@@ -9,6 +9,7 @@
 	import { nameOf } from '#lib/pictures.svelte.ts';
 	import GameScreen from '#lib/components/GameScreen.svelte';
 	import Chat from '#lib/components/Chat.svelte';
+	import ChatOverlay from '#lib/components/ChatOverlay.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
 
 	onMount(() => {
@@ -18,6 +19,24 @@
 	});
 	$effect(() => watchBoard());
 
+	// The chat beside the screens, or hidden for more room (remembered per browser).
+	let chatOpen = $state(read());
+	function read() {
+		try {
+			return localStorage.getItem('pppp.watchChat') !== 'closed';
+		} catch {
+			return true;
+		}
+	}
+	function toggleChat() {
+		chatOpen = !chatOpen;
+		try {
+			localStorage.setItem('pppp.watchChat', chatOpen ? 'open' : 'closed');
+		} catch {
+			/* not remembered */
+		}
+	}
+
 	const online = $derived(board.rows.filter((r) => r.online && r.userId !== session.me?.id));
 </script>
 
@@ -26,28 +45,28 @@
 <div class="watch-all">
 	<header>
 		<h1 class="pixel"><a href="/admin">Admin</a> / Watch</h1>
-		<span class="header-end"><a class="back" href="/play" aria-label="Back to play"><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg><span class="long">Back to play</span><span class="short">Play</span></a>{#if session.me}<UserMenu me={session.me} />{/if}</span>
+		<span class="header-end">{#if session.me && isAdmin(session.me) && !chatOpen}<button type="button" class="chat-toggle" aria-controls="watch-chat" onclick={toggleChat}>Show chat</button>{/if}<a class="back" href="/play" aria-label="Back to play"><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg><span class="long">Back to play</span><span class="short">Play</span></a>{#if session.me}<UserMenu me={session.me} />{/if}</span>
 	</header>
 
 	{#if session.me && isAdmin(session.me)}
-		<div class="layout">
+		<div class="layout" class:no-chat={!chatOpen}>
 			<section class="screens" aria-label="Running Game Boys">
 				{#if session.me}
 					<figure class="panel">
 						<figcaption><b>{nameOf(session.me.id)}</b><span class="muted">You</span><a class="chip play-chip" href="/play"><svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg>Play</a></figcaption>
-						<GameScreen />
+						<div class="live"><GameScreen /><ChatOverlay always /></div>
 					</figure>
 				{/if}
 				{#each online as r (r.userId)}
 					<figure class="panel">
 						<figcaption><b>{nameOf(r.userId)}</b>{#if r.location}<span class="muted">{r.location}</span>{/if}<a class="chip" href="/admin/players/{encodeURIComponent(r.userId)}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Manage</a></figcaption>
-						<GameScreen watch={r.userId} />
+						<div class="live"><GameScreen watch={r.userId} /><ChatOverlay user={r.userId} always /></div>
 					</figure>
 				{:else}
 					<p class="panel muted">Nobody else is playing right now.</p>
 				{/each}
 			</section>
-			<aside class="panel chat" aria-label="Chat"><Chat /></aside>
+			<aside id="watch-chat" class="panel chat" aria-label="Chat" hidden={!chatOpen}><Chat onminimize={toggleChat} /></aside>
 		</div>
 	{:else if session.me}
 		<section class="panel"><p>Admins only. <a href="/play">Go to play</a></p></section>
@@ -90,6 +109,34 @@
 		grid-template-columns: 1fr minmax(300px, 380px);
 		gap: 16px;
 		align-items: start;
+	}
+	/* The chat lines float over each screen (ChatOverlay is placed in this). */
+	.live {
+		position: relative;
+	}
+	.layout.no-chat {
+		grid-template-columns: 1fr;
+	}
+	.chat[hidden] {
+		display: none;
+	}
+	.chat-toggle {
+		height: 34px;
+		padding: 0 14px;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: transparent;
+		color: var(--text);
+		font: 600 14px var(--body-font);
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.chat-toggle:hover {
+		background: color-mix(in srgb, var(--muted) 14%, transparent);
+	}
+	.chat-toggle:focus-visible {
+		outline: 3px solid var(--accent-text);
+		outline-offset: 2px;
 	}
 	.screens {
 		display: grid;

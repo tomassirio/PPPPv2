@@ -24,6 +24,7 @@
 	import { currentShell, shellOwner, wearVersion } from '#lib/shell.svelte.ts';
 	import { inkFor } from '#lib/shells.ts';
 	import Chat from '#lib/components/Chat.svelte';
+	import QuickChat from '#lib/components/QuickChat.svelte';
 	import GameScreen from '#lib/components/GameScreen.svelte';
 	import ResetControl from '#lib/components/ResetControl.svelte';
 	import SpeedControl from '#lib/components/SpeedControl.svelte';
@@ -157,18 +158,28 @@
 	}
 	let swallowClick = false;
 
-	// The chat key (M unless changed in Settings): open the chat with the cursor in the message box; Enter sends and Esc leaves, both giving the
-	// keys back to the game (Chat.svelte blurs the box).
+	// The pad's unread bubble: open the chat with the cursor in the message box; Enter sends and Esc leaves, both giving
+	// the keys back to the game (Chat.svelte blurs the box).
 	async function openChat() {
 		if (phone) tab = 'chat';
 		else sideTab = 'chat';
 		await tick();
 		document.getElementById('chat-input')?.focus();
 	}
+	// The scoreboard, activity and chat keys (1, 2 and 3 unless changed): that panel, as its tab or menu entry does.
+	// The chat key (M): a box to write one message (QuickChat), whatever panel is open.
+	let quick = $state<ReturnType<typeof QuickChat>>();
 	function chatKey(e: KeyboardEvent) {
+		for (const [which, panel] of [['scores', 'scores'], ['activity', 'activity'], ['chatTab', 'chat']] as const) {
+			if (!isChatKey(e, keys.bindings, which)) continue;
+			e.preventDefault();
+			if (phone) tab = panel;
+			else sideTab = panel;
+			return;
+		}
 		if (!isChatKey(e, keys.bindings)) return;
 		e.preventDefault(); // or the letter lands in the message box
-		openChat();
+		quick?.open();
 	}
 	function swallowClosingClick(e: MouseEvent) {
 		if (!swallowClick) return;
@@ -423,6 +434,7 @@
 </script>
 
 <svelte:window onkeydown={chatKey} onpointerdowncapture={closeSheetOnOutsideTap} onclickcapture={swallowClosingClick} />
+<QuickChat bind:this={quick} />
 
 {#if me && myGame && !myGame.game}
 	<AppHeader {me} />

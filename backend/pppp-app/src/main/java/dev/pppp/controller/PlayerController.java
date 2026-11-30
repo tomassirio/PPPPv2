@@ -218,4 +218,24 @@ public class PlayerController {
         chat.postAdmin(CurrentUser.id(auth) + " sent a god message to " + to + ": " + text);
         return ResponseEntity.noContent().build();
     }
+
+    /**
+     * A prayer to god: PRAYER {user, text, at} to the player's own tabs (it rises off their screen) and to admins (it
+     * rises off that player's screen in the admin view, and lists on their admin page). 429 more than once per 10 min.
+     */
+    @PostMapping("/api/v1/me/prayers")
+    public ResponseEntity<Void> pray(@RequestBody GodMessage body, Authentication auth) {
+        String me = CurrentUser.id(auth);
+        ChatService.Prayer prayer = chat.pray(me, body == null ? null : body.text());
+        var message = java.util.Map.of("text", prayer.text(), "at", prayer.at(), "user", me);
+        events.publishTo(me, "PRAYER", message);
+        events.publishToAdmins("PRAYER", message);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** A player's prayers of the last week, newest first. */
+    @GetMapping("/api/v1/admin/players/{userId}/prayers")
+    public List<ChatService.Prayer> prayers(@PathVariable String userId) {
+        return chat.prayers(userId.toLowerCase(java.util.Locale.ROOT));
+    }
 }
