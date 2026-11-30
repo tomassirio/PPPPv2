@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.17',
+		date: '2026-11-30',
+		items: ['Game Boy Printer: "Print or PDF" works on phones too (Android and iPhone).']
+	},
+	{
 		version: '2.2.16',
 		date: '2026-11-29',
 		items: [
