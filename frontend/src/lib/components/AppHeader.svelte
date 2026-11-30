@@ -22,7 +22,7 @@
 	import ppppLogo from '#lib/assets/ppppv2-logo.png';
 
 	// panel/onpanel/badges: /play's shown panel, how to switch it, and what is new on each (chat count, activity).
-	let { me, panel, onpanel, badges = {} }: { me: Me; panel?: string; onpanel?: (id: string) => void; badges?: Record<string, number | boolean> } =
+	let { me, panel, onpanel, badges = {} }: { me: Me; panel?: string; onpanel?: (id: string) => void; badges?: Record<string, number | boolean | string> } =
 		$props();
 	let menu = $state<HTMLDialogElement>();
 	const news = $derived(Object.entries(badges).some(([id, b]) => b && id !== panel));
@@ -154,7 +154,7 @@
 					><path d={it.d} /></svg
 				>
 				{it.label}
-				{#if badge}<span class="count">{typeof badge === 'number' ? (badge > 99 ? '99+' : badge) : 'new'}</span>{/if}
+				{#if badge}<span class="count">{typeof badge === 'number' ? (badge > 99 ? '99+' : badge) : badge === '@' ? '@' : 'new'}</span>{/if}
 				{#if it.href === '/watch' && live}<span class="live-dot" aria-hidden="true"></span><span class="sr">, {live} running</span>{/if}
 			{/snippet}
 			{#if it.panel && onpanel}

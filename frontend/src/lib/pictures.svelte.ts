@@ -39,6 +39,9 @@ export const nameOf = (user: string): string => pictures.names[user] ?? shortUse
 /** "@" and the local part of the player's e-mail. */
 export const usernameOf = (user: string): string => `@${shortUser(user)}`;
 
+/** What an @mention of the player can say: their username, or their nickname without spaces. */
+export const handlesOf = (user: string): string[] => [shortUser(user), nameOf(user).replace(/\s+/g, '')];
+
 /** Two letters for an avatar: the first and last word's initials, or the start of one word or the e-mail. */
 export function initialsOf(user: string): string {
 	return initials(pictures.names[user] ?? '') || [...shortUser(user)].slice(0, 2).join('').toUpperCase();

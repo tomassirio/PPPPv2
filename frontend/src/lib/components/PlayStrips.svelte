@@ -215,8 +215,13 @@
 	}
 	.feed :global(li) {
 		align-items: center;
+		/* no rare-row frame in a 48px strip */
+		margin: 0;
+		padding: 0;
+		border: none;
+		background: none;
 	}
-	.feed :global(li > span) {
+	.feed :global(.body > span:first-child) {
 		min-width: 0;
 		white-space: nowrap;
 		overflow: hidden;

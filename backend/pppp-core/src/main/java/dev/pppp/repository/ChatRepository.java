@@ -140,6 +140,10 @@ public class ChatRepository {
         return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("ratelimit:reaction:" + userId, "1", window));
     }
 
+    public boolean tryAcquireWaveSlot(String userId, String to, Duration window) {
+        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("ratelimit:wave:" + userId + ":" + to, "1", window));
+    }
+
     private static Map<String, List<String>> byReaction(Map<?, ?> userToReaction) {
         Map<String, List<String>> out = new TreeMap<>();
         if (userToReaction == null) return out;

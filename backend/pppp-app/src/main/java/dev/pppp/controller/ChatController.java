@@ -72,6 +72,13 @@ class ChatController {
         chat.cheer(CurrentUser.id(auth), userId, body.reaction());
     }
 
+    /** A wave at a Pib on your screen: a radar ping from you on both screens. */
+    @PostMapping("/wave/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void wave(@PathVariable String userId, Authentication auth) {
+        chat.wave(CurrentUser.id(auth), userId);
+    }
+
     @DeleteMapping("/chat/messages/{id}/reaction")
     Map<String, List<String>> unreact(@PathVariable String id, Authentication auth) {
         return chat.unreact(CurrentUser.id(auth), id);

@@ -58,7 +58,7 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
             Watched w = watched.get(userId);
             if (w == null) return;
             try {
-                w.encoder().offer(new Frame(pixels, json.writeValueAsString(Map.of("ghosts", ghosts.onScreen(userId), "notes", notes.visible(userId), "stains", stains.visible(userId)))));
+                w.encoder().offer(new Frame(pixels, json.writeValueAsString(Map.of("ghosts", ghosts.onScreen(userId), "radar", ghosts.radar(userId), "notes", notes.visible(userId), "stains", stains.visible(userId)))));
             } catch (JsonProcessingException e) {
                 throw new IllegalStateException(e);
             }

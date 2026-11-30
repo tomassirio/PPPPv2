@@ -8,7 +8,8 @@
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import { on, onOpen } from '#lib/events.ts';
 	import { act, left, link, verb, watchLink } from '#lib/link.svelte.ts';
-	import { clubClosed, playerStatus, versionOf, winRate } from '#lib/play.ts';
+	import { clubClosed, normKey, playerStatus, versionOf, winRate } from '#lib/play.ts';
+	import { keys } from '#lib/keys.svelte.ts';
 	import { nameOf } from '#lib/pictures.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 
@@ -64,6 +65,13 @@
 	class="panel"
 	aria-labelledby={headingId}
 	onclose={() => (open = false)}
+	onkeydown={(e) => {
+		// Opened with A next to someone: the B key closes it, as B backs out in the game (a controller's B: /play).
+		if (nearby && !e.repeat && normKey(e.key) === keys.bindings.b) {
+			e.preventDefault();
+			dialog?.close();
+		}
+	}}
 	onpointerdown={(e) => (downOnBackdrop = e.target === dialog)}
 	onclick={(e) => e.target === dialog && downOnBackdrop && dialog.close()}
 >

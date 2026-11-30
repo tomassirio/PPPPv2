@@ -6,9 +6,11 @@ import dev.pppp.exception.RateLimitedException;
 import dev.pppp.model.ChatMessage;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.repository.ChatRepository;
+import dev.pppp.service.game.Ghosts;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,10 +27,12 @@ public class ChatService {
 
     private final ChatRepository repo;
     private final ApplicationEventPublisher events;
+    private final Ghosts ghosts;
 
-    public ChatService(ChatRepository repo, ApplicationEventPublisher events) {
+    public ChatService(ChatRepository repo, ApplicationEventPublisher events, Ghosts ghosts) {
         this.repo = repo;
         this.events = events;
+        this.ghosts = ghosts;
     }
 
     public ChatMessage send(String userId, String displayName, String text) {
@@ -93,10 +97,29 @@ public class ChatService {
     /** A spectator's reaction floating over {@code watched}'s screen on /watch: WATCH_REACTION to everyone, not stored. */
     public void cheer(String userId, String watched, String reaction) {
         if (!REACTIONS.contains(reaction)) throw new IllegalArgumentException("Unknown reaction");
-        if (isMuted(userId)) throw new ForbiddenException("You are muted");
-        if (!repo.tryAcquireReactionSlot(userId, Duration.ofMillis(250))) throw new RateLimitedException("Too many reactions");
+        reactionSlot(userId);
         events.publishEvent(new LiveEvent("WATCH_REACTION",
                 Map.of("user", watched.toLowerCase(java.util.Locale.ROOT), "from", userId, "reaction", reaction)));
+    }
+
+    /**
+     * A wave at a Pib on the sender's screen right now (their ghost): WAVE {user, from} to everyone, not stored. All
+     * screens with the sender in view or on the radar draw rings out of them. Chat's mute; once every 5 s per pair.
+     */
+    public void wave(String userId, String to) {
+        String target = to.toLowerCase(Locale.ROOT);
+        if (target.equals(userId) || ghosts.onScreen(userId).stream().noneMatch(g -> g.user().equals(target))) {
+            throw new IllegalStateException("They are not on your screen");
+        }
+        if (isMuted(userId)) throw new ForbiddenException("You are muted");
+        if (!repo.tryAcquireWaveSlot(userId, target, Duration.ofSeconds(5))) throw new RateLimitedException("You just waved");
+        events.publishEvent(new LiveEvent("WAVE", Map.of("user", target, "from", userId)));
+    }
+
+    /** A reaction anywhere (chat's mute, one per 250 ms): throws when the player may not react now. */
+    public void reactionSlot(String userId) {
+        if (isMuted(userId)) throw new ForbiddenException("You are muted");
+        if (!repo.tryAcquireReactionSlot(userId, Duration.ofMillis(250))) throw new RateLimitedException("Too many reactions");
     }
 
     private Map<String, List<String>> changeReaction(String userId, String id, String reaction) {

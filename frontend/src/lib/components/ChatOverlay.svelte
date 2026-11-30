@@ -1,13 +1,16 @@
 <!-- Phones: new player chat messages float over the bottom of the game screen and fade out. Text only (never
-     HTML). Off on the Chat tab (`hidden`) or when muted from the bezel. Place inside a positioned container. -->
+     HTML). Off on the Chat tab (`hidden`) or when muted from the bezel. Lines that tag `user` (the screen's player,
+     default the signed-in one) are left to MentionPing. Place inside a positioned container. -->
 <script lang="ts">
-	import { nameOf } from '#lib/pictures.svelte.ts';
+	import { handlesOf, nameOf } from '#lib/pictures.svelte.ts';
+	import { session } from '#lib/session.svelte.ts';
 	import { chatOverlay } from '#lib/chatOverlay.svelte.ts';
 	import { nameColor, type ChatMessage } from '#lib/chat/messages.ts';
 	import { on } from '#lib/events.ts';
-	import { isEmote, plainText } from '#lib/chat/bubble.ts';
+	import { isEmote, mentions, plainText } from '#lib/chat/bubble.ts';
 
-	let { hidden = false }: { hidden?: boolean } = $props();
+	let { hidden = false, user }: { hidden?: boolean; user?: string } = $props();
+	const whose = $derived(user ?? session.me?.id);
 
 	const SHOW_MS = 6000;
 	let lines = $state<ChatMessage[]>([]);
@@ -15,6 +18,7 @@
 	$effect(() =>
 		on('CHAT_MESSAGE', (m: ChatMessage) => {
 			if (m.kind !== 'USER' || isEmote(m.text) || hidden || !chatOverlay.on) return; // emotes play over heads only
+			if (whose && m.user !== whose && mentions(m.text, handlesOf(whose))) return; // MentionPing shows it
 			lines = [...lines, m].slice(-3);
 			setTimeout(() => (lines = lines.filter((l) => l.id !== m.id)), SHOW_MS);
 		})

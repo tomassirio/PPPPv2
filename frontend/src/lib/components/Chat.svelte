@@ -1,7 +1,7 @@
 <!-- CONTRACT: self-contained chat panel, no props. Fills its container's height; the play page decides placement. -->
 <script lang="ts">
-	import { nameOf, usernameOf } from '#lib/pictures.svelte.ts';
-	import { EMOTES, FORMATS, handleFor, isEmote, mentionAt, plainText } from '#lib/chat/bubble.ts';
+	import { handlesOf, nameOf, usernameOf } from '#lib/pictures.svelte.ts';
+	import { EMOTES, FORMATS, handleFor, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { onMount, tick } from 'svelte';
@@ -157,6 +157,17 @@
 	// @ suggestions: the players whose nickname or username starts with what follows the @ by the cursor, playing ones
 	// first (the scoreboard's rows, as the bubbles resolve mentions). ↑/↓ move, Tab or Enter picks, Esc closes them.
 	$effect(() => watchBoard());
+	// Touch screens (phones) have no chat key: no "(M)" in the message box.
+	const touch = typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse), (max-width: 760px)').matches;
+	// @mentions in a line: each @handle of a Pib in their name colour, as the bubbles over the game show them; a line
+	// that tags the player is marked (.tagged).
+	const handleUsers = $derived(new Map(board.rows.flatMap((r) => handlesOf(r.userId).map((h) => [h.toLowerCase(), r.userId] as const))));
+	function pieces(text: string): { text: string; user?: string }[] {
+		return plainText(text)
+			.split(/((?<![\p{L}\p{N}])@[\p{L}\p{N}._-]+)/u)
+			.map((p) => ({ text: p, user: p.startsWith('@') ? handleUsers.get(p.slice(1).replace(/[._-]+$/, '').toLowerCase()) : undefined }));
+	}
+	const tagsMe = (m: ChatMessage) => !!session.me && m.user !== session.me.id && mentions(m.text, handlesOf(session.me.id));
 	let cursor = $state(0);
 	let pick = $state(0);
 	let closedAt = $state(-1); // the @ whose suggestions Esc closed
@@ -334,7 +345,7 @@
 		{/if}
 		{#each shown as m (m.id)}
 			{@const system = isSystem(m)}
-			<li class:system class:mine={m.user === session.me?.id}>
+			<li class:system class:mine={m.user === session.me?.id} class:tagged={!system && tagsMe(m)}>
 				<!-- Name, react and time on one line; the message underneath. System lines keep their text on the first line. -->
 				<div class="head">
 					{#if system}<span class="sr-only">System: </span><span class="text grow">{m.text}</span>{:else}<span class="who grow" style:--name={nameColor(m.user)}><Name user={m.user} link /></span>{/if}
@@ -352,7 +363,7 @@
 					{/if}
 					<time class="ts" datetime={new Date(m.at).toISOString()}>{time(m.at)}</time>
 				</div>
-				{#if !system}<p class="text body">{plainText(m.text)}</p>{/if}
+				{#if !system}<p class="text body">{#each pieces(m.text) as p, k (k)}{#if p.user}<b class="at" style:--name={nameColor(p.user)}>{p.text}</b>{:else}{p.text}{/if}{/each}</p>{/if}
 				{#if admin && !system}
 					<span class="mod">
 						<button type="button" onclick={() => del(m)} aria-label="Delete message from {nameOf(m.user)}">Delete</button>
@@ -392,7 +403,7 @@
 			id="chat-input"
 			rows="1"
 			maxlength={MAX}
-			placeholder={keys.bindings.chat ? `Message the group (${keyName(keys.bindings.chat)})` : 'Message the group'}
+			placeholder={keys.bindings.chat && !touch ? `Message the group (${keyName(keys.bindings.chat)})` : 'Message the group'}
 			bind:value={draft}
 			onkeydown={onKey}
 			oninput={track}
@@ -734,6 +745,16 @@
 	.mine {
 		border-left: 2px solid var(--accent-text);
 		padding-left: 8px;
+	}
+	/* A line that tags the player: an accent bar and a light tint. */
+	.tagged {
+		border-left: 3px solid var(--accent);
+		padding-left: 8px;
+		background: color-mix(in oklab, var(--accent) 12%, transparent);
+		border-radius: 0 6px 6px 0;
+	}
+	.at {
+		color: color-mix(in oklab, var(--name, var(--text)), var(--text) var(--name-dim));
 	}
 	.tag {
 		font-size: 11px;

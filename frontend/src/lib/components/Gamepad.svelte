@@ -19,8 +19,10 @@
 	import { controls, setControlsLow } from '#lib/controls.svelte.ts';
 	import { openComposer } from '#lib/notes.svelte.ts';
 
-	// unread: people's chat messages since Chat was last open; a quiet bubble in the corner opens it (onchat).
-	let { talk, unread = 0, onchat }: { talk: () => boolean; unread?: number; onchat?: () => void } = $props();
+	// unread: people's chat messages since Chat was last open (or "@" when one tags the player); a quiet bubble in the
+	// corner opens it (onchat).
+	// onb: B pressed (it still goes to the game, where B does nothing while free in the overworld).
+	let { talk, onb, unread = 0, onchat }: { talk: () => boolean; onb?: () => void; unread?: number | string; onchat?: () => void } = $props();
 
 	// The player's controller shell (colours), remembered in this browser.
 	const shell = $derived(currentShell.value);
@@ -65,6 +67,7 @@
 			releaseAll();
 			return;
 		}
+		if (b === 'b') onb?.();
 		if (b === 'a') {
 			clearTimeout(holdTimer);
 			holdTimer = setTimeout(() => {
@@ -210,7 +213,7 @@
 		<div class="ab">
 			<button type="button" class="round pixel b" class:held={down.has('b')} aria-label="B button" aria-keyshortcuts={shortcut('b')} data-button="b" onpointerdown={(e) => pointerDown(e, 'b')}
 			oncontextmenu={(e) => e.preventDefault()}
-			onclick={(e) => e.detail === 0 && send('b')}
+			onclick={(e) => { if (e.detail === 0) { onb?.(); send('b'); } }}
 				>B</button
 			>
 			<button type="button" class="round pixel" class:held={down.has('a')} aria-label="A button" aria-keyshortcuts={shortcut('a')} data-button="a" onpointerdown={(e) => pointerDown(e, 'a')}
@@ -243,10 +246,10 @@
 	>
 		<svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><path d={controls.low ? 'M6 2l5 8H1z' : 'M6 10L1 2h10z'} /></svg>
 	</button>
-	{#if unread > 0 && onchat}
-		<button type="button" class="chat-note" aria-label="{unread} new chat {unread === 1 ? 'message' : 'messages'}, open Chat" title="New in chat" onclick={onchat}>
+	{#if unread && onchat}
+		<button type="button" class="chat-note" aria-label={unread === '@' ? 'You were mentioned in the chat, open Chat' : `${unread} new chat ${unread === 1 ? 'message' : 'messages'}, open Chat`} title="New in chat" onclick={onchat}>
 			<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>
-			<span>{unread > 9 ? '9+' : unread}</span>
+			<span>{typeof unread === 'number' && unread > 9 ? '9+' : unread}</span>
 		</button>
 	{/if}
 	</div>

@@ -47,6 +47,18 @@ export function watchGame(): () => void {
 	};
 }
 
+/** Each species' Power Rating letter by dex number (GET /game/tiers), loaded once for the cards and the feed. */
+export const tiers = $state<{ list: (string | null)[] }>({ list: [] });
+let tiersAsked = false;
+export function loadTiers() {
+	if (tiersAsked) return;
+	tiersAsked = true;
+	api<(string | null)[]>('GET', '/game/tiers').then(
+		(t) => (tiers.list = t),
+		() => (tiersAsked = false)
+	);
+}
+
 // Holds live state and event subscriptions: hot-swapping it in dev would leave a fresh copy with no listeners
 // while the page keeps the old one, so a change here reloads the page instead.
 import.meta.hot?.accept(() => location.reload());

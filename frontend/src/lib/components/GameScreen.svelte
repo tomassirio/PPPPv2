@@ -7,6 +7,7 @@
 	import Name from '#lib/components/Name.svelte';
 	import GodMessage from '#lib/components/GodMessage.svelte';
 	import ReactionFloats from '#lib/components/ReactionFloats.svelte';
+	import MentionPing from '#lib/components/MentionPing.svelte';
 	import type { Snippet } from 'svelte';
 	import { untrack } from 'svelte';
 	import { backoff, nearbyPlayers, type ScreenPlayer } from '#lib/play.ts';
@@ -92,6 +93,72 @@
 	$effect(() => {
 		if (reading && !reading.mine && !watch) tip('note');
 	});
+	// Radar: other Pibs on the map, off screen but within 20 steps (the server's `radar`, screen pixels past the
+	// edge): every 2.4 s a ring grows out of where they stand until it sweeps past you, so its arc comes in from their
+	// side; they see one out of you the same way. A wave (WAVE {user, from}) sends three rings and a 👋 out of the
+	// sender on every screen that has them in view or on the radar. Rings take the Pib's name colour (nameColor).
+	let radar = $state<ScreenPlayer[]>([]);
+	type Ping = { key: number; user: string; strong: boolean; size: number };
+	let pings = $state<Ping[]>([]);
+	let pingSeq = 0;
+	let wavedBy = $state('');
+	const viewer = $derived(watch ?? session.me?.id);
+	const spotOf = (user: string) => ghosts.find((g) => g.user === user) ?? radar.find((g) => g.user === user);
+	function ping(user: string, strong: boolean, size = 75) {
+		const key = ++pingSeq;
+		pings = [...pings.slice(-19), { key, user, strong, size }];
+		setTimeout(() => (pings = pings.filter((p) => p.key !== key)), strong ? 2400 : 2000);
+	}
+	// A Pib coming into range (radar or screen): a short buzz on phones, the player's own screen only, once per Pib
+	// every 5 minutes (walking in and out of range, or a menu emptying the lists, does not repeat it).
+	const BUZZ_AGAIN_MS = 5 * 60_000;
+	const buzzed = new Map<string, number>();
+	let inRange = new Set<string>();
+	function arrived() {
+		const now = new Set([...ghosts.slice(1), ...radar].map((g) => g.user));
+		const fresh = [...now].filter((u) => !inRange.has(u) && Date.now() - (buzzed.get(u) ?? -Infinity) >= BUZZ_AGAIN_MS);
+		fresh.forEach((u) => buzzed.set(u, Date.now()));
+		if (fresh.length && !watch) navigator.vibrate?.([20, 60, 20]);
+		inRange = now;
+	}
+	// Edge markers: where each radar Pib is, as their name and an arrow on the screen's edge, on the line from you to
+	// them (screen pixels; kept MARGIN_X/MARGIN_Y in so the label fits).
+	const MARGIN_X = 26, MARGIN_Y = 9;
+	const markers = $derived.by(() => {
+		const self = ghosts[0];
+		if (!self) return [];
+		const cx = self.x + 8, cy = self.y + 8;
+		return radar.map((g) => {
+			const dx = g.x + 8 - cx, dy = g.y + 8 - cy;
+			const tx = dx > 0 ? (160 - MARGIN_X - cx) / dx : dx < 0 ? (MARGIN_X - cx) / dx : Infinity;
+			const ty = dy > 0 ? (144 - MARGIN_Y - cy) / dy : dy < 0 ? (MARGIN_Y - cy) / dy : Infinity;
+			const t = Math.min(tx, ty);
+			return { user: g.user, x: cx + dx * t, y: cy + dy * t, angle: (Math.atan2(dy, dx) * 180) / Math.PI, steps: Math.round(Math.max(Math.abs(dx), Math.abs(dy)) / 16) };
+		});
+	});
+	$effect(() => {
+		const t = setInterval(() => {
+			const self = ghosts[0];
+			if (!self) return;
+			// Wide enough to reach a sprite past you: the diameter, in % of the screen's 160 px.
+			for (const g of radar) ping(g.user, false, ((2 * Math.hypot(g.x - self.x, g.y - self.y) + 48) / 160) * 100);
+		}, 2400);
+		return () => clearInterval(t);
+	});
+	$effect(() =>
+		on('WAVE', (e: { user: string; from: string }) => {
+			// Everyone who has the sender on their screen or radar sees it, not only the one waved at.
+			if (e.from !== viewer && !spotOf(e.from)) return;
+			if (pings.some((p) => p.strong && p.user === e.from)) return; // one wave at several Pibs: one set of rings
+			ping(e.from, true);
+			if (e.user === viewer) wavedBy = `${nameOf(e.from)} waved at ${watch ? nameOf(watch) : 'you'}`;
+		})
+	);
+	/** Who a B press waves at: the other Pibs within 3 steps. */
+	export function waveable() {
+		const [self, ...others] = ghosts;
+		return self ? others.filter((g) => Math.max(Math.abs(g.x - self.x), Math.abs(g.y - self.y)) <= 48).map((g) => g.user) : [];
+	}
 	export function nearby() {
 		return nearbyPlayers(ghosts);
 	}
@@ -138,6 +205,8 @@
 			if (nextGhosts !== null) {
 				const m = JSON.parse(nextGhosts);
 				ghosts = m.ghosts ?? [];
+				radar = m.radar ?? [];
+				arrived();
 				notes = m.notes ?? [];
 				stains = m.stains ?? [];
 				ghosts.forEach((g) => needPicture(g.user));
@@ -192,6 +261,7 @@
 			ws.onclose = (e) => {
 				connected = false;
 				ghosts = [];
+				radar = [];
 				notPlaying = !!watch && e.code === 4410;
 				if (watch && e.code === 4404) ended = true;
 				else if (!watch && e.code === 4408) away = true;
@@ -221,6 +291,22 @@
 				<!-- Bloodstains: a red pool where someone lost a battle. -->
 				{#each stains as b (b.id)}
 					<span class="stain-mark" style:left="{((b.x + 8) / 160) * 100}%" style:top="{((b.y + 12) / 144) * 100}%" aria-hidden="true"></span>
+				{/each}
+				{#each markers as k (k.user)}
+					<span class="edge" style:--c={nameColor(k.user)} style:left="{(k.x / 160) * 100}%" style:top="{(k.y / 144) * 100}%" aria-hidden="true"
+						><i style:rotate="{k.angle}deg">➤</i>{nameOf(k.user)} <small>{k.steps}</small></span
+					>
+				{/each}
+				{#each pings as p (p.key)}
+					{@const g = spotOf(p.user)}
+					{#if g}
+						<span class="radar" class:strong={p.strong} style:--c={nameColor(p.user)} style:width="{p.size}%" style:left="{((g.x + 8) / 160) * 100}%" style:top="{((g.y + 8) / 144) * 100}%" aria-hidden="true"
+							><i></i>{#if p.strong}<i></i><i></i>{/if}</span
+						>
+						{#if p.strong}
+							<span class="wave-hand" style:left="{((g.x + 8) / 160) * 100}%" style:top="{(g.y / 144) * 100}%" aria-hidden="true">👋</span>
+						{/if}
+					{/if}
 				{/each}
 				{#each ghosts as g (g.user)}
 					{@const left = `${((g.x + 8) / 160) * 100}%`}
@@ -343,7 +429,9 @@
 			{/if}
 			<GodMessage user={watch ?? session.me?.id} />
 			<ReactionFloats user={watch ?? session.me?.id} />
+			<MentionPing user={watch ?? session.me?.id} />
 			<p class="sr-only" role="status">{overlay ?? ''}</p>
+			<p class="sr-only" role="status">{wavedBy}</p>
 		</div>
 		<div class="strip">
 			<span class="left">
@@ -639,6 +727,140 @@
 	}
 	/* Centred on a player: the chat bubble grows up from their head, the name hangs under their feet. Sizes follow
 	   the screen width. */
+	/* A radar Pib's marker on the screen's edge: their name in their colour, an arrow pointing at them, the steps away. */
+	.edge {
+		position: absolute;
+		translate: -50% -50%;
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		padding: 1px 6px 1px 4px;
+		border: 1px solid var(--c);
+		border-radius: 999px;
+		background: rgb(10 12 14 / 0.6);
+		color: var(--c);
+		font-size: clamp(9px, 3.4cqw, 13px);
+		font-weight: 700;
+		line-height: 1.3;
+		white-space: nowrap;
+		pointer-events: none;
+		transition:
+			left 0.25s linear,
+			top 0.25s linear;
+	}
+	.edge i {
+		font-style: normal;
+		font-size: 0.85em;
+		transition: rotate 0.25s linear;
+	}
+	.edge small {
+		font-size: 0.8em;
+		opacity: 0.75;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.edge,
+		.edge i {
+			transition: none;
+		}
+	}
+	/* Radar rings out of a nearby Pib (faint) or one who waved (three, bold), in their name colour; and the waving hand. */
+	.radar {
+		position: absolute;
+		aspect-ratio: 1;
+		translate: -50% -50%;
+		pointer-events: none;
+	}
+	.radar i {
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		border: 2px solid color-mix(in oklch, var(--c) 75%, transparent);
+		box-shadow:
+			0 0 6px color-mix(in oklch, var(--c) 60%, transparent),
+			inset 0 0 6px color-mix(in oklch, var(--c) 40%, transparent);
+		opacity: 0;
+		animation: radar 2s linear forwards;
+	}
+	.radar.strong i {
+		border: 3px solid var(--c);
+		box-shadow:
+			0 0 8px var(--c),
+			inset 0 0 8px color-mix(in oklch, var(--c) 50%, transparent);
+		animation-duration: 2s;
+		animation-timing-function: ease-out;
+	}
+	.radar.strong i:nth-child(2) {
+		animation-delay: 0.3s;
+	}
+	.radar.strong i:nth-child(3) {
+		animation-delay: 0.6s;
+	}
+	@keyframes radar {
+		0% {
+			scale: 0.1;
+			opacity: 1;
+		}
+		70% {
+			opacity: 0.8;
+		}
+		100% {
+			scale: 1;
+			opacity: 0;
+		}
+	}
+	.wave-hand {
+		position: absolute;
+		translate: -50% -100%;
+		font-size: clamp(14px, 7cqw, 30px);
+		line-height: 1;
+		pointer-events: none;
+		transform-origin: 70% 90%;
+		filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+		animation: wave-hand 2.4s ease-out forwards;
+	}
+	@keyframes wave-hand {
+		0% {
+			opacity: 0;
+		}
+		10% {
+			opacity: 1;
+		}
+		20%,
+		50% {
+			rotate: 20deg;
+		}
+		35%,
+		65% {
+			rotate: -15deg;
+		}
+		80% {
+			rotate: 0deg;
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.radar i {
+			animation-name: radar-still;
+		}
+		.wave-hand {
+			animation-name: radar-still;
+		}
+	}
+	@keyframes radar-still {
+		0%,
+		100% {
+			opacity: 0;
+			scale: 0.9;
+		}
+		30%,
+		70% {
+			opacity: 1;
+			scale: 0.9;
+		}
+	}
 	.tag {
 		position: absolute;
 		display: flex;

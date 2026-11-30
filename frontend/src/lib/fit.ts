@@ -14,10 +14,21 @@ export function fitItems(node: HTMLElement, opts: string | { selector?: string; 
 			if (hiding) i.style.display = 'none';
 		}
 		const kept = keep ? items.find((i) => i.matches(keep)) : undefined;
-		if (!kept || kept.style.display !== 'none') return;
+		if (!kept) return;
+		kept.classList.remove('after-gap');
 		kept.style.display = '';
-		for (let i = items.indexOf(kept) - 1; i >= 0 && kept.getBoundingClientRect().bottom > bottom; i--) {
-			items[i].style.display = 'none';
+		const at = items.indexOf(kept);
+		const fit = () => {
+			for (let i = at - 1; i >= 0 && kept.getBoundingClientRect().bottom > bottom; i--) items[i].style.display = 'none';
+		};
+		fit();
+		// Ranked items (data-rank): "after-gap" on the kept one when the item shown before it is not the place above.
+		if (kept.dataset.rank) {
+			const prev = items.slice(0, at).findLast((i) => i.style.display !== 'none');
+			if (prev && Number(prev.dataset.rank) !== Number(kept.dataset.rank) - 1) {
+				kept.classList.add('after-gap');
+				fit(); // the gap mark takes room too
+			}
 		}
 	};
 	const sizes = new ResizeObserver(run);

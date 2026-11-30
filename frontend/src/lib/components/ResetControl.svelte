@@ -1,6 +1,7 @@
 <!-- The reset button of the player's own Game Boy (POST /api/v1/me/reset): a chip on the bezel strip that asks first,
      inline, since everything not saved in the game is lost; the console boots again from the game's own save. It also
-     pulls a link cable, which is the way out of a link room the partner is gone from. -->
+     pulls a link cable, which is the way out of a link room the partner is gone from. On phones the question floats
+     over the bottom of the screen instead (no room on the strip). -->
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.ts';
 	import { link } from '#lib/link.svelte.ts';
@@ -75,6 +76,33 @@
 		font: 600 11px var(--body-font);
 		padding: 0 4px;
 		white-space: nowrap;
+	}
+	/* Phones: no room on the strip, so the question floats as a bar over the bottom of the screen (the nearest
+	   positioned box is /play's screen slot), its text free to wrap. */
+	@media (max-width: 760px) {
+		.choices {
+			position: absolute;
+			left: 8px;
+			right: 8px;
+			bottom: 44px;
+			z-index: 5;
+			justify-content: flex-end;
+			gap: 6px;
+			padding: 8px;
+			border: 1px solid rgba(255, 255, 255, 0.15);
+			border-radius: 8px;
+			background: #2b2f34;
+			box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+		}
+		.q {
+			flex: 1;
+			white-space: normal;
+			font-size: 12px;
+		}
+		.choices button {
+			height: 30px;
+			padding: 0 12px;
+		}
 	}
 	@keyframes grow {
 		from {

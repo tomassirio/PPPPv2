@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -23,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.TestRedis;
 import dev.pppp.realtime.EventPublisher;
+import dev.pppp.service.game.Ghosts;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +51,7 @@ class ChatApiTest {
     @Autowired AllowlistService allowlist;
     @Autowired ObjectMapper json;
     @MockitoSpyBean EventPublisher events;
+    @MockitoSpyBean Ghosts ghosts;
 
     @BeforeEach
     void clean() {
@@ -200,6 +203,20 @@ class ChatApiTest {
         cheer("wow").andExpect(status().isTooManyRequests());
         Thread.sleep(300);
         cheer("😀").andExpect(status().isBadRequest());
+    }
+
+    ResultActions wave(String from, String to) throws Exception {
+        return mvc.perform(post("/api/v1/wave/" + to).with(user(from).roles("PLAYER")).with(csrf()));
+    }
+
+    @Test
+    void waveOnlyAtSomeoneOnScreenOncePer5s() throws Exception {
+        wave("a@y.z", "b@y.z").andExpect(status().isConflict()); // nobody on a's screen
+        doReturn(List.of(new Ghosts.OnScreen("a@y.z", 64, 60), new Ghosts.OnScreen("b@y.z", 80, 60))).when(ghosts).onScreen("a@y.z");
+        wave("a@y.z", "a@y.z").andExpect(status().isConflict()); // not at yourself
+        wave("a@y.z", "B@y.z").andExpect(status().isNoContent());
+        verify(events).publish("WAVE", Map.of("user", "b@y.z", "from", "a@y.z"));
+        wave("a@y.z", "b@y.z").andExpect(status().isTooManyRequests());
     }
 
     @Test

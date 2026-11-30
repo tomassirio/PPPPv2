@@ -171,7 +171,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   of the width or a flick switches, else it springs back; not
   from the screen, the pad's buttons, text fields or sideways scrollers). The Link cable card fills its panel on
   phones (record as stat tiles, Trade/Battle tiles with a hint); "Nobody is waiting" is an empty state on every size.
-  Chat bubbles show any of the 251 Pokémon names as its sprite (names from `/notes/words`). Chat: only admins see system lines and emotes (the lone swaps: ok, gg, <3, :youlost: ...) in the list (and the
+  Chat bubbles show any of the 251 Pokémon names as its sprite (names from `/notes/words`). @mentions (`handlesOf`:
+  username or nickname without spaces): the chat list colours each @name (`nameColor`) and marks lines that tag you
+  (`.tagged`); while one is unread every chat badge (tabs, burger, the pad's bubble) shows "@" instead of the count;
+  the one tagged gets `MentionPing` (a quiet line at the top of their screen, "X tagged you", 5 s; the chat overlay skips those lines; phones buzz), not a card. Chat: only admins see system lines and emotes (the lone swaps: ok, gg, <3, :youlost: ...) in the list (and the
   System / Emotes switches); formatted lines show with their markers taken out (`plainText`). The "Aa" button by the
   message box opens the formats and emotes (`FORMATS`, `EMOTES` in chat/bubble.ts; :youlost: kept a secret), click to insert.
   New chat from others while Chat is closed: a small bubble with the count in the controller's bottom-left corner
@@ -318,6 +321,26 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   and every other running console via /ws/watch, with the chat. Presence: the browser sends "alive" every 25 s on
   /ws/events; `EventPublisher` drops a socket silent 90 s (a sleeping phone). Online but console paused shows "Idle" (yellow) in the top bar list and admin People. Controllers: Gamepad API read per frame in `Gamepad.svelte` (`padButtons` in play.ts; default right/top face = A, bottom/left = B, Back/Start, d-pad, left stick, RB = Fast); Settings' Controller section (`ControllerSettings`) rebinds by pressing, per browser (`pad.svelte.ts`, localStorage `pppp.padmap`). Konami: a click within 800 ms of the code
   doesn't skip (a phone's A tap clicked the curtains).
+- Done: radar and waves. `Ghosts.radar`: the players on your map off screen but within 20 steps (screen pixels past
+  the edge), sent as `radar` beside `ghosts` on /ws/screen and /ws/watch; GameScreen grows a faint cyan ring out of
+  each every 2.4 s until it passes you, so its arc comes in from their side, and an edge marker (name, arrow toward them, steps away)
+  sits on the screen's edge on the line to them. A Pib newly on the radar or screen buzzes a phone
+  (`navigator.vibrate`, own screen only, once per Pib per 5 min). B within 3 steps of other Pibs
+  (`GameScreen.waveable`, Gamepad `wave`; B still reaches the game) waves at them: `POST /api/v1/wave/{userId}`
+  (`ChatService.wave`: 409 unless they are on the sender's screen, `Ghosts.onScreen`; chat's mute; once per 5 s
+  per pair, `ratelimit:wave:{from}:{to}`; not stored) sends `WAVE` {user, from} to everyone; every screen with the
+  sender in view or on its radar (and anyone watching one) draws three rings and a 👋 out of the sender. Rings take
+  the Pib's `nameColor`. The B key also closes LinkFinder's nearby list (keys inside dialogs never reach the pad).
+- Done: a fresher activity feed. `Activity` folds one Pib's catches or sightings in a row (10 min) into one row
+  (`groupFeed`, `listNames`), tiers each row (`entryRarity`: catches the Pokémon's Power Rating from the shared
+  `tiers` in game.svelte.ts, else `tierOf`; rare+ get an edge and wash, legendary a sparkle), shows points as a chip;
+  with `full` (the Activity panel) filter chips (`FEED_FILTERS`), day breaks (`dayLabel`) and reactions: the chat's
+  six faces, `POST /api/v1/activity/reactions` {id, reaction} (`FeedReactions`: id = "at|user|type|detail",
+  `feedId` in the browser; only the newest 100 entries; not your own; the same again takes it back; chat's mute and
+  250 ms slot, `ChatService.reactionSlot`), Redis hash `pibs:feed:reactions:{id}` (user -> face, 30 days),
+  `GET /api/v1/activity/reactions` (id -> face -> users), live `FEED_REACTION` {id, reactions}. The Scoreboard tab
+  lost its Latest list; on phones Activity, Scoreboard and Chat are cards with headings. `fitItems` marks the kept
+  row `after-gap` (a "⋮") when the row shown above it is not the place above (`data-rank`).
 - Done: changelog. `CHANGELOG` in `frontend/src/lib/changelog.svelte.ts` (hand-written, players' words, newest first,
   keyed by the release number the deploy will give: next patch of the latest `v*` tag). The account menu's version
   line opens `Changelog.svelte` and shows "New" until this browser saw the newest entry (localStorage
