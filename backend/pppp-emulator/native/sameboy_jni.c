@@ -286,6 +286,16 @@ JNIEXPORT jbyteArray JNICALL Java_dev_pppp_emulator_SameBoy_battery(JNIEnv *env,
     return out;
 }
 
+/** The cartridge RAM alone (no RTC): what the game saved. NULL when the cartridge has none. */
+JNIEXPORT jbyteArray JNICALL Java_dev_pppp_emulator_SameBoy_cartRam(JNIEnv *env, jclass cls, jlong h) {
+    size_t size = 0;
+    void *ram = GB_get_direct_access(of(h)->gb, GB_DIRECT_ACCESS_CART_RAM, &size, NULL);
+    if (!ram || size == 0) return NULL;
+    jbyteArray out = (*env)->NewByteArray(env, (jsize) size);
+    (*env)->SetByteArrayRegion(env, out, 0, (jsize) size, (const jbyte *) ram);
+    return out;
+}
+
 JNIEXPORT jbyteArray JNICALL Java_dev_pppp_emulator_SameBoy_saveState(JNIEnv *env, jclass cls, jlong h) {
     GB_gameboy_t *gb = of(h)->gb;
     size_t size = GB_get_save_state_size(gb);

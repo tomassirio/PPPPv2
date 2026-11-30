@@ -225,7 +225,8 @@ class PlayerApiTest {
         mvc.perform(post("/api/v1/me/prayers").with(PIB).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Please, a Rare Candy\"}"))
                 .andExpect(status().isNoContent());
         mvc.perform(post("/api/v1/me/prayers").with(PIB).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Again\"}"))
-                .andExpect(status().isTooManyRequests());
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("God is listening… try again in 10 min"));
         mvc.perform(get("/api/v1/admin/players/pib@x.y/prayers").with(PIB)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/admin/players/PIB@x.y/prayers").with(ADMIN))
                 .andExpect(status().isOk())

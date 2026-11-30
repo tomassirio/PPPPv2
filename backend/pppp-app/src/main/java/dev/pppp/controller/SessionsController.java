@@ -1,10 +1,12 @@
 package dev.pppp.controller;
 
+import dev.pppp.repository.CartridgeRepository;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.PlayerSessionsService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -37,6 +39,19 @@ public class SessionsController {
     @PostMapping("/{userId}/close")
     public ResponseEntity<Void> close(@PathVariable String userId, Authentication auth) {
         sessions.close(CurrentUser.id(auth), userId.toLowerCase(Locale.ROOT));
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Their save history, newest first: {stamp, at}. */
+    @GetMapping("/{userId}/history")
+    public List<CartridgeRepository.Snapshot> history(@PathVariable String userId) {
+        return sessions.history(userId.toLowerCase(Locale.ROOT));
+    }
+
+    /** Closes their console and puts that copy back; 404 for no such copy, 409 when the console would not close. */
+    @PostMapping("/{userId}/history/{stamp}/restore")
+    public ResponseEntity<Void> restore(@PathVariable String userId, @PathVariable String stamp, Authentication auth) {
+        sessions.restore(CurrentUser.id(auth), userId.toLowerCase(Locale.ROOT), stamp);
         return ResponseEntity.noContent().build();
     }
 

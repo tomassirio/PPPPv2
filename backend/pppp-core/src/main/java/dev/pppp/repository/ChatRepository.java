@@ -149,6 +149,12 @@ public class ChatRepository {
         return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("ratelimit:pray:" + userId, "1", window));
     }
 
+    /** How long until the player may pray again (zero when they may). */
+    public Duration prayWait(String userId) {
+        Long ms = redis.getExpire("ratelimit:pray:" + userId, java.util.concurrent.TimeUnit.MILLISECONDS);
+        return ms == null || ms < 0 ? Duration.ZERO : Duration.ofMillis(ms);
+    }
+
     /** Keeps a prayer as "at|text" in pibs:prayers:{userId}, newest first: the last {@code keep}, for {@code ttl}. */
     public void pray(String userId, long at, String text, int keep, Duration ttl) {
         String key = "pibs:prayers:" + userId;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
+	import PrayerAlerts from '#lib/components/admin/PrayerAlerts.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -17,3 +18,4 @@
 </svelte:head>
 
 {@render children()}
+<PrayerAlerts />

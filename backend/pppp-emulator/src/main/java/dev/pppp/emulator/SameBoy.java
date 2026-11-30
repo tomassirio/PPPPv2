@@ -100,6 +100,9 @@ final class SameBoy {
     /** The cartridge's save RAM (and clock), or null when it has none. */
     static native byte[] battery(long h);
 
+    /** The cartridge RAM alone (no RTC); null when the cartridge has none. */
+    static native byte[] cartRam(long h);
+
     static native byte[] saveState(long h);
 
     /** 0 when loaded: SameBoy's own states or BESS (as Coffee GB wrote them). */

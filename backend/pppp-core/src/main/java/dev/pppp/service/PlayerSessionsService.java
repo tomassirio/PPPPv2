@@ -6,6 +6,7 @@ import dev.pppp.repository.PlayerRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 /**
@@ -54,6 +55,26 @@ public class PlayerSessionsService {
             throw new IllegalStateException("Could not close it: its state could not be saved, or the player just came back");
         }
         chat.postAdmin(adminId + " closed the Game Boy of " + userId);
+    }
+
+    /** The player's save history (PlayerConsoles.snapshot), newest first; empty without a game. */
+    public List<CartridgeRepository.Snapshot> history(String userId) {
+        String game = players.game(userId);
+        return game == null ? List.of() : files.history(userId, game);
+    }
+
+    /**
+     * Closes the player's console (if in memory) and puts that history copy back; what it replaces goes to the history
+     * first. NotFoundException for no such copy, IllegalStateException when the console would not close.
+     */
+    public void restore(String adminId, String userId, String stamp) {
+        String game = players.game(userId);
+        if (game == null) throw new NotFoundException("No game for " + userId);
+        if (consoles.running().contains(userId) && !consoles.close(userId))
+            throw new IllegalStateException("Could not close their Game Boy: its state could not be saved, or they just came back");
+        // ponytail: a player opening /play between the close and the copy boots the old files; reopen fixes it.
+        if (!files.restore(userId, game, stamp, PlayerConsoles.HISTORY)) throw new NotFoundException("No such copy: " + stamp);
+        chat.postAdmin(adminId + " restored the Game Boy of " + userId + " to " + stamp + " UTC");
     }
 
     /** The player's in-game save file. NotFoundException without a game or before their first save. */

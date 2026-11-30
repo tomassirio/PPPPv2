@@ -65,6 +65,34 @@ class EmulatorHostTest {
         assertThat(host.status().power()).isEqualTo(EmulatorHost.Power.OFF);
     }
 
+    /**
+     * The server died after the game saved again (the .sav is newer than the parked state): resuming that state would
+     * bring back its older save RAM and write it over the .sav, so the newer save wins and the state is not loaded.
+     */
+    @Test
+    void aStateOlderThanTheBatterySaveIsNotResumed() throws Exception {
+        Path sav = dir.resolve("test.sav");
+        host.insert("test", TestRom.write(dir), sav);
+        host.powerOn();
+        host.setSpeed(4.0);
+        host.press(Button.WAIT, 30, 0);
+        host.press(Button.A, 6, 6);
+        byte[] parked = host.saveState();
+        host.flushBattery();
+        assertThat(host.loadStateIfCurrent(parked)).as("the same save RAM: resumed").isTrue();
+
+        host.press(Button.A, 6, 6); // the game saves again (the counter in cartridge RAM)
+        int saved = host.readByte(0xA000);
+        host.powerOff(); // the newer .sav on disk; the parked state is older (a crash never parked again)
+
+        host.powerOn();
+        assertThat(host.loadStateIfCurrent(parked)).isFalse();
+        host.press(Button.WAIT, 30, 0);
+        assertThat(host.readByte(0xA000)).as("still the newer save").isEqualTo(saved);
+        host.powerOff();
+        assertThat(Files.readAllBytes(sav)[0] & 0xFF).isEqualTo(saved);
+    }
+
     @Test
     void pressSaveStateAndBattery() throws Exception {
         Path sav = dir.resolve("test.sav");
