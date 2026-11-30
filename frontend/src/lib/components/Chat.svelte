@@ -112,7 +112,7 @@
 		const newest = messages.at(-1)?.id.split('-')[0] ?? `${m.at}`;
 		return add([{ ...m, id: `${newest}-${900_000_000 + ++localSeq}`, name: '' }]);
 	}
-	const isPrivate = (m: ChatMessage) => m.kind === 'LOCAL';
+	const isPrivate = (m: ChatMessage) => m.kind === 'LOCAL' || m.kind === 'HELP';
 	// The Aa panel's command list (GET /chat/commands: admins see theirs too).
 	let commandList = $state<Command[]>([]);
 	onMount(() => {
@@ -219,6 +219,14 @@
 		error = note = '';
 		// A command (lib/chat/commands.ts): what everyone sees comes back as CHAT_MESSAGE; an answer only for you
 		// shows here as an "Only you" line.
+		if (/^\/help\s*$/i.test(text)) {
+			// The commands as a list you can click (the server would answer in plain text).
+			draft = '';
+			sending = false;
+			stick = true;
+			await local({ user: session.me?.id ?? '', text: '', kind: 'HELP', at: Date.now() });
+			return;
+		}
 		if (text.startsWith('/')) {
 			try {
 				const reply = await runCommand(text);
@@ -379,7 +387,15 @@
 						<span class="who grow">Only you</span>
 						<time class="ts" datetime={new Date(m.at).toISOString()}>{time(m.at)}</time>
 					</div>
-					<p class="text body">{m.text}</p>
+					{#if m.kind === 'HELP'}
+						<ul class="help-list" aria-label="Commands">
+							{#each commandList as c (c.usage)}
+								<li><button type="button" onclick={() => insert(`${c.usage.split(' ')[0]} `, true)}><code>{c.usage}</code><span>{c.about}</span></button></li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="text body">{m.text}</p>
+					{/if}
 				</li>
 			{:else}
 			<li class:system class:mine={m.user === session.me?.id} class:tagged={!system && tagsMe(m)}>
@@ -845,6 +861,40 @@
 	}
 	.private .text {
 		font-size: 13px;
+		color: var(--muted);
+	}
+	/* /help: one command a row, click one to start typing it. */
+	.help-list {
+		margin: 4px 0 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: 2px;
+	}
+	.help-list button {
+		display: flex;
+		flex-direction: column; /* the command over what it does: the chat column is narrow */
+		gap: 1px;
+		align-items: flex-start;
+		width: 100%;
+		padding: 4px 6px;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--text);
+		font-size: 13px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.help-list button:hover,
+	.help-list button:focus-visible {
+		background: color-mix(in srgb, var(--text) 10%, transparent);
+	}
+	.help-list code {
+		flex: none;
+		color: var(--accent-text);
+	}
+	.help-list span {
 		color: var(--muted);
 	}
 	/* An admin's /announce stands out. */

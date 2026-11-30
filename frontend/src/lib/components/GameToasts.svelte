@@ -16,8 +16,11 @@
 	import RarityBall from '#lib/components/RarityBall.svelte';
 	import { tip } from '#lib/tour.svelte.ts';
 	import { giftArt } from '#lib/daily.svelte.ts';
+	import { commandLine } from '#lib/chat/bubble.ts';
+	import type { ChatMessage } from '#lib/chat/messages.ts';
 
 	const SHOW_MS = 4200;
+	const showMs = (e: { type: string }) => (e.type === 'ANNOUNCE' ? 8000 : SHOW_MS); // time to read a sentence
 	const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	let queue = $state<(ScoreEvent & { src?: string })[]>([]);
@@ -75,12 +78,21 @@
 			queue = [...queue, { user: f.user, type: 'FIRST', detail: f.species, points: 0, at: Date.now() }].slice(-5);
 		})
 	);
+	// An admin's /announce: a card on everyone's screen (its line in the chat too).
+	$effect(() =>
+		on('CHAT_MESSAGE', (m: ChatMessage) => {
+			const c = m.kind === 'USER' ? commandLine(m.text) : null;
+			if (c?.kind !== 'announce') return;
+			queue = [...queue, { user: m.user, type: 'ANNOUNCE', detail: c.text.replace(/^📣 /, ''), points: 0, at: Date.now() }].slice(-5);
+			if (mine) navigator.vibrate?.([30, 40, 30]);
+		})
+	);
 	$effect(() => {
 		if (current && mine) tip('toast');
 	});
 	$effect(() => {
 		if (!current || held) return; // a finger (or mouse) on the card holds it
-		const t = setTimeout(() => (queue = queue.slice(1)), SHOW_MS);
+		const t = setTimeout(() => (queue = queue.slice(1)), showMs(current));
 		return () => clearTimeout(t);
 	});
 
@@ -127,7 +139,8 @@
 		GIFT: 'Mystery Gift!',
 		WONDER: 'Wonder Trade',
 		STAIN: 'Bloodstain',
-		FIRST: 'First Pib to catch it!'
+		FIRST: 'First Pib to catch it!',
+		ANNOUNCE: 'Announcement'
 	};
 	// The card's main line: the thing itself, not a sentence about "You".
 	function line(e: ScoreEvent): string {
@@ -166,7 +179,7 @@
 	// their points' (tierOf).
 	$effect(loadTiers);
 	const tier = (e: ScoreEvent): Rarity =>
-		e.type === 'FIRST' ? 'epic' : e.type === 'WONDER' ? 'rare' : e.type === 'STAIN' ? 'uncommon' : entryRarity(e, game.summary?.collection.names ?? [], tiers.list);
+		e.type === 'FIRST' || e.type === 'ANNOUNCE' ? 'epic' : e.type === 'WONDER' ? 'rare' : e.type === 'STAIN' ? 'uncommon' : entryRarity(e, game.summary?.collection.names ?? [], tiers.list);
 	const loud = (e: ScoreEvent) => tier(e) === 'epic' || tier(e) === 'legendary';
 	let broken = $state(false);
 	$effect(() => {
@@ -183,7 +196,7 @@
 				class="toast {tier(current)}"
 				class:loud={loud(current)}
 				class:held
-				style:--show="{SHOW_MS}ms"
+				style:--show="{showMs(current)}ms"
 				style:translate="{dx}px {dy}px"
 				style:opacity={1 - Math.min(0.6, (Math.abs(dx) + Math.abs(dy)) / 300)}
 				in:fly={{ y: -24, duration: still ? 0 : 420, easing: backOut }}
@@ -198,6 +211,8 @@
 				<span class="art" aria-hidden="true">
 					{#if current.type === 'GIFT' && !src}
 						<span class="gift">🎁</span>
+					{:else if current.type === 'ANNOUNCE'}
+						<span class="gift">📣</span>
 					{:else if src && !broken}
 						<img {src} alt="" onerror={() => (broken = true)} />
 					{:else}

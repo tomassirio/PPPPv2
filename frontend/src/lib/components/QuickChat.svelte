@@ -3,7 +3,7 @@
      the keys go back to the game. Text only. -->
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.ts';
-	import { runCommand } from '#lib/chat/commands.ts';
+	import { commands, runCommand, type Command } from '#lib/chat/commands.ts';
 	import { mentionAt } from '#lib/chat/bubble.ts';
 	import { suggest } from '#lib/chat/suggest.ts';
 	import { watchBoard } from '#lib/board.svelte.ts';
@@ -15,6 +15,7 @@
 	let draft = $state('');
 	let error = $state('');
 	let reply = $state('');
+	let help = $state<Command[]>([]); // /help: the commands, click one to start typing it
 	let sending = $state(false);
 
 	// @ suggestions, as in Chat: ↑/↓ move, Tab or Enter picks, Esc closes them (a second Esc closes the box).
@@ -54,6 +55,7 @@
 
 	export function open() {
 		error = reply = '';
+		help = [];
 		dialog?.showModal();
 	}
 
@@ -61,8 +63,14 @@
 		e.preventDefault();
 		const text = draft.trim();
 		if (!text || sending) return;
-		sending = true;
 		error = reply = '';
+		help = [];
+		if (/^\/help\s*$/i.test(text)) {
+			help = await commands();
+			draft = '';
+			return;
+		}
+		sending = true;
 		try {
 			if (text.startsWith('/')) reply = (await runCommand(text)) ?? '';
 			else await api('POST', '/chat/messages', { text });
@@ -116,6 +124,15 @@
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if reply}<p class="reply" role="status">{reply}</p>{/if}
+	{#if help.length}
+		<ul class="help" aria-label="Commands">
+			{#each help as c (c.usage)}
+				<li>
+					<button type="button" onclick={() => ((draft = `${c.usage.split(' ')[0]} `), (help = []), input?.focus())}><code>{c.usage}</code><span>{c.about}</span></button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 </dialog>
 
 <style>
@@ -206,6 +223,36 @@
 		margin-left: auto;
 		color: var(--muted);
 		font-size: 12px;
+	}
+	.help {
+		margin: 6px 0 2px;
+		padding: 0;
+		list-style: none;
+	}
+	.help button {
+		display: flex;
+		gap: 10px;
+		align-items: baseline;
+		width: 100%;
+		padding: 5px 12px;
+		border: 0;
+		border-radius: 14px;
+		background: transparent;
+		color: var(--text);
+		font-size: 13px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.help button:hover,
+	.help button:focus-visible {
+		background: color-mix(in srgb, var(--text) 10%, transparent);
+	}
+	.help code {
+		flex: none;
+		color: var(--accent-text);
+	}
+	.help span {
+		color: var(--muted);
 	}
 	.reply {
 		margin: 6px 12px 4px;

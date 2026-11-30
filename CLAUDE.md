@@ -52,8 +52,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   /pray (its own `POST /api/v1/me/prayers`, `runCommand` in chat/commands.ts). Admins: /god (`GodMessages`, shared
   with the admin player page), /gift @name|everyone <gift> [n] (no confirm for everyone), /mute @name [10m|1h|1d],
   /unmute, /announce (stored as the admin's own line "/announce x": plain chat refuses "/" lines, so only the server
-  writes them; drawn highlighted, `commandLine` / `spoken` in chat/bubble.ts). @name = username or shown name without
-  spaces. The M box suggests @names as Chat does (`suggest` in chat/suggest.ts).
+  writes them; drawn highlighted, `commandLine` / `spoken` in chat/bubble.ts; every screen's GameToasts shows it as an
+  "Announcement" card for 8 s). /help: the commands as a clickable list (a HELP line in Chat, a list in the M box; the
+  server answers it in plain text too). @name = username or shown name without spaces. The M box suggests @names as Chat does (`suggest` in chat/suggest.ts).
 - Done: lobby and link sessions. `LinkService` (core): ready to TRADE/BATTLE in Redis hash `pibs:lobby`, challenges
   (60 s) and sessions (no time cap; a player with no tab open for 60 s leaves, via `LinkService.presence` = EventPublisher.isOnline) in memory, `PlayerConsoles.link/unlink`. REST under `/api/v1/link`; events
   `LOBBY_CHANGED`, `LINK_CHALLENGE`, `LINK_SESSION` (to everyone, with user ids). Panel: `LinkPanel.svelte`.

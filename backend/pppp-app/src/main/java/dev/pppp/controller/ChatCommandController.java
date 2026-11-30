@@ -38,6 +38,7 @@ public class ChatCommandController {
     static final List<Command> COMMANDS = List.of(
             new Command("/dance", "Your trainer spins in place", false),
             new Command("/pray <text>", "Pray to god. God may answer", false),
+            new Command("/help", "These commands", false),
             new Command("/god @name <text>", "A god message on their screen", true),
             new Command("/gift @name|everyone <gift> [n]", "A Mystery Gift (ids as in the gift picker)", true),
             new Command("/mute @name [10m|1h|1d]", "Mute them in chat (1 hour unless you say); /unmute @name", true),
@@ -84,6 +85,7 @@ public class ChatCommandController {
             throw new ForbiddenException("/" + name + " is for admins");
         }
         return switch (name) {
+            case "help" -> new Reply(String.join("\n", list(auth).stream().map(c -> c.usage() + "  " + c.about()).toList()));
             case "dance" -> {
                 dance.dance(me);
                 yield new Reply(null);

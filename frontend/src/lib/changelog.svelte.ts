@@ -10,6 +10,8 @@ export const CHANGELOG: Release[] = [
 		date: '2026-11-30',
 		items: [
 			'/dance in the chat: your trainer spins in place, and everyone around sees it. Stand still in the open to dance.',
+			'/help lists the commands; click one to start typing it.',
+			'Announcements from the admins pop up on everyone\'s screen.',
 			'The M box suggests names after @, like the chat does.'
 		]
 	},
