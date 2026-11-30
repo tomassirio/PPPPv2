@@ -1,7 +1,6 @@
-// Chat commands: text starting with "/" (typed in Chat or the M box) goes to the server (POST /chat/commands), which
-// writes the lines everyone sees (/me, /roll, /flip, /announce: see commandLine) or acts (whisper, challenge, gg,
-// admin tools) and may answer only you ({reply}). /pray keeps its own endpoint: past one per 10 minutes it is lost in
-// the void, silently.
+// Chat commands: text starting with "/" (typed in Chat or the M box) goes to the server (POST /chat/commands): /dance,
+// and the admins' tools (/announce writes a line everyone sees: see commandLine); it may answer only you ({reply}).
+// /pray keeps its own endpoint: past one per 10 minutes it is lost in the void, silently.
 import { api, ApiError } from '../api';
 
 export type Command = { usage: string; about: string; admin: boolean };
@@ -28,6 +27,3 @@ export function commands(): Promise<Command[]> {
 	listed ??= api<Command[]>('GET', '/chat/commands').catch(() => ((listed = null), []));
 	return listed;
 }
-
-/** A WHISPER event: only its two players get it. */
-export type Whisper = { from: string; to: string; text: string; at: number };

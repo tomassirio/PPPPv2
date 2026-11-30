@@ -9,8 +9,8 @@ export const CHANGELOG: Release[] = [
 		version: '2.2.20',
 		date: '2026-11-30',
 		items: [
-			'Chat commands (the Aa button lists them): /me to act, /roll or /roll d20 and /flip for everyone to see, /whisper @name for a private word, /gg @name to cheer someone on, /challenge @name battle (or trade).',
-			'Ask the chat: /where @name, /dex Pikachu (who saw and caught it first), /rank, /help. The answers only you see.'
+			'/dance in the chat: your trainer spins in place, and everyone around sees it. Stand still in the open to dance.',
+			'The M box suggests names after @, like the chat does.'
 		]
 	},
 	{

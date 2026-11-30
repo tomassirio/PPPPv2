@@ -4,12 +4,53 @@
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.ts';
 	import { runCommand } from '#lib/chat/commands.ts';
+	import { mentionAt } from '#lib/chat/bubble.ts';
+	import { suggest } from '#lib/chat/suggest.ts';
+	import { watchBoard } from '#lib/board.svelte.ts';
+	import { nameOf } from '#lib/pictures.svelte.ts';
+	import { session } from '#lib/session.svelte.ts';
+	import { tick } from 'svelte';
 
 	let dialog = $state<HTMLDialogElement>();
 	let draft = $state('');
 	let error = $state('');
 	let reply = $state('');
 	let sending = $state(false);
+
+	// @ suggestions, as in Chat: ↑/↓ move, Tab or Enter picks, Esc closes them (a second Esc closes the box).
+	$effect(() => watchBoard());
+	let input = $state<HTMLInputElement>();
+	let cursor = $state(0);
+	let pick = $state(0);
+	let closedAt = $state(-1);
+	const at = $derived(mentionAt(draft, cursor));
+	const suggestions = $derived(!at || at.start === closedAt ? [] : suggest(at.query, session.me?.id));
+	$effect(() => {
+		void at?.start;
+		pick = 0;
+	});
+	const track = () => (cursor = input?.selectionStart ?? draft.length);
+	function choose(handle: string) {
+		if (!at) return;
+		const before = `${draft.slice(0, at.start)}@${handle} `;
+		draft = before + draft.slice(cursor).replace(/^\S*\s?/, '');
+		cursor = before.length;
+		tick().then(() => input?.setSelectionRange(before.length, before.length));
+	}
+	function onkeydown(e: KeyboardEvent) {
+		if (!suggestions.length || e.isComposing) return;
+		const n = suggestions.length;
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			pick = (pick + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+		} else if (e.key === 'Tab' || e.key === 'Enter') {
+			e.preventDefault();
+			choose(suggestions[pick].handle);
+		} else if (e.key === 'Escape') {
+			e.preventDefault(); // the list closes, not the box
+			closedAt = at!.start;
+		}
+	}
 
 	export function open() {
 		error = reply = '';
@@ -39,9 +80,40 @@
 <dialog bind:this={dialog} class="quick" aria-label="Write a message" onclick={(e) => e.target === dialog && dialog?.close()}>
 	<form onsubmit={send}>
 		<label class="sr-only" for="quick-input">Message</label>
-		<input id="quick-input" bind:value={draft} maxlength="300" placeholder="Message the group" autocomplete="off" readonly={sending} />
+		<input
+			id="quick-input"
+			bind:this={input}
+			bind:value={draft}
+			maxlength="300"
+			placeholder="Message the group"
+			autocomplete="off"
+			readonly={sending}
+			role="combobox"
+			aria-autocomplete="list"
+			aria-expanded={suggestions.length > 0}
+			aria-controls="quick-mentions"
+			aria-activedescendant={suggestions.length ? `quick-mention-${pick}` : undefined}
+			{onkeydown}
+			oninput={track}
+			onkeyup={track}
+			onclick={track}
+		/>
 		<button class="send" disabled={sending || !draft.trim()}>Send</button>
 	</form>
+	{#if suggestions.length}
+		<ul id="quick-mentions" class="mentions" role="listbox" aria-label="Mention">
+			{#each suggestions as s, i (s.id)}
+				<li id="quick-mention-{i}" role="option" aria-selected={i === pick}>
+					<!-- mousedown: the box keeps focus (and the cursor) -->
+					<button type="button" tabindex="-1" onmousedown={(e) => e.preventDefault()} onclick={() => choose(s.handle)}>
+						<span class="dot" class:on={s.online} aria-hidden="true"></span>
+						<span class="who">{nameOf(s.id)}</span>
+						<span class="handle">@{s.handle}</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if reply}<p class="reply" role="status">{reply}</p>{/if}
 </dialog>
@@ -95,6 +167,45 @@
 	.send:focus-visible {
 		outline: 2px solid var(--accent-text);
 		outline-offset: 2px;
+	}
+	.mentions {
+		margin: 6px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.mentions button {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 6px 12px;
+		border: 0;
+		border-radius: 14px;
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: 14px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.mentions [aria-selected='true'] button,
+	.mentions button:hover {
+		background: color-mix(in srgb, var(--text) 10%, transparent);
+	}
+	.mentions .dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		flex: none;
+		background: var(--muted);
+	}
+	.mentions .dot.on {
+		background: #4cc26a;
+	}
+	.mentions .handle {
+		margin-left: auto;
+		color: var(--muted);
+		font-size: 12px;
 	}
 	.reply {
 		margin: 6px 12px 4px;

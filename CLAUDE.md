@@ -46,15 +46,14 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   screen in gold (no chat notice; a 429 just empties the box). Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
   live from PRAYER), Answer focuses the reply box. Not answering is fine.
 - Done: chat commands. Text starting with "/" (Chat, the M box) goes to `POST /api/v1/chat/commands` {text} -> {reply}
-  (`ChatCommandController`; `GET` lists them for the Aa panel and /help); plain chat refuses "/" lines, so only the
-  server writes "/me x", "/roll 17 d20", "/flip heads", "/announce x" (stored as the player's USER lines via
-  `ChatService.postCommand`, chat's mute + 1/s; the browser draws them with `commandLine` / `spoken` in chat/bubble.ts).
-  /whisper (/w) @name: `WHISPER` {from, to, text, at} to both players' tabs only (`EventPublisher.publishTo`), not
-  stored, 409 without a tab; shown as "only you" lines in Chat and a 🤫 line on the screen (MentionPing). /gg @name
-  ("gg @name" + `ChatService.cheer`), /challenge @name [trade|battle] (`LinkService.challenge`); answers only you:
-  /where, /dex (GroupDex firsts), /rank, /help. Admin: /god (`GodMessages`, shared with the admin player page),
-  /gift @name|everyone <gift> [n] (no confirm for everyone), /mute @name [10m|1h|1d], /unmute, /announce. @name =
-  username or shown name without spaces. /pray keeps `POST /api/v1/me/prayers` (`runCommand` in chat/commands.ts).
+  (`ChatCommandController`; `GET` lists the caller's for the Aa panel). Players: /dance (`Dance`, core: turns the trainer
+  down, left, up, right three rounds through wPlayerDirection's facing bits, 140 ms a step, back to where they looked;
+  only while free in the overworld, `PokecenterDig.busy`; others see it through Ghosts; `DanceTest` on data/'s games) and
+  /pray (its own `POST /api/v1/me/prayers`, `runCommand` in chat/commands.ts). Admins: /god (`GodMessages`, shared
+  with the admin player page), /gift @name|everyone <gift> [n] (no confirm for everyone), /mute @name [10m|1h|1d],
+  /unmute, /announce (stored as the admin's own line "/announce x": plain chat refuses "/" lines, so only the server
+  writes them; drawn highlighted, `commandLine` / `spoken` in chat/bubble.ts). @name = username or shown name without
+  spaces. The M box suggests @names as Chat does (`suggest` in chat/suggest.ts).
 - Done: lobby and link sessions. `LinkService` (core): ready to TRADE/BATTLE in Redis hash `pibs:lobby`, challenges
   (60 s) and sessions (no time cap; a player with no tab open for 60 s leaves, via `LinkService.presence` = EventPublisher.isOnline) in memory, `PlayerConsoles.link/unlink`. REST under `/api/v1/link`; events
   `LOBBY_CHANGED`, `LINK_CHALLENGE`, `LINK_SESSION` (to everyone, with user ids). Panel: `LinkPanel.svelte`.

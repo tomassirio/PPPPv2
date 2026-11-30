@@ -108,16 +108,10 @@ describe('mention suggestions', () => {
 });
 
 describe('command lines', () => {
-	it('reads what only the server writes', () => {
-		expect(commandLine('/roll 17 d20')).toEqual({ kind: 'roll', text: '🎲 rolled 17 (d20)' });
-		expect(commandLine('/flip heads')).toEqual({ kind: 'flip', text: '🪙 flipped heads' });
-		expect(commandLine('/me waves')).toEqual({ kind: 'me', text: 'waves' });
+	it('reads an admin announcement, nothing else', () => {
 		expect(commandLine('/announce Tonight!')).toEqual({ kind: 'announce', text: '📣 Tonight!' });
-		expect(commandLine('hello /me')).toBeNull();
-	});
-	it('says a /me as a whisper, anything else as typed', () => {
-		expect(spoken('/me waves')).toBe('((waves))');
-		expect(plainText(spoken('/me waves'))).toBe('waves');
+		expect(commandLine('/me waves')).toBeNull();
+		expect(spoken('/announce Tonight!')).toBe('📣 Tonight!');
 		expect(spoken('hi')).toBe('hi');
 	});
 });

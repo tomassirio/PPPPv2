@@ -2,24 +2,16 @@ package dev.pppp.controller;
 
 import dev.pppp.exception.ForbiddenException;
 import dev.pppp.exception.NotFoundException;
-import dev.pppp.model.ScoreRow;
-import dev.pppp.realtime.EventPublisher;
 import dev.pppp.realtime.GodMessages;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.AllowlistService;
 import dev.pppp.service.ChatService;
-import dev.pppp.service.LinkService;
-import dev.pppp.service.game.GroupDex;
+import dev.pppp.service.game.Dance;
 import dev.pppp.service.game.MysteryGifts;
 import dev.pppp.service.game.ProgressTracker;
-import java.security.SecureRandom;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,10 +23,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Chat commands: text starting with "/" typed in the chat (or the M box). Lines everyone sees are stored as the
- * player's own chat lines in a form only this writes ("/me waves", "/roll 17 d20", "/flip heads", "/announce ..."; plain
- * chat refuses text starting with "/"); the rest act (whisper, challenge, gg, admin tools) or answer only the caller
- * ({reply}). /pray has its own endpoint (PlayerController) and is listed here for /help.
+ * Chat commands: text starting with "/" typed in the chat (or the M box). /dance spins the player's trainer in their
+ * game (Dance); admins: /god, /gift, /mute, /unmute and /announce (a line everyone sees, stored as the admin's own
+ * chat line "/announce ..." in a form only this writes: plain chat refuses text starting with "/"). An answer only the
+ * caller sees comes back as {reply}. /pray has its own endpoint (PlayerController) and is listed here for the Aa panel.
  */
 @RestController
 public class ChatCommandController {
@@ -44,45 +36,29 @@ public class ChatCommandController {
     public record Reply(String reply) {}
 
     static final List<Command> COMMANDS = List.of(
-            new Command("/me <does something>", "Say what you do: *Tomagnus waves*", false),
-            new Command("/roll [d20]", "Roll a die (d6 unless you say), everyone sees it", false),
-            new Command("/flip", "Flip a coin, everyone sees it", false),
-            new Command("/whisper @name <text>", "Only they see it (also /w)", false),
-            new Command("/gg @name", "Cheer them on: floats over their screen", false),
-            new Command("/challenge @name [trade|battle]", "Offer a link trade or battle", false),
-            new Command("/where @name", "Where they are in their game", false),
-            new Command("/dex <Pokémon>", "Who saw and caught it first", false),
-            new Command("/rank", "Your place on the scoreboard", false),
+            new Command("/dance", "Your trainer spins in place", false),
             new Command("/pray <text>", "Pray to god. God may answer", false),
-            new Command("/help", "This list", false),
             new Command("/god @name <text>", "A god message on their screen", true),
             new Command("/gift @name|everyone <gift> [n]", "A Mystery Gift (ids as in the gift picker)", true),
             new Command("/mute @name [10m|1h|1d]", "Mute them in chat (1 hour unless you say); /unmute @name", true),
             new Command("/announce <text>", "A highlighted line everyone sees", true));
 
     private static final Set<String> ADMIN_ONLY = Set.of("god", "gift", "mute", "unmute", "announce");
-    private static final Pattern DIE = Pattern.compile("d?(\\d{1,4})", Pattern.CASE_INSENSITIVE);
     private static final Pattern DURATION = Pattern.compile("(\\d{1,6})([mhd]?)", Pattern.CASE_INSENSITIVE);
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).withZone(ZoneOffset.UTC);
 
     private final ChatService chat;
-    private final EventPublisher events;
     private final GodMessages god;
-    private final LinkService link;
+    private final Dance dance;
     private final ProgressTracker tracker;
-    private final GroupDex dex;
     private final MysteryGifts gifts;
     private final AllowlistService people;
-    private final SecureRandom random = new SecureRandom();
 
-    public ChatCommandController(ChatService chat, EventPublisher events, GodMessages god, LinkService link,
-                                 ProgressTracker tracker, GroupDex dex, MysteryGifts gifts, AllowlistService people) {
+    public ChatCommandController(ChatService chat, GodMessages god, Dance dance, ProgressTracker tracker,
+                                 MysteryGifts gifts, AllowlistService people) {
         this.chat = chat;
-        this.events = events;
         this.god = god;
-        this.link = link;
+        this.dance = dance;
         this.tracker = tracker;
-        this.dex = dex;
         this.gifts = gifts;
         this.people = people;
     }
@@ -108,109 +84,22 @@ public class ChatCommandController {
             throw new ForbiddenException("/" + name + " is for admins");
         }
         return switch (name) {
-            case "me" -> say(auth, "/me " + need(args, "/me <does something>"));
-            case "roll" -> roll(auth, args);
-            case "flip" -> say(auth, "/flip " + (random.nextBoolean() ? "heads" : "tails"));
-            case "w", "whisper" -> whisper(me, args);
-            case "gg" -> gg(auth, me, args);
-            case "challenge" -> challenge(me, args);
-            case "where" -> new Reply(where(user(need(args, "/where @name").split("\\s+")[0])));
-            case "dex" -> new Reply(dex(need(args, "/dex <Pokémon>")));
-            case "rank" -> new Reply(rank(me));
-            case "help" -> new Reply(String.join("\n", list(auth).stream().map(c -> c.usage() + ": " + c.about()).toList()));
+            case "dance" -> {
+                dance.dance(me);
+                yield new Reply(null);
+            }
             case "god" -> godMessage(me, args);
             case "gift" -> gift(me, args);
             case "mute" -> mute(me, args);
             case "unmute" -> unmute(me, args);
             case "announce" -> say(auth, "/announce " + need(args, "/announce <text>"));
-            default -> throw new IllegalArgumentException("Unknown command /" + name + ": try /help");
+            default -> throw new IllegalArgumentException("Unknown command /" + name + " (the Aa button lists them)");
         };
     }
 
     private Reply say(Authentication auth, String line) {
         chat.postCommand(CurrentUser.id(auth), displayName(auth), line);
         return new Reply(null);
-    }
-
-    private Reply roll(Authentication auth, String args) {
-        int sides = 6;
-        if (!args.isEmpty()) {
-            Matcher m = DIE.matcher(args);
-            if (!m.matches()) throw new IllegalArgumentException("Roll like /roll or /roll d20");
-            sides = Integer.parseInt(m.group(1));
-        }
-        if (sides < 2 || sides > 1000) throw new IllegalArgumentException("A die has 2 to 1000 sides");
-        return say(auth, "/roll " + (random.nextInt(sides) + 1) + " d" + sides);
-    }
-
-    /** WHISPER {from, to, text, at} to both players' tabs only. Not stored; chat's mute and one line per second. */
-    private Reply whisper(String me, String args) {
-        String[] p = handleAndRest(args, "/whisper @name <text>");
-        String to = user(p[0]);
-        if (to.equals(me)) throw new IllegalArgumentException("Whisper to someone else");
-        if (p[1].length() > 300) throw new IllegalArgumentException("Message must be 1 to 300 characters");
-        chat.speakSlot(me);
-        var message = Map.of("from", me, "to", to, "text", p[1], "at", System.currentTimeMillis());
-        if (!events.publishTo(to, "WHISPER", message)) throw new IllegalStateException(people.displayName(to) + " has no tab open");
-        events.publishTo(me, "WHISPER", message);
-        return new Reply(null);
-    }
-
-    /** A cheer floating over their screen (as /watch's reactions) and "gg @them" in the chat. */
-    private Reply gg(Authentication auth, String me, String args) {
-        String handle = need(args, "/gg @name").split("\\s+")[0];
-        String to = user(handle);
-        if (to.equals(me)) throw new IllegalArgumentException("Cheer someone else");
-        chat.postCommand(me, displayName(auth), "gg " + (handle.startsWith("@") ? handle : "@" + handle));
-        chat.cheer(me, to, "love");
-        return new Reply(null);
-    }
-
-    private Reply challenge(String me, String args) {
-        String[] p = need(args, "/challenge @name [trade|battle]").split("\\s+");
-        String to = user(p[0]);
-        String kind = p.length > 1 ? p[1].toUpperCase(Locale.ROOT) : null;
-        link.challenge(me, to, kind);
-        return new Reply("Challenge sent to " + people.displayName(to) + ". They have a minute to accept.");
-    }
-
-    private String where(String id) {
-        ScoreRow row = tracker.scoreboard().stream().filter(r -> r.userId().equals(id)).findFirst().orElse(null);
-        String who = people.displayName(id);
-        if (row == null || row.game() == null) return who + " has not picked a game yet.";
-        if (row.location() == null || row.location().isBlank()) return who + " has not started their adventure yet.";
-        return who + (row.online() ? " is at " : " was last at ") + row.location() + ".";
-    }
-
-    private String dex(String species) {
-        GroupDex.Dex d = dex.dex();
-        String key = d.seen().keySet().stream().filter(k -> k.equalsIgnoreCase(species)).findFirst().orElse(null);
-        if (key == null) return "Nobody has seen " + species + " yet.";
-        GroupDex.First seen = d.seen().get(key);
-        GroupDex.First caught = d.caught().get(key);
-        String out = key + ": first seen by " + people.displayName(seen.user()) + " (" + day(seen.at()) + ")";
-        return out + (caught == null ? ", nobody has caught one yet." : ", first caught by " + people.displayName(caught.user()) + " (" + day(caught.at()) + ").");
-    }
-
-    private static String day(long at) {
-        return at <= 0 ? "long ago" : DAY.format(Instant.ofEpochMilli(at));
-    }
-
-    private String rank(String me) {
-        List<ScoreRow> rows = tracker.scoreboard(); // best first
-        int i = 0;
-        while (i < rows.size() && !rows.get(i).userId().equals(me)) i++;
-        if (i == rows.size()) return "You are not on the scoreboard yet: pick a game first.";
-        int points = total(rows.get(i));
-        String out = "#" + (i + 1) + " of " + rows.size() + " with " + String.format(Locale.ENGLISH, "%,d", points) + " points.";
-        if (i == 0) return out + " Nobody is ahead of you.";
-        ScoreRow ahead = rows.get(i - 1);
-        return out + " " + String.format(Locale.ENGLISH, "%,d", total(ahead) - points + 1) + " to pass "
-                + people.displayName(ahead.userId()) + " (#" + i + ").";
-    }
-
-    private static int total(ScoreRow r) {
-        return r.points() + r.achievementPoints();
     }
 
     private Reply godMessage(String me, String args) {

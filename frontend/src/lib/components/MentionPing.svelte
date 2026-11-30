@@ -5,7 +5,6 @@
 	import { fade, fly } from 'svelte/transition';
 	import { on } from '#lib/events.ts';
 	import { mentions, plainText, spoken } from '#lib/chat/bubble.ts';
-	import type { Whisper } from '#lib/chat/commands.ts';
 	import { nameColor, type ChatMessage } from '#lib/chat/messages.ts';
 	import { handlesOf, nameOf } from '#lib/pictures.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -14,7 +13,7 @@
 	const SHOW_MS = 5000;
 	const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let { user }: { user: string | undefined } = $props();
-	let ping = $state<{ user: string; text: string; at: number; whisper?: boolean } | null>(null);
+	let ping = $state<{ user: string; text: string; at: number } | null>(null);
 
 	$effect(() =>
 		on('CHAT_MESSAGE', (m: ChatMessage) => {
@@ -24,14 +23,6 @@
 				navigator.vibrate?.([30, 40, 30]);
 				tip('mention');
 			}
-		})
-	);
-	// A whisper to this screen's player: the same line, "whispers" instead of "tagged you".
-	$effect(() =>
-		on('WHISPER', (w: Whisper) => {
-			if (!user || w.to !== user || w.from === user) return;
-			ping = { user: w.from, text: w.text, at: w.at, whisper: true };
-			if (user === session.me?.id) navigator.vibrate?.([30, 40, 30]);
 		})
 	);
 	$effect(() => {
@@ -44,8 +35,8 @@
 {#if ping}
 	{#key ping.at}
 		<p class="ping" role="status" in:fly={{ y: -8, duration: still ? 0 : 200 }} out:fade={{ duration: still ? 0 : 300 }}>
-			<span class="at" aria-hidden="true">{ping.whisper ? '🤫' : '@'}</span>
-			<span><b style:color={nameColor(ping.user)}>{nameOf(ping.user)}</b> {ping.whisper ? 'whispers' : `tagged ${user === session.me?.id ? 'you' : nameOf(user ?? '')}`}:</span>
+			<span class="at" aria-hidden="true">@</span>
+			<span><b style:color={nameColor(ping.user)}>{nameOf(ping.user)}</b> tagged {user === session.me?.id ? 'you' : nameOf(user ?? '')}:</span>
 			<span class="said">“{ping.text}”</span>
 		</p>
 	{/key}

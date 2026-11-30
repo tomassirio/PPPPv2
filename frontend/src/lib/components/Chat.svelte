@@ -1,8 +1,9 @@
 <!-- CONTRACT: self-contained chat panel; only prop: onminimize (a "−" that hides it). Fills its container's height; the play page decides placement. -->
 <script lang="ts">
-	import { handlesOf, nameOf, usernameOf } from '#lib/pictures.svelte.ts';
-	import { commandLine, EMOTES, FORMATS, handleFor, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
-	import { commands, runCommand, type Command, type Whisper } from '#lib/chat/commands.ts';
+	import { handlesOf, nameOf } from '#lib/pictures.svelte.ts';
+	import { commandLine, EMOTES, FORMATS, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
+	import { commands, runCommand, type Command } from '#lib/chat/commands.ts';
+	import { suggest } from '#lib/chat/suggest.ts';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { onMount, tick } from 'svelte';
@@ -105,14 +106,13 @@
 	}
 
 	/** Adds messages; follows the bottom unless the reader scrolled up. */
-	// Lines only this browser has: a command's answer (LOCAL) and whispers (WHISPER, to and from you). Not stored: gone
-	// on reload. Their ids sort right after the newest line so far (stored ids carry the server's clock, not ours).
+	// Lines only this browser has: a command's answer (LOCAL). Not stored: gone on reload. Their ids sort right after the newest line so far (stored ids carry the server's clock, not ours).
 	let localSeq = 0;
 	function local(m: Omit<ChatMessage, 'id' | 'name'>) {
 		const newest = messages.at(-1)?.id.split('-')[0] ?? `${m.at}`;
 		return add([{ ...m, id: `${newest}-${900_000_000 + ++localSeq}`, name: '' }]);
 	}
-	const isPrivate = (m: ChatMessage) => m.kind === 'LOCAL' || m.kind === 'WHISPER';
+	const isPrivate = (m: ChatMessage) => m.kind === 'LOCAL';
 	// The Aa panel's command list (GET /chat/commands: admins see theirs too).
 	let commandList = $state<Command[]>([]);
 	onMount(() => {
@@ -156,10 +156,6 @@
 		resized.observe(list);
 		const offs = [
 			on('CHAT_MESSAGE', (m: ChatMessage) => add([m])),
-			on('WHISPER', (w: Whisper) => {
-				if (session.me?.id === w.from) stick = true;
-				local({ user: w.from, to: w.to, text: w.text, kind: 'WHISPER', at: w.at });
-			}),
 			on('CHAT_DELETED', ({ id }: { id: string }) => (messages = remove(messages, id))),
 			on('CHAT_REACTION', async ({ id, reactions }: { id: string; reactions: Record<string, string[]> }) => {
 				messages = setReactions(messages, id, reactions);
@@ -190,16 +186,7 @@
 	let pick = $state(0);
 	let closedAt = $state(-1); // the @ whose suggestions Esc closed
 	const at = $derived(mentionAt(draft, cursor));
-	const suggestions = $derived.by(() => {
-		if (!at || at.start === closedAt) return [];
-		const q = at.query.toLowerCase();
-		return board.rows
-			.filter((r) => r.userId !== session.me?.id)
-			.map((r) => ({ id: r.userId, online: r.online, handle: handleFor(nameOf(r.userId), usernameOf(r.userId).slice(1)) }))
-			.filter((s) => [s.handle, nameOf(s.id), usernameOf(s.id).slice(1)].some((h) => h.toLowerCase().startsWith(q)))
-			.sort((a, b) => Number(b.online) - Number(a.online))
-			.slice(0, 5);
-	});
+	const suggestions = $derived(!at || at.start === closedAt ? [] : suggest(at.query, session.me?.id));
 	$effect(() => {
 		void at?.start;
 		pick = 0; // a new @ starts at the top
@@ -386,10 +373,10 @@
 		{#each shown as m (m.id)}
 			{@const system = isSystem(m)}
 			{#if isPrivate(m)}
-				<!-- Only this browser has it: an answer to your command, or a whisper. Text only. -->
-				<li class="private" class:whisper={m.kind === 'WHISPER'}>
+				<!-- Only this browser has it: an answer to your command. Text only. -->
+				<li class="private">
 					<div class="head">
-						<span class="who grow">{m.kind === 'LOCAL' ? 'Only you' : m.user === session.me?.id ? `🤫 To ${nameOf(m.to ?? '')}` : `🤫 ${nameOf(m.user)} whispers`}</span>
+						<span class="who grow">Only you</span>
 						<time class="ts" datetime={new Date(m.at).toISOString()}>{time(m.at)}</time>
 					</div>
 					<p class="text body">{m.text}</p>
@@ -847,7 +834,7 @@
 		padding-left: 8px;
 	}
 	/* A line that tags the player: an accent bar and a light tint. */
-	/* Lines only you see: a command's answer, a whisper (purple). */
+	/* Lines only you see: a command's answer. */
 	.private {
 		border-left: 2px dashed var(--border-strong);
 		padding-left: 8px;
@@ -860,18 +847,7 @@
 		font-size: 13px;
 		color: var(--muted);
 	}
-	.private.whisper {
-		border-left-color: #a78bfa;
-	}
-	.private.whisper .who,
-	.private.whisper .text {
-		color: #c4b5fd;
-		font-style: italic;
-	}
-	/* Command lines: /me in italics, an /announce stands out. */
-	.cmd.me {
-		font-style: italic;
-	}
+	/* An admin's /announce stands out. */
 	.cmd.announce {
 		padding: 6px 10px;
 		border-radius: 8px;
