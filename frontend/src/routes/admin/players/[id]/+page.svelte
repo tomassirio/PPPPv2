@@ -11,6 +11,7 @@
 	import { notice, act } from '#lib/components/admin/admin.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import GiftsPanel from '#lib/components/admin/GiftsPanel.svelte';
+	import Pager from '#lib/components/admin/Pager.svelte';
 	import FeedIcon from '#lib/components/FeedIcon.svelte';
 	import GradeChip from '#lib/components/GradeChip.svelte';
 	import GameScreen from '#lib/components/GameScreen.svelte';
@@ -77,11 +78,19 @@
 	// Save history: a copy every 5 minutes while their Game Boy runs (3 h kept); Restore closes it and puts one back.
 	type Snapshot = { stamp: string; at: number };
 	let history = $state<Snapshot[]>([]);
+	let historyDialog = $state<HTMLDialogElement>();
+	let historyPage = $state(0);
+	const HISTORY_PER_PAGE = 10;
+	function openHistory() {
+		historyPage = 0;
+		loadHistory();
+		historyDialog?.showModal();
+	}
 	async function loadHistory() {
 		history = (await act('Load save history', () => api<Snapshot[]>('GET', `/admin/sessions/${encodeURIComponent(id)}/history`), undefined, true)) ?? [];
 	}
 	$effect(() => {
-		if (tab === 'gb' && session.me && isAdmin(session.me)) loadHistory();
+		if (tab === 'gb' && session.me && isAdmin(session.me)) loadHistory(); // the button's count
 	});
 	async function restore(s: Snapshot) {
 		const at = new Date(s.at).toLocaleString();
@@ -414,24 +423,37 @@
 									</div>
 								</dl>
 							{/if}
-							<h3 class="history-title">Save history</h3>
-							{#if history.length}
-								<ul class="history">
-									{#each history as s (s.stamp)}
-										<li>
-											<span>{new Date(s.at).toLocaleString()}<small>{when(s.at)}</small></span>
-											<button type="button" class="tool" onclick={() => restore(s)}>Restore</button>
-										</li>
-									{/each}
-								</ul>
-							{:else}
-								<p class="muted">No copies yet: one every 5 minutes while their Game Boy runs.</p>
-							{/if}
+							<button type="button" class="history-open" onclick={openHistory}>
+								<span><b>Save history</b><small>{history.length ? `${history.length} ${history.length === 1 ? 'copy' : 'copies'} · newest ${when(history[0].at)}` : 'No copies yet'}</small></span>
+								<span aria-hidden="true">›</span>
+							</button>
 						{/if}
 					</div>
 				</section>
 			</div>
 		</main>
+		<dialog class="history-dialog" bind:this={historyDialog} aria-labelledby="history-title" onclick={(e) => e.target === historyDialog && historyDialog?.close()}>
+			<div class="history-head">
+				<h2 id="history-title">Save history · {nameOf(id)}</h2>
+				<button type="button" class="x" aria-label="Close" onclick={() => historyDialog?.close()}>
+					<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+				</button>
+			</div>
+			<p class="muted">A copy every 5 minutes while their Game Boy runs, the last 3 hours. Restore closes it and puts that moment back; what they have now becomes the newest copy.</p>
+			{#if history.length}
+				<ul class="history">
+					{#each history.slice(historyPage * HISTORY_PER_PAGE, (historyPage + 1) * HISTORY_PER_PAGE) as s (s.stamp)}
+						<li>
+							<span>{new Date(s.at).toLocaleString()}<small>{when(s.at)}</small></span>
+							<button type="button" class="tool" onclick={() => restore(s)}>Restore</button>
+						</li>
+					{/each}
+				</ul>
+				<Pager bind:page={historyPage} total={history.length} perPage={HISTORY_PER_PAGE} label="Save history pages" noun="copies" />
+			{:else}
+				<p class="muted">No copies yet.</p>
+			{/if}
+		</dialog>
 		<dialog class="gifts-dialog" bind:this={giftDialog} aria-label="Mystery Gift for {nameOf(id)}" onclick={(e) => e.target === giftDialog && giftDialog?.close()}>
 			<button type="button" class="x close-gifts" aria-label="Close" onclick={() => giftDialog?.close()}>
 				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -713,8 +735,73 @@
 		text-transform: uppercase;
 		color: var(--muted);
 	}
-	.history-title {
-		margin: 16px 0 8px;
+	.history-open {
+		width: 100%;
+		margin-top: 12px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 10px 12px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--sunk);
+		color: var(--text);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.history-open:hover {
+		border-color: var(--border-strong);
+	}
+	.history-open:focus-visible {
+		outline: 2px solid var(--accent-text);
+		outline-offset: 2px;
+	}
+	.history-open > span:first-child {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.history-open small {
+		color: var(--muted);
+		font-size: 12px;
+	}
+	.history-open > span:last-child {
+		font-size: 20px;
+		color: var(--muted);
+	}
+	.history-dialog {
+		width: min(520px, calc(100vw - 24px));
+		max-height: calc(100dvh - 32px);
+		padding: 18px 20px;
+		border: 1px solid var(--border-strong);
+		border-radius: 16px;
+		background: var(--panel);
+		color: var(--text);
+	}
+	.history-dialog::backdrop {
+		background: rgb(8 11 13 / 0.6);
+	}
+	.history-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+	.history-head h2 {
+		margin: 0;
+		font-size: 16px;
+	}
+	.history-dialog :global(.pager) {
+		margin-top: 12px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.history-dialog > .muted {
+		margin: 8px 0 14px;
 		font-size: 13px;
 	}
 	.history {
@@ -723,8 +810,6 @@
 		list-style: none;
 		display: grid;
 		gap: 6px;
-		max-height: 320px;
-		overflow-y: auto;
 	}
 	.history li {
 		display: flex;
