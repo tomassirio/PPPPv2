@@ -149,6 +149,26 @@ public class Ghosts {
         return onScreen.getOrDefault(userId, List.of());
     }
 
+    /** How far the radar reaches: 20 steps in either direction (the screen shows about 4 to each side). */
+    static final int RADAR = 20 * SIZE;
+
+    /**
+     * The radar: other players on the player's map, off their screen but within RADAR steps, at the screen pixel their
+     * sprite's top left would be (off the edge). Empty whenever onScreen is (a menu, a battle, a link room).
+     */
+    public List<OnScreen> radar(String userId) {
+        Spot me = spots.get(userId);
+        if (me == null || onScreen(userId).isEmpty()) return List.of();
+        List<OnScreen> near = new ArrayList<>();
+        spots.forEach((other, s) -> {
+            int dx = s.x - me.x, dy = s.y - me.y, sx = SCREEN_X + dx, sy = SCREEN_Y + dy;
+            boolean visible = sx > -SIZE && sx < SCREEN_W && sy > -SIZE && sy < SCREEN_H;
+            if (other.equals(userId) || !me.map.equals(s.map) || visible || Math.max(Math.abs(dx), Math.abs(dy)) > RADAR) return;
+            near.add(new OnScreen(other, sx, sy));
+        });
+        return near;
+    }
+
     /** Where a free player stands: map and world pixels of their sprite's top left (16 per step). */
     public record Where(String map, int x, int y) {}
 

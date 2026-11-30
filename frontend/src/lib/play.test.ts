@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isChatKey, isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, padButtons, padRebind, PAD_DEFAULT, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
+import { dayLabel, entryRarity, feedId, groupFeed, inFeedFilter, listNames, isChatKey, isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, padButtons, padRebind, PAD_DEFAULT, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
 
 describe('play helpers', () => {
 	it('finds ghosts on the same tile or one step away in any cardinal direction', () => {
@@ -226,5 +226,46 @@ describe('isChatKey', () => {
 		expect(isChatKey({ key: 'm', target: { tagName: 'TEXTAREA' } as never }, PRESETS.arrows)).toBe(false);
 		expect(isChatKey({ key: 'm', ctrlKey: true }, PRESETS.arrows)).toBe(false);
 		expect(isChatKey({ key: 'm' }, { ...PRESETS.arrows, chat: null })).toBe(false);
+	});
+});
+
+describe('activity feed', () => {
+	const ev = (user: string, type: string, detail: string, at: number, points = 2) => ({ user, type, detail, points, at });
+	it('folds one Pib’s catches or sightings in a row, within 10 minutes', () => {
+		const rows = groupFeed([
+			ev('a', 'SEEN', 'Hoothoot', 600_000),
+			ev('a', 'SEEN', 'Pikachu', 500_000),
+			ev('a', 'CAUGHT', 'Pikachu', 400_000),
+			ev('a', 'CAUGHT', 'Chikorita', 300_000),
+			ev('b', 'CAUGHT', 'Sentret', 200_000),
+			ev('a', 'BADGE', 'Zephyr', 100_000),
+			ev('a', 'BADGE', 'Hive', 90_000)
+		]);
+		expect(rows.map((r) => r.map((e) => e.detail))).toEqual([['Hoothoot', 'Pikachu'], ['Pikachu', 'Chikorita'], ['Sentret'], ['Zephyr'], ['Hive']]);
+		expect(groupFeed([ev('a', 'SEEN', 'X', 700_000), ev('a', 'SEEN', 'Y', 0)])).toHaveLength(2); // 11+ minutes apart
+	});
+	it('lists names', () => {
+		expect(listNames(['A'])).toBe('A');
+		expect(listNames(['A', 'B'])).toBe('A and B');
+		expect(listNames(['A', 'B', 'C'])).toBe('A, B and C');
+		expect(listNames(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more');
+	});
+	it('rates catches by the Pokémon, the rest by tierOf', () => {
+		const names = ['Bulbasaur', 'Ivysaur', 'Mewtwo'];
+		const tiers = [null, 'D', 'C', 'S'];
+		expect(entryRarity(ev('a', 'CAUGHT', 'mewtwo', 0), names, tiers)).toBe('legendary');
+		expect(entryRarity(ev('a', 'SEEN', 'Ivysaur', 0), names, tiers)).toBe('uncommon');
+		expect(entryRarity(ev('a', 'HALL_OF_FAME', '', 0), names, tiers)).toBe('legendary');
+	});
+	it('filters', () => {
+		expect(inFeedFilter('me', ev('b', 'LINK_WIN', 'a', 0), 'a')).toBe(true);
+		expect(inFeedFilter('catches', ev('b', 'BADGE', 'Hive', 0), 'a')).toBe(false);
+		expect(inFeedFilter('milestones', ev('b', 'ACHIEVEMENT', 'X', 0), 'a')).toBe(true);
+	});
+	it('ids and day breaks', () => {
+		expect(feedId(ev('a@b', 'SEEN', 'Pikachu', 5))).toBe('5|a@b|SEEN|Pikachu');
+		const now = new Date(2026, 10, 30, 12).getTime();
+		expect(dayLabel(now - 3_600_000, now)).toBe('Today');
+		expect(dayLabel(now - 86_400_000, now)).toBe('Yesterday');
 	});
 });

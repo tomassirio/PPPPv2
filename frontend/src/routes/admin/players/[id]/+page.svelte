@@ -197,7 +197,7 @@
 							     their notification cards and the chat floating over it. -->
 							<GameScreen watch={id} />
 							<GameToasts user={id} />
-							<ChatOverlay />
+							<ChatOverlay user={id} />
 						{:else}
 							<!-- Powered off (or paused): an unlit LCD in the same bezel as the live one. -->
 							<div class="bezel">

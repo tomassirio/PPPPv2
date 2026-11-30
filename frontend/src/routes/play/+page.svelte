@@ -19,7 +19,7 @@
 	import { offer, tip, TOUR } from '#lib/tour.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { on } from '#lib/events.ts';
-	import { isEmote } from '#lib/chat/bubble.ts';
+	import { isEmote, mentions } from '#lib/chat/bubble.ts';
 	import { loadMe, session } from '#lib/session.svelte.ts';
 	import { currentShell, shellOwner, wearVersion } from '#lib/shell.svelte.ts';
 	import { inkFor } from '#lib/shells.ts';
@@ -44,7 +44,7 @@
 	import LinkChallenge from '#lib/components/LinkChallenge.svelte';
 	import { board } from '#lib/board.svelte.ts';
 	import { act, clock, link, since } from '#lib/link.svelte.ts';
-	import { nameOf } from '#lib/pictures.svelte.ts';
+	import { handlesOf, nameOf } from '#lib/pictures.svelte.ts';
 	import SoundControl from '#lib/components/SoundControl.svelte';
 	import AppHeader from '#lib/components/AppHeader.svelte';
 	import { isChatKey, place, versionOf } from '#lib/play.ts';
@@ -73,6 +73,13 @@
 	$effect(() => {
 		if (link.state?.session) talking = false;
 	});
+	// B closes "Link with a nearby player" (A opened it); otherwise, within 3 steps of other Pibs, it waves at them
+	// (POST /wave/{id}): rings and a 👋 out of you on both screens.
+	function pressB() {
+		if (talking) return void (talking = false);
+		if (link.state?.session) return;
+		for (const id of screen?.waveable() ?? []) api('POST', `/wave/${encodeURIComponent(id)}`).catch(() => {});
+	}
 	// First-time help on upright phones (lib/tour.svelte.ts): the tour once the Game Boy is up, then tips as things
 	// first come up.
 	$effect(() => {
@@ -171,12 +178,17 @@
 	}
 
 	let unreadChat = $state(0);
+	let mentioned = $state(false); // an unread line tags the player: the badges say "@" instead of a count
+	const chatBadge = $derived(mentioned && unreadChat ? '@' : unreadChat);
 	let newScores = $state(false);
 	const chatShown = $derived(phone ? tab === 'chat' : sideTab === 'chat');
 	const scoresShown = $derived(phone ? tab === 'scores' || tab === 'activity' : sideTab !== 'chat');
-	const badges = $derived<Partial<Record<Tab, number | boolean>>>({ scores: newScores, chat: unreadChat });
+	const badges = $derived<Partial<Record<Tab, number | boolean | string>>>({ scores: newScores, chat: chatBadge });
 	$effect(() => {
-		if (chatShown) unreadChat = 0;
+		if (chatShown) {
+			unreadChat = 0;
+			mentioned = false;
+		}
 		if (scoresShown) newScores = false;
 	});
 	// Upright phones: the panel under the screen follows a sideways drag, with the next / previous one (menu order)
@@ -296,7 +308,10 @@
 		const offs = [
 			on('CHAT_MESSAGE', (m: { kind: string; text: string; user: string }) => {
 				// Other people's messages, not the player's own, system lines or emotes.
-				if (!chatShown && m.kind === 'USER' && m.user !== session.me?.id && !isEmote(m.text)) unreadChat++;
+				if (!chatShown && m.kind === 'USER' && m.user !== session.me?.id && !isEmote(m.text)) {
+					unreadChat++;
+					if (session.me && mentions(m.text, handlesOf(session.me.id))) mentioned = true;
+				}
 			}),
 			// An admin reset this player's run: back to the game picker.
 			on('PLAYER_RESET', (e: { user: string }) => {
@@ -414,7 +429,7 @@
 	<GamePicker available={myGame.available} onpicked={(g) => (myGame = { ...myGame!, game: g })} />
 {:else if me && myGame}
 	<div class="page play-root" class:sheet-open={landscape && tab !== 'play'} style:zoom={uiZoom === 1 ? null : uiZoom} style:--page-h={uiZoom === 1 ? null : `${pageH}px`} style:--plate={currentShell.value.shell} style:--plate-ink={inkFor(currentShell.value.shell)}>
-		<AppHeader {me} panel={tab} onpanel={(id) => (tab = id as Tab)} badges={{ activity: newScores, chat: unreadChat }} />
+		<AppHeader {me} panel={tab} onpanel={(id) => (tab = id as Tab)} badges={{ activity: newScores, chat: chatBadge }} />
 
 		<div class="stage">
 			<aside class="dex" class:off-dex={!dexBanners.on} aria-label="Pokédex, first half"><PokedexBanner half={1} /></aside>
@@ -458,14 +473,14 @@
 						<button
 							type="button"
 							aria-pressed={tab === t.id}
-							aria-label="{t.label}{badge ? `, ${typeof badge === 'number' ? `${badge} new` : 'new'}` : ''}"
+							aria-label="{t.label}{badge === '@' ? ', you were mentioned' : badge ? `, ${typeof badge === 'number' ? `${badge} new` : 'new'}` : ''}"
 							onclick={() => (tab = t.id)}
 						>
 							<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
 								>{@html t.icon}</svg
 							>
 							<span>{t.label}</span>
-							{#if badge}<span class="badge" aria-hidden="true">{typeof badge === 'number' ? (badge > 99 ? '99+' : badge) : ''}</span>{/if}
+							{#if badge}<span class="badge" aria-hidden="true">{typeof badge === 'number' ? (badge > 99 ? '99+' : badge) : badge === '@' ? '@' : ''}</span>{/if}
 						</button>
 					{/each}
 					<span class="rail-picker"><ShellPicker up /></span>
@@ -473,7 +488,7 @@
 				<!-- The Play panel: the controller and, on upright phones, the strips the player picked (one swipe unit). -->
 				<div class="play-panel" data-panel="play" bind:this={playPanelEl} class:off={tab !== 'play'} style:--pad-h={padH ? `${padH}px` : null}>
 					<div class="pad" bind:this={padEl}>
-						<Gamepad {talk} unread={unreadChat} onchat={openChat} />
+						<Gamepad {talk} onb={pressB} unread={chatBadge} onchat={openChat} />
 					</div>
 					<PlayStrips onactivity={() => (tab = 'activity')} />
 				</div>
@@ -497,16 +512,19 @@
 				</header>
 				<div class="board-tabs" role="group" aria-label="Show">
 					{#each SIDE_TABS as t (t.id)}
-						{@const unread = t.id === 'chat' ? unreadChat : 0}
-						<button type="button" aria-pressed={sideTab === t.id} aria-label="{t.label}{unread ? `, ${unread} new` : ''}" onclick={() => (sideTab = t.id)}
-							>{t.label}{#if unread}<span class="count" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>{/if}</button
+						{@const unread = t.id === 'chat' ? chatBadge : 0}
+						<button type="button" aria-pressed={sideTab === t.id} aria-label="{t.label}{unread === '@' ? ', you were mentioned' : unread ? `, ${unread} new` : ''}" onclick={() => (sideTab = t.id)}
+							>{t.label}{#if unread}<span class="count" aria-hidden="true">{typeof unread === 'number' && unread > 99 ? '99+' : unread}</span>{/if}</button
 						>
 					{/each}
 				</div>
-				<div class="pane" data-panel="scores" class:d-off={sideTab !== 'scores'} class:p-off={tab !== 'scores'}><Scoreboard /></div>
+				<div class="pane scores-pane" data-panel="scores" class:d-off={sideTab !== 'scores'} class:p-off={tab !== 'scores'}>
+					<h2 class="pane-h">Scoreboard</h2>
+					<Scoreboard />
+				</div>
 				<div class="pane activity-pane" data-panel="activity" class:d-off={sideTab !== 'activity'} class:p-off={tab !== 'activity'}>
 					<h2 class="pane-h">Activity</h2>
-					{#if landscape}<div class="fit-list" use:fitItems><Activity label="Activity" /></div>{:else}<Activity label="Activity" />{/if}
+					{#if landscape}<div class="fit-list" use:fitItems><Activity label="Activity" /></div>{:else}<Activity label="Activity" full />{/if}
 				</div>
 				<div class="pane chat-pane" data-panel="chat" class:d-off={sideTab !== 'chat'} class:p-off={tab !== 'chat'}><Chat /></div>
 			</section>
@@ -751,6 +769,10 @@
 		border: none;
 		border-radius: 0;
 		background: none;
+	}
+	/* The tab names it, so a header with nothing else (no admin switches) would only leave a gap. */
+	.chat-pane :global(.chat.panel > header:not(:has(.filters))) {
+		display: none;
 	}
 	.chat-pane :global(.chat.panel > header > h2) {
 		position: absolute;
@@ -1115,8 +1137,29 @@
 		.chat-pane {
 			overflow: hidden; /* the chat scrolls its own list; the message box stays at the bottom */
 		}
-		/* Activity: a card with its heading, like a profile's Recent. */
-		.activity-pane {
+		/* Chat: a card with its heading, as Activity (on desktop the card's tab names it, so the heading hides there). */
+		.chat-pane :global(.chat.panel) {
+			padding: 16px;
+			gap: 12px;
+			border: 1px solid var(--border);
+			border-radius: 12px;
+			background: var(--panel);
+		}
+		.chat-pane :global(.chat.panel > header),
+		.chat-pane :global(.chat.panel > header:not(:has(.filters))) {
+			display: flex;
+			min-height: 0;
+		}
+		.chat-pane :global(.chat.panel > header > h2) {
+			position: static;
+			width: auto;
+			height: auto;
+			overflow: visible;
+			clip-path: none;
+		}
+		/* Activity and Scoreboard: a card with its heading, like a profile's Recent. */
+		.activity-pane,
+		.scores-pane {
 			padding: 16px;
 			border: 1px solid var(--border);
 			border-radius: 12px;

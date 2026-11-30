@@ -6,6 +6,20 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.18',
+		date: '2026-11-30',
+		items: [
+			'Radar: when another Pib is on your map, out of sight but within 20 steps, a ring sweeps in from their side (they see one from you).',
+			'Their name sits on the edge of your screen with an arrow pointing at them and how many steps away; phones buzz when someone comes near.',
+			"Wave: press B within 3 steps of someone. Radar rings in your name's colour and a 👋 come out of you, for everyone around to see. B also closes the nearby player list that A opens.",
+			'Chat: lines that tag you stand out, and @names show in their colour. While one is unread the chat badge says @ instead of a number.',
+			'Being tagged is quieter: one line at the top of your screen instead of a big card.',
+			'Activity: catches and sightings in a row fold into one line, rare ones stand out in their colour (legendary ones sparkle), points sit in a chip, and days are split into Today, Yesterday...',
+			'React to anyone\'s activity with the chat\'s faces, and filter it: Everyone, Me, Catches, Milestones, Link.',
+			'Scoreboard: a ⋮ shows the places between the top and you; the Latest list moved out (Activity has it all).'
+		]
+	},
+	{
 		version: '2.2.17',
 		date: '2026-11-30',
 		items: ['Game Boy Printer: "Print or PDF" works on phones too (Android and iPhone).']

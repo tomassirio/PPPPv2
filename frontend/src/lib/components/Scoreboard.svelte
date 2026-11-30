@@ -3,12 +3,12 @@
      (only the Pokémon there are), score + grade, and ▲/▼ for places moved since today began (GET /scoreboard/baseline).
      Offline Pibs are dimmed. The signed-in player's row is highlighted, says how many points take the next place, and
      always stays in sight (appended when outside the top ten; fitItems keeps it when the card is short). Each row opens
-     that Pib's profile. Then "Full scoreboard" and the "Latest" feed. Rows from board.svelte.ts. -->
+     that Pib's profile; a "⋮" above it when it does not follow the row before (fitItems' gap). Then "Full scoreboard".
+     Rows from board.svelte.ts. -->
 <script lang="ts">
 	import RankNumber from '#lib/components/RankNumber.svelte';
 	import Name from '#lib/components/Name.svelte';
 	import GradeChip from '#lib/components/GradeChip.svelte';
-	import Activity from '#lib/components/Activity.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import PartyIcons from '#lib/components/PartyIcons.svelte';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
@@ -27,7 +27,6 @@
 
 	$effect(() => watchBoard());
 	$effect(() => watchLink());
-	const LATEST = 30;
 	const me = $derived(session.me?.id);
 	const myIndex = $derived(board.rows.findIndex((r) => r.userId === me));
 	// The top ten, and the player's own row after them when they are further down.
@@ -59,7 +58,7 @@
 				{@const where = st.kind === 'linked' ? 'Trade Center' : place(r.location).city}
 				<!-- Higher ranks paint on top, so a player climbing slides over the ones they pass. -->
 				{@const near = !you && !!myCity && st.kind !== 'linked' && place(r.location).city === myCity}
-				<li class:mine={you} animate:flip={{ duration: ms(500) }} in:arrive style:position="relative" style:z-index={shown.length - i}>
+				<li class:mine={you} data-rank={rank} animate:flip={{ duration: ms(500) }} in:arrive style:position="relative" style:z-index={shown.length - i}>
 					<a
 						class="standing {rank <= 3 ? `podium p${rank} metal-frame metal-${['gold', 'silver', 'bronze'][rank - 1]}` : ''}"
 						class:you
@@ -102,19 +101,10 @@
 	{:else}
 		<p class="muted">Nobody has picked a game yet.</p>
 	{/if}
-	<hr class="latest-part" />
-	<h2 class="latest-part">Latest</h2>
-	<div class="fit latest latest-part" use:fitItems><Activity limit={LATEST} label="Latest" /></div>
 </div>
 
 <style>
-	/* Held sideways, Activity has its own panel: the scoreboard is only the standings. */
-	@media (orientation: landscape) and (max-height: 520px) {
-		.latest-part {
-			display: none;
-		}
-	}
-	/* The card is split: standings up to their natural height, Latest takes the rest; each shows what fits. */
+	/* The standings take the card's height and show the rows that fit. */
 	.board {
 		flex: 1 1 auto;
 		min-height: 0;
@@ -131,9 +121,16 @@
 		margin: -4px -10px 0;
 		padding: 4px 10px 0;
 	}
-	.fit.latest {
-		flex: 1 1 0;
-		min-height: 60px;
+	/* Your row far below the rows shown above it: a "⋮" says there are places between. */
+	.mine:global(.after-gap)::before {
+		content: '⋮';
+		display: block;
+		text-align: center;
+		font-size: 16px;
+		font-weight: 700;
+		line-height: 14px;
+		padding: 2px 0 4px;
+		color: var(--muted);
 	}
 	.board {
 		display: flex;
@@ -336,20 +333,6 @@
 	.full:focus-visible {
 		outline: 3px solid var(--accent-text);
 		outline-offset: 2px;
-	}
-	hr {
-		width: 100%;
-		margin: 0;
-		border: none;
-		border-top: 1px solid var(--border);
-	}
-	h2 {
-		margin: 0;
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--muted);
 	}
 	p {
 		margin: 0;

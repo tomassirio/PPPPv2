@@ -437,3 +437,69 @@ export function shownAchievements(list: ProfileAchievement[]): ShownAchievement[
 		})
 		.sort((x, y) => RARITIES.indexOf(x.rarity) - RARITIES.indexOf(y.rarity)); // stable: catalogue order in a tier
 }
+
+/** A feed entry's id, as the backend's FeedReactions.id builds it (reactions are keyed by it). */
+export const feedId = (e: ScoreEvent) => `${e.at}|${e.user}|${e.type}|${e.detail}`;
+
+/** Power Rating letter (GET /game/tiers) to the feed's and cards' tier: S/M legendary, A epic, B rare, C uncommon. */
+export const MON_RARITY: Record<string, Rarity> = { S: 'legendary', M: 'legendary', A: 'epic', B: 'rare', C: 'uncommon', D: 'common', E: 'common', F: 'common' };
+
+/**
+ * An entry's tier: catches and sightings the Pokémon's own (names: species names by dex number - 1; tiers: letters
+ * by dex number), the rest tierOf.
+ */
+export function entryRarity(e: ScoreEvent, names: (string | null)[], tiers: (string | null)[]): Rarity {
+	if (e.type === 'CAUGHT' || e.type === 'SEEN') {
+		const n = names.findIndex((name) => name?.toLowerCase() === e.detail.toLowerCase());
+		const t = n >= 0 ? tiers[n + 1] : null;
+		if (t && MON_RARITY[t]) return MON_RARITY[t];
+	}
+	return tierOf(e);
+}
+
+const GROUPED = new Set(['CAUGHT', 'SEEN']);
+/**
+ * The feed (newest first) with bursts folded: one Pib's catches (or sightings) in a row, each within windowMs of the
+ * newest of them, become one row. Each row is its entries, newest first.
+ */
+export function groupFeed(events: ScoreEvent[], windowMs = 10 * 60_000): ScoreEvent[][] {
+	const out: ScoreEvent[][] = [];
+	for (const e of events) {
+		const last = out.at(-1);
+		if (last && GROUPED.has(e.type) && last[0].type === e.type && last[0].user === e.user && last[0].at - e.at <= windowMs) last.push(e);
+		else out.push([e]);
+	}
+	return out;
+}
+
+/** "Hoothoot", "Hoothoot and Pikachu", "Hoothoot, Chikorita and Pikachu", "Hoothoot, Chikorita, Pikachu and 2 more". */
+export function listNames(names: string[]): string {
+	if (names.length <= 1) return names[0] ?? '';
+	if (names.length <= 3) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+	return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
+}
+
+export type FeedFilter = 'all' | 'me' | 'catches' | 'milestones' | 'link';
+export const FEED_FILTERS: { id: FeedFilter; label: string }[] = [
+	{ id: 'all', label: 'Everyone' },
+	{ id: 'me', label: 'Me' },
+	{ id: 'catches', label: 'Catches' },
+	{ id: 'milestones', label: 'Milestones' },
+	{ id: 'link', label: 'Link' }
+];
+/** Whether an entry belongs under a filter chip; me: the viewer (a link battle they lost counts too). */
+export function inFeedFilter(f: FeedFilter, e: ScoreEvent, me: string | undefined): boolean {
+	if (f === 'me') return e.user === me || (e.type === 'LINK_WIN' && e.detail === me);
+	if (f === 'catches') return e.type === 'CAUGHT' || e.type === 'SEEN';
+	if (f === 'milestones') return ['BADGE', 'ACHIEVEMENT', 'TITLE', 'LEVEL', 'HALL_OF_FAME'].includes(e.type);
+	if (f === 'link') return e.type.startsWith('LINK_');
+	return true;
+}
+
+/** A day break's label for an entry's time: "Today", "Yesterday", else "Monday 24 Nov" (the browser's locale). */
+export function dayLabel(at: number, now = Date.now()): string {
+	const day = (t: number) => new Date(t).toDateString();
+	if (day(at) === day(now)) return 'Today';
+	if (day(at) === day(now - 86_400_000)) return 'Yesterday';
+	return new Date(at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+}

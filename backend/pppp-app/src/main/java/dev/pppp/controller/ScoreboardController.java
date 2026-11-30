@@ -26,9 +26,14 @@ class ScoreboardController {
 
     private final dev.pppp.service.game.WeeklyReport weekly;
 
+    private final dev.pppp.service.FeedReactions reactions;
+
+    record FeedReact(String id, String reaction) {}
+
     ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks,
-                         dev.pppp.service.game.WeeklyReport weekly) {
+                         dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions) {
         this.tracker = tracker;
+        this.reactions = reactions;
         this.ranks = ranks;
         this.weekly = weekly;
     }
@@ -55,6 +60,19 @@ class ScoreboardController {
     @GetMapping("/activity")
     List<ScoreEvent> activity(@RequestParam(defaultValue = "20") int limit) {
         return tracker.activity(limit);
+    }
+
+    /** The newest entries' reactions: entry id (at|user|type|detail) -> reaction -> user ids; entries without any left out. */
+    @GetMapping("/activity/reactions")
+    java.util.Map<String, java.util.Map<String, List<String>>> feedReactions(@RequestParam(defaultValue = "50") int limit) {
+        return reactions.recent(limit);
+    }
+
+    /** Your one reaction to an entry (the same again takes it back); returns its reactions. */
+    @org.springframework.web.bind.annotation.PostMapping("/activity/reactions")
+    java.util.Map<String, List<String>> feedReact(@org.springframework.web.bind.annotation.RequestBody FeedReact body,
+                                                  org.springframework.security.core.Authentication auth) {
+        return reactions.react(dev.pppp.security.CurrentUser.id(auth), body.id(), body.reaction());
     }
 
     /** The caller's Trainer Score and the achievement catalogue with their unlocks. */

@@ -90,7 +90,7 @@ export const TIPS: Record<string, Step> = {
 	nearby: {
 		target: ['[aria-label="A button"]'],
 		title: 'Someone is nearby',
-		text: 'Press A next to another Pib on your screen to link with them.'
+		text: 'Press A next to another Pib on your screen to link with them, or B to wave.'
 	},
 	run: {
 		target: ['[data-panel="run"]'],

@@ -1,5 +1,5 @@
 <!-- The player's own scored progress (their PROGRESS events) as a card dropping over the top of the game screen, one
-     at a time, so it is seen on any tab; and a ping when someone @mentions them in the chat. Each card: what it is as
+     at a time, so it is seen on any tab (an @mention is MentionPing's quiet line instead). Each card: what it is as
      the games would shout it (GOTCHA!, BADGE GET!), the Pokémon's sprite or the badge from the player's ROM (else the
      tier's ball), the line itself, the points, framed in the tier's colour (tierOf); epic and legendary ones shine and
      sparkle. A bar runs down the time it stays. Text only (never HTML). Place inside a positioned container. -->
@@ -7,12 +7,11 @@
 	import { fly } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
 	import { on } from '#lib/events.ts';
-	import { game } from '#lib/game.svelte.ts';
-	import { JOHTO, tierOf, type Rarity, type ScoreEvent } from '#lib/play.ts';
+	import { game, loadTiers, tiers } from '#lib/game.svelte.ts';
+	import { entryRarity, JOHTO, tierOf, type Rarity, type ScoreEvent } from '#lib/play.ts';
 	import { api } from '#lib/api.ts';
-	import { nameOf, usernameOf } from '#lib/pictures.svelte.ts';
-	import { mentions } from '#lib/chat/bubble.ts';
-	import { REACTIONS, type ChatMessage } from '#lib/chat/messages.ts';
+	import { nameOf } from '#lib/pictures.svelte.ts';
+	import { REACTIONS } from '#lib/chat/messages.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import RarityBall from '#lib/components/RarityBall.svelte';
 	import { tip } from '#lib/tour.svelte.ts';
@@ -76,18 +75,8 @@
 			queue = [...queue, { user: f.user, type: 'FIRST', detail: f.species, points: 0, at: Date.now() }].slice(-5);
 		})
 	);
-	// @mentions: their username or their nickname without spaces, as the bubbles read them.
-	$effect(() =>
-		on('CHAT_MESSAGE', (m: ChatMessage) => {
-			const me = whose;
-			if (!me || m.kind !== 'USER' || m.user === me) return;
-			if (!mentions(m.text, [usernameOf(me).slice(1), nameOf(me).replace(/\s+/g, '')])) return;
-			queue = [...queue, { user: m.user, type: 'MENTION', detail: m.text, points: 0, at: m.at }].slice(-5);
-			if (mine) navigator.vibrate?.([30, 40, 30]);
-		})
-	);
 	$effect(() => {
-		if (current && mine) tip(current.type === 'MENTION' ? 'mention' : 'toast');
+		if (current && mine) tip('toast');
 	});
 	$effect(() => {
 		if (!current || held) return; // a finger (or mouse) on the card holds it
@@ -135,7 +124,6 @@
 		HALL_OF_FAME: 'Hall of Fame!',
 		LINK_WIN: 'Link battle won!',
 		LINK_LOSS: 'Link battle',
-		MENTION: 'You were mentioned',
 		GIFT: 'Mystery Gift!',
 		WONDER: 'Wonder Trade',
 		STAIN: 'Bloodstain',
@@ -154,8 +142,6 @@
 				return e.detail ? `You beat ${nameOf(e.detail)}` : 'You won';
 			case 'LINK_LOSS':
 				return e.detail ? `${nameOf(e.detail)} won this time` : 'Better luck next time';
-			case 'MENTION':
-				return `${nameOf(e.user)}: ${e.detail}`;
 			case 'GIFT':
 				return `${e.detail}. Save to keep it!`;
 			default:
@@ -178,19 +164,9 @@
 	}
 	// Catches and sightings take the Pokémon's own tier (its Power Rating: legends legendary ... F common), the rest
 	// their points' (tierOf).
-	let tiers = $state<(string | null)[]>([]);
-	$effect(() => {
-		api<(string | null)[]>('GET', '/game/tiers').then((t) => (tiers = t), () => {});
-	});
-	const MON_RARITY: Record<string, Rarity> = { S: 'legendary', M: 'legendary', A: 'epic', B: 'rare', C: 'uncommon', D: 'common', E: 'common', F: 'common' };
-	function monRarity(e: ScoreEvent): Rarity | null {
-		if (e.type !== 'CAUGHT' && e.type !== 'SEEN') return null;
-		const n = game.summary?.collection.names.findIndex((name) => name?.toLowerCase() === e.detail.toLowerCase()) ?? -1;
-		const t = n >= 0 ? tiers[n + 1] : null;
-		return t ? MON_RARITY[t] : null;
-	}
-	const tier = (e: ScoreEvent) =>
-		e.type === 'MENTION' ? 'ping' : e.type === 'FIRST' ? 'epic' : e.type === 'WONDER' ? 'rare' : e.type === 'STAIN' ? 'uncommon' : (monRarity(e) ?? tierOf(e));
+	$effect(loadTiers);
+	const tier = (e: ScoreEvent): Rarity =>
+		e.type === 'FIRST' ? 'epic' : e.type === 'WONDER' ? 'rare' : e.type === 'STAIN' ? 'uncommon' : entryRarity(e, game.summary?.collection.names ?? [], tiers.list);
 	const loud = (e: ScoreEvent) => tier(e) === 'epic' || tier(e) === 'legendary';
 	let broken = $state(false);
 	$effect(() => {
@@ -222,10 +198,6 @@
 				<span class="art" aria-hidden="true">
 					{#if current.type === 'GIFT' && !src}
 						<span class="gift">🎁</span>
-					{:else if current.type === 'MENTION'}
-						<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
-							><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg
-						>
 					{:else if src && !broken}
 						<img {src} alt="" onerror={() => (broken = true)} />
 					{:else}
@@ -248,7 +220,6 @@
 		{/key}
 	{/if}
 </div>
-
 <style>
 	.toasts {
 		position: absolute;
@@ -300,9 +271,6 @@
 	}
 	.toast.legendary {
 		--c: var(--r-legendary);
-	}
-	.toast.ping {
-		--c: var(--link);
 	}
 	/* The sprite or badge on a little stand of the tier's colour. */
 	.art {
