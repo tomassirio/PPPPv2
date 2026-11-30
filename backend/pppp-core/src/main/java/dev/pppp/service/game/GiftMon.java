@@ -51,6 +51,11 @@ final class GiftMon {
      * Adds the Pokémon to the party; false (nothing written) when the party is full, the list does not look like one,
      * or this ROM lacks the species or a move.
      */
+    /** Six in the party: an event Pokémon has to wait. */
+    static boolean partyFull(Bus bus, PokemonGen2 game) {
+        return bus.getByte(game.partyCount()) >= PARTY_LENGTH;
+    }
+
     static boolean add(Bus bus, PokemonGen2 game, Spec spec, Random random) {
         int species = game.speciesId(spec.species());
         int[] moves = spec.moves().stream().mapToInt(game::moveId).toArray();

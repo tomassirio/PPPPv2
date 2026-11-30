@@ -90,6 +90,7 @@ class MysteryGiftsTest {
             int p = game.partyCount();
             int before = host.withBus(bus -> bus.getByte(p));
             assumeTrue(before >= 1 && before <= 4, state.getParent().getFileName() + ": no room for two in the party");
+            assertThat(host.<Boolean>withBus(bus -> GiftMon.partyFull(bus, game))).isFalse();
             String why = "busy";
             for (int i = 0; i < 100 && why != null; i++) {
                 why = host.withBus(bus -> PokecenterDig.busy(dig.get(), bus));
@@ -111,6 +112,11 @@ class MysteryGiftsTest {
             assertThat(got[3]).as("first move").isEqualTo(game.moveId("Heal Bell"));
             assertThat(got[4]).as("the egg in the species list").isEqualTo(0xFD);
             assertThat(got[5]).as("list end").isEqualTo(0xFF);
+            // Filled up to six: the next one waits (MysteryGifts.deliver tells them and moves on to other gifts).
+            while (host.<Integer>withBus(bus -> bus.getByte(p)) < 6)
+                assertThat(host.<Boolean>withBus(bus -> GiftMon.add(bus, game, celebi, new java.util.Random(1)))).isTrue();
+            assertThat(host.<Boolean>withBus(bus -> GiftMon.partyFull(bus, game))).isTrue();
+            assertThat(host.<Boolean>withBus(bus -> GiftMon.add(bus, game, egg, new java.util.Random(1)))).isFalse();
             host.press(dev.pppp.emulator.Button.WAIT, 60, 0); // the game keeps running with them
             System.out.println("Celebi and an Odd Egg (" + egg.species() + (egg.shiny() ? ", shiny" : "") + ") joined "
                     + state.getParent().getFileName() + "'s " + cart + " party (" + before + " -> " + got[0] + ")");

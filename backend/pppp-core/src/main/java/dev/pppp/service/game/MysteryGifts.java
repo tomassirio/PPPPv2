@@ -128,37 +128,58 @@ public class MysteryGifts {
         return true;
     }
 
-    /** Every 10 s: each running console whose player has a gift waiting and stands free gets the oldest one. */
+    /** Players told their party is full, by "user|gift entry": when (epoch ms), so it is said once every 30 minutes. */
+    private final Map<String, Long> toldFull = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Every 10 s: each running console whose player has a gift waiting and stands free gets the oldest one it can take.
+     * An event Pokémon waits while the party has six (MYSTERY_GIFT_WAITING tells them, every 30 minutes) and the gifts
+     * behind it go on arriving.
+     */
     @Scheduled(fixedDelay = 10_000)
     public void deliver() {
         for (String id : consoles.running()) {
-            String next = gifts.peek(id);
-            if (next == null || !consoles.isAwake(id) || consoles.linkedWith(id) != null) continue;
+            if (!consoles.isAwake(id) || consoles.linkedWith(id) != null) continue;
             PokecenterDig.Game game = dig.game(id);
             if (game == null) continue;
-            String[] parts = next.split(":");
-            Gift gift = CATALOG.stream().filter(g -> g.id().equals(parts[0])).findFirst().orElse(null);
-            int quantity = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
-            if (gift == null) { // retired from the catalog: dropped
-                gifts.pop(id);
-                continue;
-            }
-            Boolean done;
-            if (gift.pokemon()) { // into the party once it has room
-                GiftMon.Spec spec = EVENTS.get(gift.id()).apply(random);
-                done = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) == null && GiftMon.add(bus, game.maps(), spec, random));
-            } else {
-                int item = game.maps().itemId(gift.name());
-                if (item == 0) { // not in this game: dropped
-                    gifts.pop(id);
+            for (String next : gifts.all(id)) {
+                String[] parts = next.split(":");
+                Gift gift = CATALOG.stream().filter(g -> g.id().equals(parts[0])).findFirst().orElse(null);
+                int quantity = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
+                if (gift == null) { // retired from the catalog: dropped
+                    gifts.drop(id, next);
                     continue;
                 }
-                done = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) == null && put(bus, game.maps().pcItems(), item, quantity));
-            }
-            if (Boolean.TRUE.equals(done)) {
-                gifts.delivered(id);
-                events.publishEvent(new LiveEvent("MYSTERY_GIFT", Map.of("user", id, "name", gift.name(), "quantity", quantity, "pokemon", gift.pokemon())));
-                log.info("Mystery Gift {}x {} delivered to {}", quantity, gift.name(), id);
+                String result;
+                if (gift.pokemon()) { // into the party once it has room
+                    GiftMon.Spec spec = EVENTS.get(gift.id()).apply(random);
+                    result = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) != null ? "busy"
+                            : GiftMon.partyFull(bus, game.maps()) ? "full"
+                            : GiftMon.add(bus, game.maps(), spec, random) ? "done" : "busy");
+                } else {
+                    int item = game.maps().itemId(gift.name());
+                    if (item == 0) { // not in this game: dropped
+                        gifts.drop(id, next);
+                        continue;
+                    }
+                    result = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) == null
+                            && put(bus, game.maps().pcItems(), item, quantity) ? "done" : "busy");
+                }
+                if ("full".equals(result)) {
+                    long now = System.currentTimeMillis(), told = toldFull.getOrDefault(id + "|" + next, 0L);
+                    if (now - told >= 30 * 60_000) {
+                        toldFull.put(id + "|" + next, now);
+                        events.publishEvent(new LiveEvent("MYSTERY_GIFT_WAITING", Map.of("user", id, "name", gift.name())));
+                    }
+                    continue; // the next gift may still fit
+                }
+                if ("done".equals(result)) {
+                    gifts.delivered(id, next);
+                    toldFull.remove(id + "|" + next);
+                    events.publishEvent(new LiveEvent("MYSTERY_GIFT", Map.of("user", id, "name", gift.name(), "quantity", quantity, "pokemon", gift.pokemon())));
+                    log.info("Mystery Gift {}x {} delivered to {}", quantity, gift.name(), id);
+                }
+                break; // one a turn; busy (or the PC full): again in 10 s
             }
         }
     }

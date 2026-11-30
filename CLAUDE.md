@@ -242,7 +242,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Event Pokémon too (`MysteryGifts.EVENTS`, `GiftMon`): GS Ball Celebi Lv30, Crystal's Odd Egg (odds and moves from
   data/events/odd_eggs.asm, shinies included), event Mew Lv5, Surfing Pikachu Lv5; built as a party_struct (stats,
   exp by growth rate, PP, OT AAAA ID 1 so they obey by badges) into the party once it has room, Pokédex marked.
-  Admin panel: chips (Items / Event Pokémon) + a quantity stepper. No decorations yet.
+  An event Pokémon waiting on a full party (`GiftMon.partyFull`) no longer blocks the queue: `deliver` takes the oldest
+  gift that fits (`GiftRepository.all/drop`) and sends `MYSTERY_GIFT_WAITING` {user, name} (a "Mystery Gift waiting"
+  card: leave one in a PC box) every 30 minutes. Admin panel: chips (Items / Event Pokémon) + a quantity stepper. No decorations yet.
 - Done: key bindings include Fast forward (`KeyBindings.fast`, Redis field `fast`, "" = none; Space by default, and
   for older saved layouts unless a button has Space): Settings lists it as a 9th row and on the keyboard drawing;
   `SpeedControl` toggles on it (`isFastKey`). Chat key (`chat`, Redis field `chat`, M by default and for older saved layouts unless taken; keyboard only):
