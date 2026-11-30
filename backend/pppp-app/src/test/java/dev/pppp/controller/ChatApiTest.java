@@ -260,7 +260,8 @@ class ChatApiTest {
     }
 
     ResultActions command(String userId, String text, String role) throws Exception {
-        return mvc.perform(post("/api/v1/chat/commands").with(user(userId).roles(role)).with(csrf())
+        String[] roles = role.equals("ADMIN") ? new String[] {"PLAYER", "ADMIN"} : new String[] {role}; // admins play too
+        return mvc.perform(post("/api/v1/chat/commands").with(user(userId).roles(roles)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("text", text))));
     }
 
