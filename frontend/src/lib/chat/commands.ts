@@ -1,7 +1,8 @@
 // Chat commands: text starting with "/" (typed in Chat or the M box) goes to the server (POST /chat/commands): /dance,
 // and the admins' tools (/announce writes a line everyone sees: see commandLine); it may answer only you ({reply}).
-// /pray keeps its own endpoint: past one per 10 minutes it is lost in the void, silently.
+// /pray keeps its own endpoint: past one per 10 minutes, Prayer.svelte says how long god needs (prayerWait).
 import { api, ApiError } from '../api';
+import { prayerWait } from './prayer.svelte';
 
 export type Command = { usage: string; about: string; admin: boolean };
 
@@ -14,6 +15,8 @@ export async function runCommand(text: string): Promise<string | null> {
 			await api('POST', '/me/prayers', { text: prayer[1] });
 		} catch (e) {
 			if (!(e instanceof ApiError && e.status === 429)) throw e;
+			prayerWait.text = e.detail;
+			prayerWait.at = Date.now();
 		}
 		return null;
 	}

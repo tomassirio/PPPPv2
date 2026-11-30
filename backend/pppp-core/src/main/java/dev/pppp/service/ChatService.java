@@ -141,7 +141,10 @@ public class ChatService {
         text = text == null ? "" : text.strip();
         if (text.isEmpty() || text.length() > 200) throw new IllegalArgumentException("A prayer of 1 to 200 characters");
         if (isMuted(userId)) throw new ForbiddenException("You are muted");
-        if (!repo.tryAcquirePraySlot(userId, Duration.ofMinutes(10))) throw new RateLimitedException("One prayer every 10 minutes");
+        if (!repo.tryAcquirePraySlot(userId, Duration.ofMinutes(10))) {
+            long min = Math.max(1, (repo.prayWait(userId).toSeconds() + 59) / 60);
+            throw new RateLimitedException("God is listening… try again in " + min + " min");
+        }
         long at = System.currentTimeMillis();
         repo.pray(userId, at, text, 20, Duration.ofDays(7));
         postAdmin("🙏 " + userId + " prays: " + text);

@@ -37,8 +37,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   A .state carries the cartridge RAM, so `PlayerConsoles.start` resumes it only through `EmulatorHost.loadStateIfCurrent`:
   its cart RAM (`SameBoy.cartRam`) must equal the one just loaded from the .sav, else the console boots from the .sav
   (the state predates the game's last save; resuming it would flush the older save over the newer). `PlayerConsoles.snapshot`
-  (every 10 min) flushes and parks each awake, unlinked console and copies both files to `saves/{user}/history/`
-  (`CartridgeRepository.keepHistory`, `{id}-{UTC yyyyMMdd-HHmmss.SSS}.sav/.state`, newest 18 = 3 h). Admin player page, Game Boy tab: "Save history" lists them (`GET /api/v1/admin/sessions/{id}/history`
+  (every 5 min) flushes and parks each awake, unlinked console and copies both files to `saves/{user}/history/`
+  (`CartridgeRepository.keepHistory`, `{id}-{UTC yyyyMMdd-HHmmss.SSS}.sav/.state`, newest 36 = 3 h). Admin player page, Game Boy tab: "Save history" lists them (`GET /api/v1/admin/sessions/{id}/history`
   {stamp, at}); Restore (`POST .../history/{stamp}/restore`, `PlayerSessionsService.restore`) closes the console, copies
   the current files into the history (undo), then puts that copy back (no .state in it: theirs is removed).
 - Done: god messages. `POST /api/v1/admin/players/{userId}/god-message` {text} (1-200 chars; 409 when they have no
@@ -51,7 +51,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `POST /api/v1/me/prayers` {text} (`ChatService.pray`: 1-200 chars, chat's mute, one per 10 min `ratelimit:pray:{user}`;
   the last 20 kept a week in list `pibs:prayers:{userId}` as "at|text"; an ADMIN chat line "🙏 X prays: ...") sends
   `PRAYER` {user, text, at} to the player's tabs and to admins; `Prayer.svelte user=` (GameScreen) floats it up off that
-  screen in gold (no chat notice; a 429 just empties the box). Admins get an "A prayer" card (GameToasts, 8 s) on their own /play screen. Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
+  screen in gold. Too soon: the 429 says "God is listening… try again in N min" (`ChatRepository.prayWait`), shown on
+  their own screen as a gold card (`prayerWait` in chat/prayer.svelte.ts, Prayer.svelte). Admins get every prayer on any page
+  (`PrayerAlerts`, in the root layout): a gold card top right until dismissed, a chime (sound on) and a buzz, Answer
+  sends a god message from the card, Open goes to their admin page. Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
   live from PRAYER), Answer focuses the reply box. Not answering is fine.
 - Done: chat commands. Text starting with "/" (Chat, the M box) goes to `POST /api/v1/chat/commands` {text} -> {reply}
   (`ChatCommandController`; `GET` lists the caller's for the Aa panel). Players: /dance (`Dance`, core: turns the trainer

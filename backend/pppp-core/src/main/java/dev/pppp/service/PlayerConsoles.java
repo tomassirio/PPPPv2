@@ -144,15 +144,15 @@ public class PlayerConsoles {
         ghosts.leave(userId);
     }
 
-    /** Snapshots kept per player: every {@link #snapshot} run, ten minutes apart, so three hours back. */
-    public static final int HISTORY = 18;
+    /** Snapshots kept per player: every {@link #snapshot} run, five minutes apart, so three hours back. */
+    public static final int HISTORY = 36;
 
     /**
-     * Every ten minutes each awake, unlinked console is parked as it is (its .sav flushed first, so the two agree),
+     * Every five minutes each awake, unlinked console is parked as it is (its .sav flushed first, so the two agree),
      * and a copy of both goes to saves/{user}/history/ ({@link #HISTORY} kept). The parked state is otherwise written
      * only on pause or a clean shutdown: a crash (2026-11-30, the JVM died) lost every running console's play since.
      */
-    @Scheduled(fixedDelay = 600_000, initialDelay = 600_000)
+    @Scheduled(fixedDelay = 300_000, initialDelay = 300_000)
     public void snapshot() {
         for (String id : List.copyOf(consoles.keySet())) {
             if (idleSince.containsKey(id) || linkedWith(id) != null) continue;

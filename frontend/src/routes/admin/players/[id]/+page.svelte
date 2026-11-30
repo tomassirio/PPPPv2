@@ -74,7 +74,7 @@
 		};
 	});
 
-	// Save history: a copy every 10 minutes while their Game Boy runs (3 h kept); Restore closes it and puts one back.
+	// Save history: a copy every 5 minutes while their Game Boy runs (3 h kept); Restore closes it and puts one back.
 	type Snapshot = { stamp: string; at: number };
 	let history = $state<Snapshot[]>([]);
 	async function loadHistory() {
@@ -425,7 +425,7 @@
 									{/each}
 								</ul>
 							{:else}
-								<p class="muted">No copies yet: one every 10 minutes while their Game Boy runs.</p>
+								<p class="muted">No copies yet: one every 5 minutes while their Game Boy runs.</p>
 							{/if}
 						{/if}
 					</div>
