@@ -18,28 +18,14 @@
 		})
 	);
 
-	// The browser's print dialog (which can also save a PDF) for just the paper: a hidden frame holding only the
-	// image, printed once it has loaded, removed after.
+	// The browser's print dialog (which can also save a PDF) for just the paper: the page itself, with print CSS
+	// (below) hiding all but the paper while <html> has .print-paper. Not a hidden iframe: Chrome on Android and
+	// iOS Safari don't print an iframe's window.
 	function print() {
-		if (!src) return;
-		const frame = document.createElement('iframe');
-		frame.setAttribute('aria-hidden', 'true');
-		frame.style.cssText = 'position:fixed;width:0;height:0;border:0;opacity:0';
-		const url = new URL(`${src}?v=${at}`, location.origin).href;
-		frame.srcdoc = `<!doctype html><title>PPPPv2 print</title><style>@page{margin:12mm}body{margin:0}img{display:block;width:60mm;margin:0 auto;image-rendering:pixelated}</style><img src="${url}">`;
-		frame.onload = () => {
-			const w = frame.contentWindow;
-			const img = frame.contentDocument?.querySelector('img');
-			if (!w || !img) return frame.remove();
-			const go = () => {
-				w.addEventListener('afterprint', () => setTimeout(() => frame.remove(), 0), { once: true });
-				w.focus();
-				w.print();
-			};
-			if (img.complete) go();
-			else img.onload = go;
-		};
-		document.body.append(frame);
+		const html = document.documentElement;
+		html.classList.add('print-paper');
+		addEventListener('afterprint', () => html.classList.remove('print-paper'), { once: true });
+		window.print();
 	}
 </script>
 
@@ -98,6 +84,42 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.paper {
+			animation: none;
+		}
+	}
+	@media print {
+		:global(html.print-paper body *) {
+			visibility: hidden;
+		}
+		:global(html.print-paper) dialog,
+		:global(html.print-paper) .paper,
+		:global(html.print-paper) .paper * {
+			visibility: visible;
+		}
+		:global(html.print-paper) dialog {
+			position: absolute;
+			inset: 0 auto auto 0;
+			max-width: none;
+			max-height: none;
+			margin: 0;
+			padding: 0;
+			border: 0;
+			background: none;
+		}
+		:global(html.print-paper) dialog::backdrop {
+			display: none;
+		}
+		:global(html.print-paper) h2,
+		:global(html.print-paper) .row {
+			display: none;
+		}
+		:global(html.print-paper) .paper {
+			width: 60mm;
+			max-height: none;
+			overflow: visible;
+			padding: 0;
+			box-shadow: none;
+			mask: none;
 			animation: none;
 		}
 	}
