@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -74,6 +75,33 @@ public class CartridgeRepository {
     /** Where a player's console is parked between sessions: {dataDir}/saves/{user}/{id}.state. */
     public Path playerState(String userId, String id) {
         return saves.resolve(dir(userId)).resolve(id + ".state");
+    }
+
+    /**
+     * Copies the player's .sav and .state to {dataDir}/saves/{user}/history/{id}-{UTC yyyyMMdd-HHmmss.SSS}.sav/.state and
+     * keeps the newest {@code keep} of each: older saves to go back to by hand.
+     */
+    public void keepHistory(String userId, String id, int keep) {
+        Path history = saves.resolve(dir(userId)).resolve("history");
+        String stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss.SSS")
+                .withZone(java.time.ZoneOffset.UTC).format(java.time.Instant.now());
+        try {
+            Files.createDirectories(history);
+            for (Path from : List.of(playerBatterySave(userId, id), playerState(userId, id))) {
+                if (!Files.isRegularFile(from)) continue;
+                String ext = from.getFileName().toString().substring(id.length()); // ".sav" or ".state"
+                Files.copy(from, history.resolve(id + "-" + stamp + ext), StandardCopyOption.REPLACE_EXISTING);
+                try (Stream<Path> old = Files.list(history)) {
+                    List<Path> mine = old.filter(p -> {
+                        String n = p.getFileName().toString();
+                        return n.startsWith(id + "-") && n.endsWith(ext);
+                    }).sorted(Comparator.reverseOrder()).toList(); // the stamp sorts by time
+                    for (Path p : mine.subList(Math.min(keep, mine.size()), mine.size())) Files.delete(p);
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Deletes everything stored on disk for the player: battery saves and parked states of every cartridge. */

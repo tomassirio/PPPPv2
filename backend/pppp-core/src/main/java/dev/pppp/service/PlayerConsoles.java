@@ -144,6 +144,31 @@ public class PlayerConsoles {
         ghosts.leave(userId);
     }
 
+    /** Snapshots kept per player: every {@link #snapshot} run, ten minutes apart, so three hours back. */
+    static final int HISTORY = 18;
+
+    /**
+     * Every ten minutes each awake, unlinked console is parked as it is (its .sav flushed first, so the two agree),
+     * and a copy of both goes to saves/{user}/history/ ({@link #HISTORY} kept). The parked state is otherwise written
+     * only on pause or a clean shutdown: a crash (2026-11-30, the JVM died) lost every running console's play since.
+     */
+    @Scheduled(fixedDelay = 600_000, initialDelay = 600_000)
+    public void snapshot() {
+        for (String id : List.copyOf(consoles.keySet())) {
+            if (idleSince.containsKey(id) || linkedWith(id) != null) continue;
+            try {
+                consoles.computeIfPresent(id, (k, c) -> {
+                    if (c.host().status().paused()) return c;
+                    c.host().flushBattery();
+                    if (park(k, c)) files.keepHistory(k, c.cartridgeId(), HISTORY);
+                    return c;
+                });
+            } catch (RuntimeException e) {
+                log.warn("Could not snapshot the console of {}", id, e);
+            }
+        }
+    }
+
     /** Untouched for too long (or closed): tell the listeners, pull their link cable, then pause and park the state. */
     public void idle(String userId) {
         left(userId);
@@ -733,7 +758,8 @@ public class PlayerConsoles {
         Path state = files.playerState(userId, game);
         if (Files.isRegularFile(state)) {
             try {
-                host.loadState(Files.readAllBytes(state));
+                if (!host.loadStateIfCurrent(Files.readAllBytes(state)))
+                    log.warn("{}'s parked {} is older than its battery save; booting from the save", userId, game);
             } catch (IOException | RuntimeException e) {
                 log.warn("Could not resume {} for {}; booting from the battery save", game, userId, e);
             }

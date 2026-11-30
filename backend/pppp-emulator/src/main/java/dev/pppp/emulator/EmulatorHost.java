@@ -331,6 +331,23 @@ public class EmulatorHost {
         });
     }
 
+    /**
+     * Loads the state only when its cartridge RAM is the one the console has now (from its .sav); returns false and
+     * leaves the console as it was otherwise. A state parked before the game's last save (the server died before it
+     * could park again) carries the older save RAM, and loading it would write that over the newer .sav.
+     */
+    public boolean loadStateIfCurrent(byte[] state) {
+        return call(() -> {
+            byte[] now = SameBoy.cartRam(h);
+            byte[] fresh = SameBoy.saveState(h);
+            int error = SameBoy.loadState(h, state);
+            if (error != 0) throw new IllegalStateException("Save state does not fit this console (SameBoy error " + error + ")");
+            if (java.util.Arrays.equals(now, SameBoy.cartRam(h))) return true;
+            SameBoy.loadState(h, fresh);
+            return false;
+        });
+    }
+
     /** Writes the cartridge RAM (and its clock) to its .sav file. No-op when off or the cartridge has no battery. */
     public void flushBattery() {
         try {

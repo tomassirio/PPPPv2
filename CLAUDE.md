@@ -33,6 +33,12 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   control room: one bar with who they are and every action (Profile, Gift in a dialog, Download save, Close Game Boy,
   Reset under ⋯); the screen on the left (sticky); God message on the right above a card with tabs Overview (stats,
   party), Recent, Link cable, Game Boy (save and resume point).
+- Done: crash safety (after the 2026-11-30 JVM crash, SIGSEGV, lost every running console's play since its last park).
+  A .state carries the cartridge RAM, so `PlayerConsoles.start` resumes it only through `EmulatorHost.loadStateIfCurrent`:
+  its cart RAM (`SameBoy.cartRam`) must equal the one just loaded from the .sav, else the console boots from the .sav
+  (the state predates the game's last save; resuming it would flush the older save over the newer). `PlayerConsoles.snapshot`
+  (every 10 min) flushes and parks each awake, unlinked console and copies both files to `saves/{user}/history/`
+  (`CartridgeRepository.keepHistory`, `{id}-{UTC yyyyMMdd-HHmmss.SSS}.sav/.state`, newest 18 = 3 h); restore by hand.
 - Done: god messages. `POST /api/v1/admin/players/{userId}/god-message` {text} (1-200 chars; 409 when they have no
   tab open; not stored; admin chat logs it) sends `GOD_MESSAGE` {text, at} to that player's /ws/events sockets only
   (`EventPublisher.publishTo`), with a copy to admins ({user}) so the admin player page shows it on that player's
