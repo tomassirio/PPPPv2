@@ -45,6 +45,16 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `PRAYER` {user, text, at} to the player's tabs and to admins; `Prayer.svelte user=` (GameScreen) floats it up off that
   screen in gold (no chat notice; a 429 just empties the box). Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
   live from PRAYER), Answer focuses the reply box. Not answering is fine.
+- Done: chat commands. Text starting with "/" (Chat, the M box) goes to `POST /api/v1/chat/commands` {text} -> {reply}
+  (`ChatCommandController`; `GET` lists the caller's for the Aa panel). Players: /dance (`Dance`, core: turns the trainer
+  down, left, up, right three rounds through wPlayerDirection's facing bits, 140 ms a step, back to where they looked;
+  only while free in the overworld, `PokecenterDig.busy`; others see it through Ghosts; `DanceTest` on data/'s games) and
+  /pray (its own `POST /api/v1/me/prayers`, `runCommand` in chat/commands.ts). Admins: /god (`GodMessages`, shared
+  with the admin player page), /gift @name|everyone <gift> [n] (no confirm for everyone), /mute @name [10m|1h|1d],
+  /unmute, /announce (stored as the admin's own line "/announce x": plain chat refuses "/" lines, so only the server
+  writes them; drawn highlighted, `commandLine` / `spoken` in chat/bubble.ts; every screen's GameToasts shows it as an
+  "Announcement" card for 8 s). /help: the commands as a clickable list (a HELP line in Chat, a list in the M box; the
+  server answers it in plain text too). @name = username or shown name without spaces. The M box suggests @names as Chat does (`suggest` in chat/suggest.ts).
 - Done: lobby and link sessions. `LinkService` (core): ready to TRADE/BATTLE in Redis hash `pibs:lobby`, challenges
   (60 s) and sessions (no time cap; a player with no tab open for 60 s leaves, via `LinkService.presence` = EventPublisher.isOnline) in memory, `PlayerConsoles.link/unlink`. REST under `/api/v1/link`; events
   `LOBBY_CHANGED`, `LINK_CHALLENGE`, `LINK_SESSION` (to everyone, with user ids). Panel: `LinkPanel.svelte`.
@@ -241,7 +251,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Sailor (`pickSprite`). `IntroTest` uses data/'s ROMs.
 - Done: Gym Leaders. `PokemonGen2.leaders()`: the 16 badges' leaders (class, gym, type) and their first battle's team
   from TrainerGroups (type byte: moves bit 0, item bit 1), `trainerPic` via `PlayerPic.png`; `GET
-  /api/v1/players/{id}/leaders` and `/leaders/{class}.png` (that Pib's cartridge). Profile Badges & stats: a badge
+  /api/v1/players/{id}/leaders` and `/leaders/{class}.png` (that Pib's cartridge); a leader whose badge they have not
+  earned (`Progress.badges`) comes back with only badge, region and gym, and their picture 404s (the profile shows "???"). Profile Badges & stats: a badge
   clicked shows its leader card; stats as tiles. Profile `stats.partners` adds the link history's partners.
 - Done: Game Boy Printer. sameboy_jni.c plugs SameBoy's printer (`GB_connect_printer`) into every console without a
   link cable (link swaps in the cable's bit callbacks, unlink puts the printer back on both); each print command's

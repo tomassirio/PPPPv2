@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bubble, handleFor, isEmote, letters, mentionAt, mentions, plainText, type BubbleContext } from './bubble';
+import { bubble, commandLine, handleFor, isEmote, letters, mentionAt, mentions, plainText, spoken, type BubbleContext } from './bubble';
 
 const ctx: BubbleContext = {
 	players: [{ id: 'ash@x.y', handles: ['ash', 'Ashy'] }],
@@ -104,5 +104,14 @@ describe('mention suggestions', () => {
 	it('writes the nickname without spaces, else the username', () => {
 		expect(handleFor('Sifón de Soda', 'sifon')).toBe('SifóndeSoda');
 		expect(handleFor('🔥 Blaze', 'blaze')).toBe('blaze');
+	});
+});
+
+describe('command lines', () => {
+	it('reads an admin announcement, nothing else', () => {
+		expect(commandLine('/announce Tonight!')).toEqual({ kind: 'announce', text: '📣 Tonight!' });
+		expect(commandLine('/me waves')).toBeNull();
+		expect(spoken('/announce Tonight!')).toBe('📣 Tonight!');
+		expect(spoken('hi')).toBe('hi');
 	});
 });

@@ -7,7 +7,7 @@
 	import { chatOverlay } from '#lib/chatOverlay.svelte.ts';
 	import { nameColor, type ChatMessage } from '#lib/chat/messages.ts';
 	import { on } from '#lib/events.ts';
-	import { isEmote, mentions, plainText } from '#lib/chat/bubble.ts';
+	import { isEmote, mentions, plainText, spoken } from '#lib/chat/bubble.ts';
 
 	let { hidden = false, user, always = false }: { hidden?: boolean; user?: string; always?: boolean } = $props();
 	const whose = $derived(user ?? session.me?.id);
@@ -30,7 +30,7 @@
 
 <ul class="overlay" class:always aria-hidden="true">
 	{#each lines as m (m.id)}
-		<li><b style:color={nameColor(m.user)}>{nameOf(m.user)}</b> {plainText(m.text)}</li>
+		<li><b style:color={nameColor(m.user)}>{nameOf(m.user)}</b> {plainText(spoken(m.text))}</li>
 	{/each}
 </ul>
 

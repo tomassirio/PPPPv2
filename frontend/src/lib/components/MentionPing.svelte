@@ -4,7 +4,7 @@
 <script lang="ts">
 	import { fade, fly } from 'svelte/transition';
 	import { on } from '#lib/events.ts';
-	import { mentions, plainText } from '#lib/chat/bubble.ts';
+	import { mentions, plainText, spoken } from '#lib/chat/bubble.ts';
 	import { nameColor, type ChatMessage } from '#lib/chat/messages.ts';
 	import { handlesOf, nameOf } from '#lib/pictures.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -18,7 +18,7 @@
 	$effect(() =>
 		on('CHAT_MESSAGE', (m: ChatMessage) => {
 			if (!user || m.kind !== 'USER' || m.user === user || !mentions(m.text, handlesOf(user))) return;
-			ping = { user: m.user, text: plainText(m.text), at: m.at };
+			ping = { user: m.user, text: plainText(spoken(m.text)), at: m.at };
 			if (user === session.me?.id) {
 				navigator.vibrate?.([30, 40, 30]);
 				tip('mention');

@@ -49,10 +49,13 @@ public class PlayerController {
     private final ProgressTracker tracker;
     private final dev.pppp.service.LinkService link;
     private final dev.pppp.service.game.MysteryGifts gifts;
+    private final dev.pppp.realtime.GodMessages god;
 
     public PlayerController(PlayerConsoles consoles, CartridgeService cartridges, PlayerResetService resets, KeyBindingService keys,
                             EventPublisher events, ChatService chat, dev.pppp.service.game.PokecenterDig dig,
-                            ProgressTracker tracker, dev.pppp.service.LinkService link, dev.pppp.service.game.MysteryGifts gifts) {
+                            ProgressTracker tracker, dev.pppp.service.LinkService link, dev.pppp.service.game.MysteryGifts gifts,
+                            dev.pppp.realtime.GodMessages god) {
+        this.god = god;
         this.gifts = gifts;
         this.dig = dig;
         this.tracker = tracker;
@@ -207,15 +210,7 @@ public class PlayerController {
      */
     @PostMapping("/api/v1/admin/players/{userId}/god-message")
     public ResponseEntity<Void> godMessage(@PathVariable String userId, @RequestBody GodMessage body, Authentication auth) {
-        String text = body == null || body.text() == null ? "" : body.text().strip();
-        if (text.isEmpty() || text.length() > 200) throw new IllegalArgumentException("A message of 1 to 200 characters");
-        String to = userId.toLowerCase(java.util.Locale.ROOT);
-        var message = java.util.Map.of("text", text, "at", System.currentTimeMillis(), "user", to);
-        if (!events.publishTo(to, "GOD_MESSAGE", message)) {
-            throw new IllegalStateException(to + " has no tab open");
-        }
-        events.publishToAdmins("GOD_MESSAGE", message); // admins watching that player's screen see it there too
-        chat.postAdmin(CurrentUser.id(auth) + " sent a god message to " + to + ": " + text);
+        god.send(CurrentUser.id(auth), userId, body == null ? null : body.text());
         return ResponseEntity.noContent().build();
     }
 

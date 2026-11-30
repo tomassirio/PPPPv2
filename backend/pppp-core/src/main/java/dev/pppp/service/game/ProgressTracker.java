@@ -709,15 +709,24 @@ public class ProgressTracker {
     }
 
     /** The badges' Gym Leaders and teams as this player's cartridge has them; empty for a game without them. */
+    /**
+     * The badges' Gym Leaders; one whose badge the player has not earned yet keeps only badge, region and gym (leader,
+     * type, picture and team stay a surprise until they beat them).
+     */
     public List<dev.pppp.model.GymLeader> leaders(String userId) {
         if (!repo.ranking().contains(userId)) throw new NotFoundException("No player " + userId);
-        return profile(userId) instanceof PokemonGen2 g ? g.leaders() : List.of();
+        if (!(profile(userId) instanceof PokemonGen2 g)) return List.of();
+        Set<String> earned = awarded.computeIfAbsent(userId, repo::progress).badges();
+        return g.leaders().stream().map(l -> earned.contains(l.badge()) ? l
+                : new dev.pppp.model.GymLeader(l.badge(), l.region(), null, l.gym(), null, -1, List.of())).toList();
     }
 
-    /** A Gym Leader's picture (PNG) from this player's cartridge, or null. */
+    /** A Gym Leader's picture (PNG) from this player's cartridge, or null (also for a leader they have not beaten). */
     public byte[] leaderPic(String userId, int trainerClass) {
         if (!(profile(userId) instanceof PokemonGen2 g)) return null;
-        return g.leaders().stream().anyMatch(l -> l.trainerClass() == trainerClass) ? g.trainerPic(trainerClass) : null;
+        Set<String> earned = awarded.computeIfAbsent(userId, repo::progress).badges();
+        return g.leaders().stream().anyMatch(l -> l.trainerClass() == trainerClass && earned.contains(l.badge()))
+                ? g.trainerPic(trainerClass) : null;
     }
 
     /** Everyone they linked with: the log's, and the link history's battles and trades (older links the log missed). */

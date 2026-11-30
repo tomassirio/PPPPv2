@@ -6,6 +6,17 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.20',
+		date: '2026-11-30',
+		items: [
+			'/dance in the chat: your trainer spins in place, and everyone around sees it. Stand still in the open to dance.',
+			'/help lists the commands; click one to start typing it.',
+			'Announcements from the admins pop up on everyone\'s screen.',
+			'The M box suggests names after @, like the chat does.',
+			'Badges & stats: a Gym Leader stays a mystery until you win their badge.'
+		]
+	},
+	{
 		version: '2.2.19',
 		date: '2026-11-30',
 		items: ['Pray: type /pray and your words in the chat (or tap 🙏 by the message box). Your prayer rises off your screen and reaches god, who may answer... or not. One prayer every 10 minutes.', 'Keys 1, 2 and 3 jump to the Scoreboard, Activity and Chat. M opens a little box to write a message without leaving what you are looking at (change them in Settings).']

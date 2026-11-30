@@ -258,4 +258,26 @@ class ChatApiTest {
         react("loud@y.z", system, "angry").andExpect(status().isForbidden());
         react("p@y.z", system, "angry").andExpect(status().isOk());
     }
+
+    ResultActions command(String userId, String text, String role) throws Exception {
+        String[] roles = role.equals("ADMIN") ? new String[] {"PLAYER", "ADMIN"} : new String[] {role}; // admins play too
+        return mvc.perform(post("/api/v1/chat/commands").with(user(userId).roles(roles)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("text", text))));
+    }
+
+    /** Only the server writes "/" lines; /dance needs a running game; admin commands are guarded. */
+    @Test
+    void chatCommands() throws Exception {
+        send("p@y.z", "/announce fake").andExpect(status().isBadRequest()); // plain chat refuses "/" lines
+        command("p@y.z", "/nope", "PLAYER").andExpect(status().isBadRequest());
+        command("p@y.z", "/dance", "PLAYER").andExpect(status().isConflict()); // no Game Boy running
+        command("p@y.z", "/announce hi", "PLAYER").andExpect(status().isForbidden());
+        command("p@y.z", "/unmute @p", "PLAYER").andExpect(status().isForbidden());
+        command("boss@y.z", "/announce Tonight!", "ADMIN").andExpect(status().isOk());
+        assertThat(chat.history(null, 1, false).get(0).text()).isEqualTo("/announce Tonight!");
+        command("boss@y.z", "/mute @nobody 1h", "ADMIN").andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/chat/commands").with(user("p@y.z").roles("PLAYER")))
+                .andExpect(jsonPath("$[*].usage").value(org.hamcrest.Matchers.hasItem("/dance")))
+                .andExpect(jsonPath("$[*].usage").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("/announce <text>"))));
+    }
 }

@@ -11,7 +11,7 @@ export type ChatMessage = {
 	user: string;
 	name: string;
 	text: string;
-	kind: string; // 'USER' | 'SYSTEM' (everyone) | 'ADMIN' (admins only)
+	kind: string; // 'USER' | 'SYSTEM' (everyone) | 'ADMIN' (admins only); this browser only: 'LOCAL', 'HELP'
 	at: number;
 	reactions?: Record<string, string[]>; // reaction id -> user ids
 };

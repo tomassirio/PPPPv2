@@ -121,6 +121,15 @@ export function isEmote(text: string): boolean {
 	return !('segs' in bubble(text)) || /^\s*:shrug:\s*$/i.test(text);
 }
 
+/** An admin's /announce line (only the server writes lines starting with "/"): its words, null for anything else. */
+export function commandLine(text: string): { kind: 'announce'; text: string } | null {
+	const m = /^\/announce ([\s\S]+)$/.exec(text);
+	return m ? { kind: 'announce', text: `📣 ${m[1]}` } : null;
+}
+
+/** What a line says out loud (speech bubbles, the screen's chat lines): an /announce's words, anything else as typed. */
+export const spoken = (text: string) => commandLine(text)?.text ?? text;
+
 /** The line as plain text: the effect markers taken out (**hi** -> hi), :shrug: and :fucku: drawn. */
 export const plainText = (text: string) => parse(text, {}).map((s) => s.text).join('');
 

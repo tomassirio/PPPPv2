@@ -1,7 +1,9 @@
 <!-- CONTRACT: self-contained chat panel; only prop: onminimize (a "−" that hides it). Fills its container's height; the play page decides placement. -->
 <script lang="ts">
-	import { handlesOf, nameOf, usernameOf } from '#lib/pictures.svelte.ts';
-	import { EMOTES, FORMATS, handleFor, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
+	import { handlesOf, nameOf } from '#lib/pictures.svelte.ts';
+	import { commandLine, EMOTES, FORMATS, isEmote, mentionAt, mentions, plainText } from '#lib/chat/bubble.ts';
+	import { commands, runCommand, type Command } from '#lib/chat/commands.ts';
+	import { suggest } from '#lib/chat/suggest.ts';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { onMount, tick } from 'svelte';
@@ -104,6 +106,19 @@
 	}
 
 	/** Adds messages; follows the bottom unless the reader scrolled up. */
+	// Lines only this browser has: a command's answer (LOCAL). Not stored: gone on reload. Their ids sort right after the newest line so far (stored ids carry the server's clock, not ours).
+	let localSeq = 0;
+	function local(m: Omit<ChatMessage, 'id' | 'name'>) {
+		const newest = messages.at(-1)?.id.split('-')[0] ?? `${m.at}`;
+		return add([{ ...m, id: `${newest}-${900_000_000 + ++localSeq}`, name: '' }]);
+	}
+	const isPrivate = (m: ChatMessage) => m.kind === 'LOCAL' || m.kind === 'HELP';
+	// The Aa panel's command list (GET /chat/commands: admins see theirs too).
+	let commandList = $state<Command[]>([]);
+	onMount(() => {
+		commands().then((c) => (commandList = c));
+	});
+
 	async function add(incoming: ChatMessage[]) {
 		messages = merge(messages, incoming);
 		await tick();
@@ -171,16 +186,7 @@
 	let pick = $state(0);
 	let closedAt = $state(-1); // the @ whose suggestions Esc closed
 	const at = $derived(mentionAt(draft, cursor));
-	const suggestions = $derived.by(() => {
-		if (!at || at.start === closedAt) return [];
-		const q = at.query.toLowerCase();
-		return board.rows
-			.filter((r) => r.userId !== session.me?.id)
-			.map((r) => ({ id: r.userId, online: r.online, handle: handleFor(nameOf(r.userId), usernameOf(r.userId).slice(1)) }))
-			.filter((s) => [s.handle, nameOf(s.id), usernameOf(s.id).slice(1)].some((h) => h.toLowerCase().startsWith(q)))
-			.sort((a, b) => Number(b.online) - Number(a.online))
-			.slice(0, 5);
-	});
+	const suggestions = $derived(!at || at.start === closedAt ? [] : suggest(at.query, session.me?.id));
 	$effect(() => {
 		void at?.start;
 		pick = 0; // a new @ starts at the top
@@ -211,16 +217,26 @@
 		if (!text || sending) return;
 		sending = true;
 		error = note = '';
-		// "/pray ..." goes up to god (the admins), not into the chat: it rises off your screen (Prayer).
-		const prayer = /^\/pray(?:\s+([\s\S]*))?$/i.exec(text);
-		if (prayer) {
-			// No notices: it rises off the screen (Prayer) or, past one per 10 minutes, is lost in the void.
+		// A command (lib/chat/commands.ts): what everyone sees comes back as CHAT_MESSAGE; an answer only for you
+		// shows here as an "Only you" line.
+		if (/^\/help\s*$/i.test(text)) {
+			// The commands as a list you can click (the server would answer in plain text).
+			draft = '';
+			sending = false;
+			stick = true;
+			await local({ user: session.me?.id ?? '', text: '', kind: 'HELP', at: Date.now() });
+			return;
+		}
+		if (text.startsWith('/')) {
 			try {
-				if (prayer[1]?.trim()) await api('POST', '/me/prayers', { text: prayer[1] });
+				const reply = await runCommand(text);
 				draft = '';
+				stick = true;
+				if (reply) await local({ user: session.me?.id ?? '', text: reply, kind: 'LOCAL', at: Date.now() });
 			} catch (err) {
-				if (err instanceof ApiError && err.status === 429) draft = '';
-				else error = err instanceof ApiError ? err.detail : 'Could not pray. Check your connection.';
+				if (!(err instanceof ApiError)) error = 'Could not send. Check your connection.';
+				else if (err.status === 429) error = 'Slow down: one message per second.';
+				else error = err.detail;
 			} finally {
 				sending = false;
 			}
@@ -364,6 +380,24 @@
 		{/if}
 		{#each shown as m (m.id)}
 			{@const system = isSystem(m)}
+			{#if isPrivate(m)}
+				<!-- Only this browser has it: an answer to your command. Text only. -->
+				<li class="private">
+					<div class="head">
+						<span class="who grow">Only you</span>
+						<time class="ts" datetime={new Date(m.at).toISOString()}>{time(m.at)}</time>
+					</div>
+					{#if m.kind === 'HELP'}
+						<ul class="help-list" aria-label="Commands">
+							{#each commandList as c (c.usage)}
+								<li><button type="button" onclick={() => insert(`${c.usage.split(' ')[0]} `, true)}><code>{c.usage}</code><span>{c.about}</span></button></li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="text body">{m.text}</p>
+					{/if}
+				</li>
+			{:else}
 			<li class:system class:mine={m.user === session.me?.id} class:tagged={!system && tagsMe(m)}>
 				<!-- Name, react and time on one line; the message underneath. System lines keep their text on the first line. -->
 				<div class="head">
@@ -382,7 +416,11 @@
 					{/if}
 					<time class="ts" datetime={new Date(m.at).toISOString()}>{time(m.at)}</time>
 				</div>
-				{#if !system}<p class="text body">{#each pieces(m.text) as p, k (k)}{#if p.user}<b class="at" style:--name={nameColor(p.user)}>{p.text}</b>{:else}{p.text}{/if}{/each}</p>{/if}
+				{#if !system}
+					{@const c = commandLine(m.text)}
+					{#if c}<p class="text body cmd {c.kind}">{c.text}</p>
+					{:else}<p class="text body">{#each pieces(m.text) as p, k (k)}{#if p.user}<b class="at" style:--name={nameColor(p.user)}>{p.text}</b>{:else}{p.text}{/if}{/each}</p>{/if}
+				{/if}
 				{#if admin && !system}
 					<span class="mod">
 						<button type="button" onclick={() => del(m)} aria-label="Delete message from {nameOf(m.user)}">Delete</button>
@@ -413,6 +451,7 @@
 					</div>
 				{/if}
 			</li>
+			{/if}
 		{/each}
 	</ul>
 
@@ -460,6 +499,14 @@
 						<li><button type="button" onclick={() => insert(f.insert)}><code>{f.example}</code><span>{f.label}</span></button></li>
 					{/each}
 				</ul>
+				{#if commandList.length}
+					<p class="help-h">Commands</p>
+					<ul class="commands">
+						{#each commandList as c (c.usage)}
+							<li><button type="button" onclick={() => insert(`${c.usage.split(' ')[0]} `, true)}><code>{c.usage}</code><span>{c.about}</span></button></li>
+						{/each}
+					</ul>
+				{/if}
 				<p class="help-h">Emotes <span>(sent alone: over your head on the screen)</span></p>
 				<ul class="emotes">
 					{#each EMOTES as e (e.example)}
@@ -803,6 +850,60 @@
 		padding-left: 8px;
 	}
 	/* A line that tags the player: an accent bar and a light tint. */
+	/* Lines only you see: a command's answer. */
+	.private {
+		border-left: 2px dashed var(--border-strong);
+		padding-left: 8px;
+	}
+	.private .who {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.private .text {
+		font-size: 13px;
+		color: var(--muted);
+	}
+	/* /help: one command a row, click one to start typing it. */
+	.help-list {
+		margin: 4px 0 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: 2px;
+	}
+	.help-list button {
+		display: flex;
+		flex-direction: column; /* the command over what it does: the chat column is narrow */
+		gap: 1px;
+		align-items: flex-start;
+		width: 100%;
+		padding: 4px 6px;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--text);
+		font-size: 13px;
+		text-align: left;
+		cursor: pointer;
+	}
+	.help-list button:hover,
+	.help-list button:focus-visible {
+		background: color-mix(in srgb, var(--text) 10%, transparent);
+	}
+	.help-list code {
+		flex: none;
+		color: var(--accent-text);
+	}
+	.help-list span {
+		color: var(--muted);
+	}
+	/* An admin's /announce stands out. */
+	.cmd.announce {
+		padding: 6px 10px;
+		border-radius: 8px;
+		background: color-mix(in oklab, var(--accent) 18%, transparent);
+		font-weight: 700;
+	}
 	.tagged {
 		border-left: 3px solid var(--accent);
 		padding-left: 8px;
