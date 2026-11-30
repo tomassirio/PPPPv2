@@ -74,6 +74,26 @@
 		};
 	});
 
+	// Save history: a copy every 10 minutes while their Game Boy runs (3 h kept); Restore closes it and puts one back.
+	type Snapshot = { stamp: string; at: number };
+	let history = $state<Snapshot[]>([]);
+	async function loadHistory() {
+		history = (await act('Load save history', () => api<Snapshot[]>('GET', `/admin/sessions/${encodeURIComponent(id)}/history`), undefined, true)) ?? [];
+	}
+	$effect(() => {
+		if (tab === 'gb' && session.me && isAdmin(session.me)) loadHistory();
+	});
+	async function restore(s: Snapshot) {
+		const at = new Date(s.at).toLocaleString();
+		await act(
+			`Restore ${nameOf(id)} to ${at}`,
+			() => api('POST', `/admin/sessions/${encodeURIComponent(id)}/history/${s.stamp}/restore`),
+			`Put ${nameOf(id)}'s game back to ${at}? Their Game Boy closes now; what they have now is kept as the newest copy.`
+		);
+		loadSession();
+		loadHistory();
+	}
+
 	async function closeGb() {
 		await act(`Close ${id}'s Game Boy`, () => api('POST', `/admin/sessions/${encodeURIComponent(id)}/close`), `Close ${nameOf(id)}'s Game Boy now? Its state is parked; they resume where they were.`);
 		loadSession();
@@ -394,6 +414,19 @@
 									</div>
 								</dl>
 							{/if}
+							<h3 class="history-title">Save history</h3>
+							{#if history.length}
+								<ul class="history">
+									{#each history as s (s.stamp)}
+										<li>
+											<span>{new Date(s.at).toLocaleString()}<small>{when(s.at)}</small></span>
+											<button type="button" class="tool" onclick={() => restore(s)}>Restore</button>
+										</li>
+									{/each}
+								</ul>
+							{:else}
+								<p class="muted">No copies yet: one every 10 minutes while their Game Boy runs.</p>
+							{/if}
 						{/if}
 					</div>
 				</section>
@@ -678,6 +711,33 @@
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.history-title {
+		margin: 16px 0 8px;
+		font-size: 13px;
+	}
+	.history {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: 6px;
+		max-height: 320px;
+		overflow-y: auto;
+	}
+	.history li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 6px 10px;
+		border-radius: 10px;
+		background: var(--sunk);
+		font-size: 13px;
+	}
+	.history small {
+		margin-left: 8px;
 		color: var(--muted);
 	}
 	.tiles {

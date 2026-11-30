@@ -145,7 +145,7 @@ public class PlayerConsoles {
     }
 
     /** Snapshots kept per player: every {@link #snapshot} run, ten minutes apart, so three hours back. */
-    static final int HISTORY = 18;
+    public static final int HISTORY = 18;
 
     /**
      * Every ten minutes each awake, unlinked console is parked as it is (its .sav flushed first, so the two agree),

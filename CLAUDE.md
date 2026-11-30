@@ -38,7 +38,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   its cart RAM (`SameBoy.cartRam`) must equal the one just loaded from the .sav, else the console boots from the .sav
   (the state predates the game's last save; resuming it would flush the older save over the newer). `PlayerConsoles.snapshot`
   (every 10 min) flushes and parks each awake, unlinked console and copies both files to `saves/{user}/history/`
-  (`CartridgeRepository.keepHistory`, `{id}-{UTC yyyyMMdd-HHmmss.SSS}.sav/.state`, newest 18 = 3 h); restore by hand.
+  (`CartridgeRepository.keepHistory`, `{id}-{UTC yyyyMMdd-HHmmss.SSS}.sav/.state`, newest 18 = 3 h). Admin player page, Game Boy tab: "Save history" lists them (`GET /api/v1/admin/sessions/{id}/history`
+  {stamp, at}); Restore (`POST .../history/{stamp}/restore`, `PlayerSessionsService.restore`) closes the console, copies
+  the current files into the history (undo), then puts that copy back (no .state in it: theirs is removed).
 - Done: god messages. `POST /api/v1/admin/players/{userId}/god-message` {text} (1-200 chars; 409 when they have no
   tab open; not stored; admin chat logs it) sends `GOD_MESSAGE` {text, at} to that player's /ws/events sockets only
   (`EventPublisher.publishTo`), with a copy to admins ({user}) so the admin player page shows it on that player's

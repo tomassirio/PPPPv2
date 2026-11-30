@@ -31,6 +31,17 @@ class CartridgeRepositoryTest {
             assertThat(all.stream().filter(p -> p.toString().endsWith(".sav")).map(this::first)).containsExactly(2, 3, 4);
             assertThat(all.stream().filter(p -> p.toString().endsWith(".state")).map(this::first)).containsExactly(12, 13, 14);
         }
+        // Back to the oldest kept copy; what it replaces becomes the newest copy (undo).
+        var copies = files.history("a@b.c", "gold");
+        assertThat(copies).hasSize(3);
+        Thread.sleep(2);
+        assertThat(files.restore("a@b.c", "gold", copies.getLast().stamp(), 3)).isTrue();
+        assertThat(Files.readAllBytes(sav)).containsExactly(2);
+        assertThat(Files.readAllBytes(state)).containsExactly(12);
+        String undo = files.history("a@b.c", "gold").getFirst().stamp();
+        assertThat(Files.readAllBytes(history.resolve("gold-" + undo + ".sav"))).containsExactly(4);
+        assertThat(files.restore("a@b.c", "gold", "../../x", 3)).isFalse();
+
         files.deletePlayerFiles("a@b.c");
         assertThat(history).doesNotExist();
     }

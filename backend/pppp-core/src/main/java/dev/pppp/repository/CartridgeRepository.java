@@ -104,6 +104,53 @@ public class CartridgeRepository {
         }
     }
 
+    /** One copy in a player's history: its stamp (the file names' part after the cartridge id) and when, epoch ms. */
+    public record Snapshot(String stamp, long at) {}
+
+    private static final java.util.regex.Pattern STAMP = java.util.regex.Pattern.compile("\\d{8}-\\d{6}\\.\\d{3}");
+
+    /** The player's history copies of that cartridge's save, newest first. */
+    public List<Snapshot> history(String userId, String id) {
+        Path history = saves.resolve(dir(userId)).resolve("history");
+        if (!Files.isDirectory(history)) return List.of();
+        try (Stream<Path> all = Files.list(history)) {
+            return all.map(p -> p.getFileName().toString())
+                    .filter(n -> n.startsWith(id + "-") && n.endsWith(".sav"))
+                    .map(n -> n.substring(id.length() + 1, n.length() - ".sav".length()))
+                    .filter(stamp -> STAMP.matcher(stamp).matches())
+                    .sorted(Comparator.reverseOrder())
+                    .map(stamp -> new Snapshot(stamp, java.time.LocalDateTime.parse(stamp,
+                            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss.SSS"))
+                            .toInstant(java.time.ZoneOffset.UTC).toEpochMilli()))
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Puts that history copy back as the player's .sav and .state (no .state in the copy: theirs is removed, so the game
+     * boots from the save). The files it replaces go to the history first, so a restore can be undone. The console must
+     * be off. False when there is no such copy.
+     */
+    public boolean restore(String userId, String id, String stamp, int keep) {
+        if (!STAMP.matcher(stamp).matches()) return false;
+        Path history = saves.resolve(dir(userId)).resolve("history");
+        Path sav = history.resolve(id + "-" + stamp + ".sav"), state = history.resolve(id + "-" + stamp + ".state");
+        if (!Files.isRegularFile(sav)) return false;
+        try {
+            byte[] savBytes = Files.readAllBytes(sav); // read before keepHistory: it may prune this very copy
+            byte[] stateBytes = Files.isRegularFile(state) ? Files.readAllBytes(state) : null;
+            keepHistory(userId, id, keep);
+            Files.write(playerBatterySave(userId, id), savBytes);
+            if (stateBytes != null) Files.write(playerState(userId, id), stateBytes);
+            else Files.deleteIfExists(playerState(userId, id));
+            return true;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Deletes everything stored on disk for the player: battery saves and parked states of every cartridge. */
     public void deletePlayerFiles(String userId) {
         Path dir = saves.resolve(dir(userId));
