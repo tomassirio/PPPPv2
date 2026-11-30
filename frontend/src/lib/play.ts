@@ -12,20 +12,22 @@ export function nearbyPlayers([self, ...ghosts]: ScreenPlayer[]): string[] {
 
 /** Which keyboard key presses each pad button: one key per button, as KeyboardEvent.key (letters lower-case). */
 /** The pad buttons' keys; fast toggles Fast forward, full the full screen (null or absent: none). */
-export type Bindings = Record<Button, string> & { fast?: string | null; full?: string | null; chat?: string | null };
+export type Bindings = Record<Button, string> & { fast?: string | null; full?: string | null; chat?: string | null; scores?: string | null; activity?: string | null; chatTab?: string | null };
 /** Everything a key can be bound to: the pad buttons and Fast. */
 export type Binding = Button | 'fast' | 'full';
 
 export const BUTTONS: Button[] = ['up', 'down', 'left', 'right', 'a', 'b', 'start', 'select'];
 export const BINDINGS: Binding[] = [...BUTTONS, 'fast', 'full'];
-/** Keyboard only (a controller can't type): the key that opens the chat. */
-export type KeyBinding = Binding | 'chat';
-export const KEY_BINDINGS: KeyBinding[] = [...BINDINGS, 'chat'];
+/** Keyboard only (a controller can't type): chat opens a box to write a message; scores, activity and chatTab switch
+ * /play to those panels. */
+export type PanelKey = 'chat' | 'scores' | 'activity' | 'chatTab';
+export type KeyBinding = Binding | PanelKey;
+export const KEY_BINDINGS: KeyBinding[] = [...BINDINGS, 'chat', 'scores', 'activity', 'chatTab'];
 
 /** The two ready-made layouts; players can change any key from there (Settings in the account menu). */
 export const PRESETS = {
-	arrows: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'z', b: 'x', start: 'Enter', select: 'Shift', fast: ' ', full: 'f', chat: 'm' },
-	wasd: { up: 'w', down: 's', left: 'a', right: 'd', a: 'k', b: 'j', start: 'Enter', select: 'Shift', fast: ' ', full: 'f', chat: 'm' }
+	arrows: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'z', b: 'x', start: 'Enter', select: 'Shift', fast: ' ', full: 'f', chat: 'm', scores: '1', activity: '2', chatTab: '3' },
+	wasd: { up: 'w', down: 's', left: 'a', right: 'd', a: 'k', b: 'j', start: 'Enter', select: 'Shift', fast: ' ', full: 'f', chat: 'm', scores: '1', activity: '2', chatTab: '3' }
 } satisfies Record<string, Bindings>;
 
 /** Keys that can't be bound: they move focus or close dialogs. */
@@ -46,7 +48,7 @@ export function rebind(bindings: Bindings, button: KeyBinding, key: string): { b
 	if (other) {
 		const old = bindings[button];
 		if (old) next[other] = old;
-		else if (other === 'fast' || other === 'full' || other === 'chat') next[other] = null; // it had that key, the button takes it; it is left with none
+		else if (other === 'fast' || other === 'full' || other === 'chat' || other === 'scores' || other === 'activity' || other === 'chatTab') next[other] = null; // it had that key, the button takes it; it is left with none
 	}
 	return { bindings: next, swapped: other };
 }
@@ -79,9 +81,9 @@ export function isFastKey(e: KeyLike, bindings: Bindings, which: 'fast' | 'full'
 	return normKey(e.key) === key;
 }
 
-/** The player's chat key (M unless changed in Settings). */
-export function isChatKey(e: KeyLike, bindings: Bindings): boolean {
-	return !!bindings.chat && !notForShortcuts(e) && normKey(e.key) === bindings.chat;
+/** The player's key for a /play panel or the message box (chat M, scores 1, activity 2, chatTab 3 unless changed). */
+export function isChatKey(e: KeyLike, bindings: Bindings, which: PanelKey = 'chat'): boolean {
+	return !!bindings[which] && !notForShortcuts(e) && normKey(e.key) === bindings[which];
 }
 
 /** The bits of a Gamepad (Gamepad API) a controller reading needs; `mapping` 'standard' is the W3C layout. */

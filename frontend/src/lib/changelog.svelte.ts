@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.19',
+		date: '2026-11-30',
+		items: ['Pray: type /pray and your words in the chat (or tap 🙏 by the message box). Your prayer rises off your screen and reaches god, who may answer... or not. One prayer every 10 minutes.', 'Keys 1, 2 and 3 jump to the Scoreboard, Activity and Chat. M opens a little box to write a message without leaving what you are looking at (change them in Settings).']
+	},
+	{
 		version: '2.2.18',
 		date: '2026-11-30',
 		items: [

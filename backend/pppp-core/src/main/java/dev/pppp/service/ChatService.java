@@ -116,6 +116,31 @@ public class ChatService {
         events.publishEvent(new LiveEvent("WAVE", Map.of("user", target, "from", userId)));
     }
 
+    public record Prayer(String text, long at) {}
+
+    /**
+     * A prayer to god (the admins): 1-200 characters, chat's mute, one per 10 minutes. Kept a week (the last 20, for the
+     * admin player page) and logged as an ADMIN chat line. God doesn't have to answer.
+     */
+    public Prayer pray(String userId, String text) {
+        text = text == null ? "" : text.strip();
+        if (text.isEmpty() || text.length() > 200) throw new IllegalArgumentException("A prayer of 1 to 200 characters");
+        if (isMuted(userId)) throw new ForbiddenException("You are muted");
+        if (!repo.tryAcquirePraySlot(userId, Duration.ofMinutes(10))) throw new RateLimitedException("One prayer every 10 minutes");
+        long at = System.currentTimeMillis();
+        repo.pray(userId, at, text, 20, Duration.ofDays(7));
+        postAdmin("🙏 " + userId + " prays: " + text);
+        return new Prayer(text, at);
+    }
+
+    /** The player's prayers of the last week, newest first. */
+    public List<Prayer> prayers(String userId) {
+        return repo.prayers(userId).stream().map(p -> {
+            int bar = p.indexOf('|');
+            return new Prayer(p.substring(bar + 1), Long.parseLong(p.substring(0, bar)));
+        }).toList();
+    }
+
     /** A reaction anywhere (chat's mute, one per 250 ms): throws when the player may not react now. */
     public void reactionSlot(String userId) {
         if (isMuted(userId)) throw new ForbiddenException("You are muted");

@@ -29,13 +29,22 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   with 4410. The next open boots from the parked state. Admin: People's Manage opens `/admin/players/{id}`: their
   Game Boy (`GET /api/v1/admin/sessions/{userId}`: RUNNING / IDLE / PAUSED-not-saved / CLOSED, last action, pause or
   shutdown time, .sav and .state info; `POST /{userId}/close`; `GET /{userId}/save` downloads the .sav), its screen live
-  while it runs (admins may watch any running console on /ws/watch/{id}) or powered off, stats, Reset run.
+  while it runs (admins may watch any running console on /ws/watch/{id}) or powered off, stats, Reset run. Laid out as a
+  control room: one bar with who they are and every action (Profile, Gift in a dialog, Download save, Close Game Boy,
+  Reset under ⋯); the screen on the left (sticky); God message on the right above a card with tabs Overview (stats,
+  party), Recent, Link cable, Game Boy (save and resume point).
 - Done: god messages. `POST /api/v1/admin/players/{userId}/god-message` {text} (1-200 chars; 409 when they have no
   tab open; not stored; admin chat logs it) sends `GOD_MESSAGE` {text, at} to that player's /ws/events sockets only
   (`EventPublisher.publishTo`), with a copy to admins ({user}) so the admin player page shows it on that player's
   screen. `GodMessage.svelte user=` writes it across that screen in glowing purple text, fading in and out, one at a
   time. The admin player page shows everything the player sees: /ws/watch carries the same name tags + notes text
   message as /ws/screen, plus their notification cards (`GameToasts user=`) and the chat overlay.
+- Done: prayers, the god message's way back. `/pray <text>` in chat (or Chat's 🙏 button, which types it) ->
+  `POST /api/v1/me/prayers` {text} (`ChatService.pray`: 1-200 chars, chat's mute, one per 10 min `ratelimit:pray:{user}`;
+  the last 20 kept a week in list `pibs:prayers:{userId}` as "at|text"; an ADMIN chat line "🙏 X prays: ...") sends
+  `PRAYER` {user, text, at} to the player's tabs and to admins; `Prayer.svelte user=` (GameScreen) floats it up off that
+  screen in gold (no chat notice; a 429 just empties the box). Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
+  live from PRAYER), Answer focuses the reply box. Not answering is fine.
 - Done: lobby and link sessions. `LinkService` (core): ready to TRADE/BATTLE in Redis hash `pibs:lobby`, challenges
   (60 s) and sessions (no time cap; a player with no tab open for 60 s leaves, via `LinkService.presence` = EventPublisher.isOnline) in memory, `PlayerConsoles.link/unlink`. REST under `/api/v1/link`; events
   `LOBBY_CHANGED`, `LINK_CHALLENGE`, `LINK_SESSION` (to everyone, with user ids). Panel: `LinkPanel.svelte`.
@@ -217,7 +226,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   for older saved layouts unless a button has Space): Settings lists it as a 9th row and on the keyboard drawing;
   `SpeedControl` toggles on it (`isFastKey`). Chat key (`chat`, Redis field `chat`, M by default and for older saved layouts unless taken; keyboard only):
   on /play it opens Chat with the cursor in the box (`isChatKey`); Enter sends / Esc leaves and the box blurs so the
-  keys play again. While M is the chat key, M no longer toggles the sound (`SoundControl`). Notification cards (`GameToasts`) swipe away (sideways or up, finger or
+  keys play again. Since then the chat key opens `QuickChat` (a box for one
+  message or /pray, whatever panel is open) instead; Scoreboard, Activity and Chat keys (`scores` / `activity` / `chatTab`,
+  Redis fields of the same name, 1, 2 and 3 by default and for older saved layouts unless taken; keyboard only) switch
+  /play to that panel (`isChatKey(e, b, which)`). The chat box shows no key hint. While M is the chat key, M no longer toggles the sound (`SoundControl`). Notification cards (`GameToasts`) swipe away (sideways or up, finger or
   mouse; × for keyboards), are see-through, and catches/sightings take the Pokémon's tier (`GET /api/v1/game/tiers`,
   PowerRating letters by dex number: S/M legendary, A epic, B rare, C uncommon, D-F common).
 - Done: the new-game intro (`Intro.patch` at insert, last in the chain, all three games): Oak's speech rewritten
@@ -315,10 +327,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   deadliest foe from sorted set `pibs:blackouts` (stain JSON by time, 40 days; `BloodstainRepository.save` logs each));
   `WeeklyReport.svelte` (podium, stat tiles, blackouts and rarest cards) opens on /play on Sundays from 10:00 Amsterdam
   time, that day only, after the daily reward, once per browser (`pppp.weekly:{user}`; `/play?weekly` any time; the daily rewards dialog has "This week's report", `weekly.open` in daily.svelte.ts).
-  Admin page: a toolbar (Watch everyone, Mystery Gift in a dialog, Clear system messages), People as compact rows
+  Admin page: the actions (Watch everyone, Mystery Gift in a dialog, Clear system messages) stacked under Cartridges, People as compact rows
   (online = presence, then points; Manage + a ⋯ menu: role, mute 10 min / 1 h / 1 day, ban, reset, remove), Access
   requests only while someone waits, Cartridges compact beside it. `/admin/watch`: the admin's own screen (/ws/screen)
-  and every other running console via /ws/watch, with the chat. Presence: the browser sends "alive" every 25 s on
+  and every other running console via /ws/watch, with the chat (its "−" hides it, Show chat in the header brings it back; localStorage `pppp.watchChat`); every screen there and on the admin player page floats new chat lines (`ChatOverlay always`, otherwise phones only). Presence: the browser sends "alive" every 25 s on
   /ws/events; `EventPublisher` drops a socket silent 90 s (a sleeping phone). Online but console paused shows "Idle" (yellow) in the top bar list and admin People. Controllers: Gamepad API read per frame in `Gamepad.svelte` (`padButtons` in play.ts; default right/top face = A, bottom/left = B, Back/Start, d-pad, left stick, RB = Fast); Settings' Controller section (`ControllerSettings`) rebinds by pressing, per browser (`pad.svelte.ts`, localStorage `pppp.padmap`). Konami: a click within 800 ms of the code
   doesn't skip (a phone's A tap clicked the curtains).
 - Done: radar and waves. `Ghosts.radar`: the players on your map off screen but within 20 steps (screen pixels past

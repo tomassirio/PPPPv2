@@ -65,27 +65,27 @@
 				</p>
 			{/if}
 		</div>
-		<!-- Everyday actions in one row; People is the page; the rarely touched panels sit beside it (under it on phones). -->
-		<nav class="toolbar" aria-label="Admin actions">
-			<a class="tool" href="/admin/watch" aria-label="Watch everyone">
-				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-					><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg
-				>Watch<span class="long"> everyone</span></a
-			>
-			<button type="button" class="tool" aria-label="Mystery Gift" onclick={() => gifts?.showModal()}>
-				<span aria-hidden="true">🎁</span><span class="long">Mystery </span>Gift
-			</button>
-			<button type="button" class="tool danger-tool" aria-label="Clear system messages" onclick={clearSystem} title="Removes all System and Admin messages; players’ messages stay">
-				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-					><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg
-				>Clear<span class="long"> system messages</span>
-			</button>
-		</nav>
 		<main class="layout">
 			<div class="main-col"><PeoplePanel /></div>
 			<div class="side-col">
 				<AccessRequestsPanel />
 				<CartridgesPanel />
+				<!-- Everyday actions, under the side panels (People is the page). -->
+				<nav class="toolbar" aria-label="Admin actions">
+					<a class="tool" href="/admin/watch" aria-label="Watch everyone">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+							><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg
+						>Watch<span class="long"> everyone</span></a
+					>
+					<button type="button" class="tool" aria-label="Mystery Gift" onclick={() => gifts?.showModal()}>
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg><span class="long">Mystery </span>Gift
+					</button>
+					<button type="button" class="tool danger-tool" aria-label="Clear system messages" onclick={clearSystem} title="Removes all System and Admin messages; players’ messages stay">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+							><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg
+						>Clear<span class="long"> system messages</span>
+					</button>
+				</nav>
 			</div>
 		</main>
 		<dialog class="gifts-dialog" bind:this={gifts} aria-label="Mystery Gift" onclick={(e) => e.target === gifts && gifts?.close()}>
@@ -104,9 +104,8 @@
 <style>
 	.toolbar {
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
 		gap: 8px;
-		margin-bottom: 16px;
 	}
 	.tool {
 		display: inline-flex;
@@ -127,7 +126,6 @@
 	}
 	.danger-tool {
 		color: var(--danger);
-		margin-left: auto;
 	}
 	.layout {
 		display: grid !important;
@@ -171,23 +169,6 @@
 	@media (max-width: 900px) {
 		.layout {
 			grid-template-columns: minmax(0, 1fr) !important;
-		}
-	}
-	@media (max-width: 520px) {
-		.long {
-			display: none;
-		}
-		.toolbar {
-			flex-wrap: nowrap;
-		}
-		.tool {
-			flex: 1 1 auto;
-			justify-content: center;
-			padding: 0 10px !important;
-			font-size: 13px;
-		}
-		.danger-tool {
-			margin-left: 0;
 		}
 	}
 </style>
