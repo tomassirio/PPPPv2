@@ -12,7 +12,7 @@
 	import { api } from '#lib/api.ts';
 	import { nameOf } from '#lib/pictures.svelte.ts';
 	import { REACTIONS } from '#lib/chat/messages.ts';
-	import { session } from '#lib/session.svelte.ts';
+	import { isAdmin, session } from '#lib/session.svelte.ts';
 	import RarityBall from '#lib/components/RarityBall.svelte';
 	import { tip } from '#lib/tour.svelte.ts';
 	import { giftArt } from '#lib/daily.svelte.ts';
@@ -20,7 +20,7 @@
 	import type { ChatMessage } from '#lib/chat/messages.ts';
 
 	const SHOW_MS = 4200;
-	const showMs = (e: { type: string }) => (e.type === 'ANNOUNCE' ? 8000 : SHOW_MS); // time to read a sentence
+	const showMs = (e: { type: string }) => (e.type === 'ANNOUNCE' || e.type === 'PRAYER' ? 8000 : SHOW_MS); // time to read a sentence
 	const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	let queue = $state<(ScoreEvent & { src?: string })[]>([]);
@@ -87,6 +87,13 @@
 			if (mine) navigator.vibrate?.([30, 40, 30]);
 		})
 	);
+	// A player's prayer: a card for admins on their own screen (the admin player page floats it over theirs instead).
+	$effect(() =>
+		on('PRAYER', (p: { user: string; text: string }) => {
+			if (watched || !isAdmin(session.me) || p.user === session.me?.id) return;
+			queue = [...queue, { user: p.user, type: 'PRAYER', detail: `${nameOf(p.user)}: ${p.text}`, points: 0, at: Date.now() }].slice(-5);
+		})
+	);
 	$effect(() => {
 		if (current && mine) tip('toast');
 	});
@@ -140,7 +147,8 @@
 		WONDER: 'Wonder Trade',
 		STAIN: 'Bloodstain',
 		FIRST: 'First Pib to catch it!',
-		ANNOUNCE: 'Announcement'
+		ANNOUNCE: 'Announcement',
+		PRAYER: 'A prayer'
 	};
 	// The card's main line: the thing itself, not a sentence about "You".
 	function line(e: ScoreEvent): string {
@@ -179,7 +187,7 @@
 	// their points' (tierOf).
 	$effect(loadTiers);
 	const tier = (e: ScoreEvent): Rarity =>
-		e.type === 'FIRST' || e.type === 'ANNOUNCE' ? 'epic' : e.type === 'WONDER' ? 'rare' : e.type === 'STAIN' ? 'uncommon' : entryRarity(e, game.summary?.collection.names ?? [], tiers.list);
+		e.type === 'FIRST' || e.type === 'ANNOUNCE' || e.type === 'PRAYER' ? 'epic' : e.type === 'WONDER' ? 'rare' : e.type === 'STAIN' ? 'uncommon' : entryRarity(e, game.summary?.collection.names ?? [], tiers.list);
 	const loud = (e: ScoreEvent) => tier(e) === 'epic' || tier(e) === 'legendary';
 	let broken = $state(false);
 	$effect(() => {
@@ -213,6 +221,8 @@
 						<span class="gift">🎁</span>
 					{:else if current.type === 'ANNOUNCE'}
 						<span class="gift">📣</span>
+					{:else if current.type === 'PRAYER'}
+						<span class="gift">🙏</span>
 					{:else if src && !broken}
 						<img {src} alt="" onerror={() => (broken = true)} />
 					{:else}

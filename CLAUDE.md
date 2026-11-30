@@ -51,7 +51,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `POST /api/v1/me/prayers` {text} (`ChatService.pray`: 1-200 chars, chat's mute, one per 10 min `ratelimit:pray:{user}`;
   the last 20 kept a week in list `pibs:prayers:{userId}` as "at|text"; an ADMIN chat line "🙏 X prays: ...") sends
   `PRAYER` {user, text, at} to the player's tabs and to admins; `Prayer.svelte user=` (GameScreen) floats it up off that
-  screen in gold (no chat notice; a 429 just empties the box). Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
+  screen in gold (no chat notice; a 429 just empties the box). Admins get an "A prayer" card (GameToasts, 8 s) on their own /play screen. Admin player page: the God message box lists their last 5 (`GET /api/v1/admin/players/{id}/prayers`,
   live from PRAYER), Answer focuses the reply box. Not answering is fine.
 - Done: chat commands. Text starting with "/" (Chat, the M box) goes to `POST /api/v1/chat/commands` {text} -> {reply}
   (`ChatCommandController`; `GET` lists the caller's for the Aa panel). Players: /dance (`Dance`, core: turns the trainer
