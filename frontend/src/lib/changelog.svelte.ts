@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.22',
+		date: '2026-11-30',
+		items: ['Mystery Gift Pokémon (like the Konami code prima donna) wait for a free spot in your party: if yours is full you now get told, and your other gifts keep arriving meanwhile.']
+	},
+	{
 		version: '2.2.21',
 		date: '2026-11-30',
 		items: ['Your game is safer: the server now keeps your Game Boy every 5 minutes (and a few hours of copies), and a save you made in the game always wins over an older resume point. Sorry to everyone who lost progress today.', 'Praying too often? God lets you know how long until you can pray again.']

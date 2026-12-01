@@ -20,7 +20,7 @@
 	import type { ChatMessage } from '#lib/chat/messages.ts';
 
 	const SHOW_MS = 4200;
-	const showMs = (e: { type: string }) => (e.type === 'ANNOUNCE' ? 8000 : SHOW_MS); // time to read a sentence
+	const showMs = (e: { type: string }) => (e.type === 'ANNOUNCE' || e.type === 'GIFT_WAIT' ? 8000 : SHOW_MS); // time to read a sentence
 	const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	let queue = $state<(ScoreEvent & { src?: string })[]>([]);
@@ -43,6 +43,16 @@
 			const detail = g.pokemon ? `${name === 'Odd Egg' ? 'An Odd Egg' : name} joined your party` : `${g.quantity}× ${name} in your PC`;
 			queue = [...queue, { user: g.user, type: 'GIFT', detail, points: 0, at: Date.now(), src: giftArt(g.name)?.src }].slice(-5);
 			if (mine) navigator.vibrate?.([20, 30, 20, 30, 60]);
+		})
+	);
+	// An event Pokémon that can't join a party of six yet (the server says so every 30 minutes until it fits).
+	$effect(() =>
+		on('MYSTERY_GIFT_WAITING', (g: { user: string; name: string }) => {
+			if (g.user !== whose) return;
+			const name = g.name.replace(/\s*\(.*\)$/, '');
+			const detail = `${name} is waiting for you! Your party is full: leave a Pokémon in a PC box to make room.`;
+			queue = [...queue, { user: g.user, type: 'GIFT_WAIT', detail, points: 0, at: Date.now(), src: giftArt(g.name)?.src }].slice(-5);
+			if (mine) navigator.vibrate?.([20, 30, 20]);
 		})
 	);
 	// Someone Wonder Traded and got the Pokémon this player had put in the pool.
@@ -140,7 +150,8 @@
 		WONDER: 'Wonder Trade',
 		STAIN: 'Bloodstain',
 		FIRST: 'First Pib to catch it!',
-		ANNOUNCE: 'Announcement'
+		ANNOUNCE: 'Announcement',
+		GIFT_WAIT: 'Mystery Gift waiting'
 	};
 	// The card's main line: the thing itself, not a sentence about "You".
 	function line(e: ScoreEvent): string {
@@ -209,7 +220,7 @@
 				onpointercancel={drop}
 			>
 				<span class="art" aria-hidden="true">
-					{#if current.type === 'GIFT' && !src}
+					{#if (current.type === 'GIFT' || current.type === 'GIFT_WAIT') && !src}
 						<span class="gift">🎁</span>
 					{:else if current.type === 'ANNOUNCE'}
 						<span class="gift">📣</span>

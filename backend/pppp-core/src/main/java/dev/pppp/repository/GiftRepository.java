@@ -20,24 +20,25 @@ public class GiftRepository {
         redis.opsForHash().increment(StatsRepository.STATS, "giftsSent", 1);
     }
 
-    /** The oldest gift reached the player's game. */
-    public void delivered(String userId) {
-        pop(userId);
+    /** That waiting gift (an entry of {@link #all}) reached the player's game. */
+    public void delivered(String userId, String entry) {
+        drop(userId, entry);
         redis.opsForHash().increment(StatsRepository.STATS, "giftsDelivered", 1);
+    }
+
+    /** Every gift waiting for the player, oldest first. */
+    public java.util.List<String> all(String userId) {
+        return redis.opsForList().range(key(userId), 0, -1);
+    }
+
+    /** Takes that waiting gift (the oldest of its kind) out of the list. */
+    public void drop(String userId, String entry) {
+        redis.opsForList().remove(key(userId), 1, entry);
     }
 
     /** Gifts still waiting for these players. */
     public long waiting(java.util.Collection<String> userIds) {
         return userIds.stream().mapToLong(id -> java.util.Objects.requireNonNullElse(redis.opsForList().size(key(id)), 0L)).sum();
-    }
-
-    /** The oldest waiting gift, or null. */
-    public String peek(String userId) {
-        return redis.opsForList().index(key(userId), 0);
-    }
-
-    public void pop(String userId) {
-        redis.opsForList().leftPop(key(userId));
     }
 
     /** Every gift still waiting for the player (a reset run). */

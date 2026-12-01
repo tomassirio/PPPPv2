@@ -324,7 +324,7 @@
 				<img src={face} alt="" />
 				<span>
 					Gotcha! PIBSIGNO. was caught!
-					{#if gifted}<br />And he left you a Mystery Gift! 🎁{/if}
+					{#if gifted}<br />And he left you a Mystery Gift! 🎁 Keep a spot free in your party.{/if}
 				</span>
 			</p>
 		{/if}
