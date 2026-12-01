@@ -5,6 +5,7 @@ import dev.pppp.config.PpppProperties;
 import dev.pppp.emulator.Button;
 import dev.pppp.emulator.Bus;
 import dev.pppp.emulator.EmulatorHost;
+import dev.pppp.exception.ConsolesFullException;
 import dev.pppp.repository.CartridgeRepository;
 import dev.pppp.repository.PlayerRepository;
 import dev.pppp.service.game.AaaaCalls;
@@ -102,6 +103,7 @@ public class PlayerConsoles {
         this.inactivity = props.consoles().inactivity();
         this.unwatched = props.consoles().unwatched();
         this.history = props.consoles().history();
+        this.max = props.consoles().max();
         this.features = props.features();
         this.snapshotEvery = props.consoles().snapshotEvery().toMillis();
         this.nextSnapshot = System.currentTimeMillis() + snapshotEvery;
@@ -124,9 +126,14 @@ public class PlayerConsoles {
         if (!cartridgeId.equals(game)) throw new IllegalStateException("You already picked " + game);
     }
 
-    /** Boots or wakes the player's console. IllegalStateException when they have not picked a game. */
+    /**
+     * Boots or wakes the player's console. IllegalStateException when they have not picked a game,
+     * ConsolesFullException when waking it would pass pppp.consoles.max.
+     */
     public void open(String userId) {
         consoles.compute(userId, (id, c) -> {
+            // ponytail: two players opening at the same moment can both get the last slot; a global lock if that matters.
+            if (max > 0 && (c == null || c.host().status().paused()) && awake().size() >= max) throw new ConsolesFullException(max);
             if (c == null) c = start(id);
             c.host().resume();
             idleSince.remove(id);
@@ -154,6 +161,8 @@ public class PlayerConsoles {
         ghosts.leave(userId);
     }
 
+    /** pppp.consoles.max: consoles awake at once, 0 for no cap. */
+    private final int max;
     /** pppp.consoles.history: snapshots kept per player (36 five minutes apart: three hours back). */
     private final int history;
     /** pppp.features: which ROM patches and frame hooks a console gets. */

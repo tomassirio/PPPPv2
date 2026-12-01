@@ -419,8 +419,11 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   over the jar's; the values live in values.yaml `application` (camelCase), secrets in secret.yaml. A new setting goes
   in all three: the record, the template, values.yaml. A change restarts the pod. The browser reads what it needs from `GET /api/v1/public/config` (`ConfigController`: link challenge, chat and nickname
   limits, weekly and day zones; `config.svelte.ts`, loaded by the root layout; defaults until then), never a build-time value. The frontend chart's
-  nginx `resolver` is a value. Plan towards a public version: a running-console cap and an access mode
-  (allowlist / requests / open) next.
+  nginx `resolver` is a value.
+  `pppp.consoles.max` (0 = no cap): consoles awake at once; `PlayerConsoles.open` throws `ConsolesFullException` when
+  booting or waking one would pass it, /ws/screen closes 4429 and GameScreen says "All Game Boys are in use" and keeps
+  retrying. `pppp.people.access`: who may sign in off the allowlist: `allowlist` (turned away), `requests` (default:
+  an access request), `open` (`AllowlistService.letIn` adds them as a player).
 - Done: feature flags. `pppp.features.disabled` (values.yaml `application.features.disabled`, kebab-case `Feature`
   names; empty by default: every feature stays on while the friends play; a misspelt one stops start-up). Off means:
   `FeatureGate` (pppp-app config) answers 404 for that feature's endpoints (one path table; only registered when

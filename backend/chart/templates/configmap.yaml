@@ -28,6 +28,7 @@ data:
         unwatched: {{ .Values.application.consoles.unwatched | quote }}
         snapshot-every: {{ .Values.application.consoles.snapshotEvery | quote }}
         history: {{ .Values.application.consoles.history }}
+        max: {{ .Values.application.consoles.max }}
       link:
         challenge-ttl: {{ .Values.application.link.challengeTtl | quote }}
         away-limit: {{ .Values.application.link.awayLimit | quote }}
@@ -50,6 +51,7 @@ data:
         nickname-max: {{ .Values.application.people.nicknameMax }}
         access-requests: {{ .Values.application.people.accessRequests }}
         presence-timeout: {{ .Values.application.people.presenceTimeout | quote }}
+        access: {{ .Values.application.people.access | quote }}
       cartridges:
         min-size: {{ .Values.application.cartridges.minSize | quote }}
         max-size: {{ .Values.application.cartridges.maxSize | quote }}

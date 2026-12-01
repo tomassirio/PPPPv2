@@ -1,6 +1,7 @@
 package dev.pppp.service;
 
 import dev.pppp.config.PpppProperties;
+import dev.pppp.config.PpppProperties.Access;
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.model.AccessRequest;
 import dev.pppp.model.LiveEvent;
@@ -76,7 +77,7 @@ public class AllowlistService {
     }
 
     /** Every player's shown name: their nickname, else their Google name (players without either: none). */
-    public java.util.Map<String, String> names() {
+    public Map<String, String> names() {
         Map<String, String> out = new HashMap<>(repo.names());
         out.putAll(repo.nicknames());
         return out;
@@ -113,7 +114,7 @@ public class AllowlistService {
     }
 
     /** Player id -> profile photo URL, for players who have opened the page since photos were remembered. */
-    public java.util.Map<String, String> pictures() {
+    public Map<String, String> pictures() {
         return repo.pictures();
     }
 
@@ -143,11 +144,20 @@ public class AllowlistService {
         if (old != null && old != role) events.publishEvent(new UserSessionsEndedEvent(id));
     }
 
+    /** pppp.people.access OPEN: a stranger signing in is put on the allowlist as a player. False otherwise. */
+    public boolean letIn(String email) {
+        if (props.people().access() != Access.OPEN) return false;
+        put(email, Role.PLAYER);
+        return true;
+    }
+
     /**
      * A verified Google account that is not on the allowlist tried to sign in: keep it for the admins to decide.
-     * Returns false when it is not kept (rejected before, or too many pending), so the sign-in page can say so.
+     * Returns false when it is not kept (pppp.people.access ALLOWLIST, rejected before, or too many pending), so the
+     * sign-in page can say so.
      */
     public boolean requestAccess(String email, String name, String picture) {
+        if (props.people().access() == Access.ALLOWLIST) return false;
         String id = normalize(email);
         if (requests.isRejected(id)) return false;
         boolean known = requests.exists(id);
@@ -184,7 +194,7 @@ public class AllowlistService {
 
     /** Only the count goes out (to every browser); admins fetch the list itself. */
     private void requestsChanged() {
-        events.publishEvent(new LiveEvent("ACCESS_REQUESTS", java.util.Map.of("pending", requests.count())));
+        events.publishEvent(new LiveEvent("ACCESS_REQUESTS", Map.of("pending", requests.count())));
     }
 
     /** Like put, but only for someone already allowlisted. */

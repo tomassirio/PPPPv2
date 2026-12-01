@@ -40,6 +40,7 @@ application:
     unwatched: 2m         # no /play screen open this long pauses it
     snapshotEvery: 5m     # each awake, unlinked console parked and copied into its save history
     history: 36           # save history copies kept per player (36 x 5 min = 3 h)
+    max: 0                # consoles running at once; another player waits for one ("all in use"); 0 = no cap
   link:
     challengeTtl: 60s     # a challenge waits this long for an answer
     awayLimit: 60s        # a linked player with no tab open this long leaves the session
@@ -62,6 +63,7 @@ application:
     nicknameMax: 24
     accessRequests: 200   # pending access requests kept at most
     presenceTimeout: 90s  # a silent /ws/events socket is dropped after this
+    access: requests      # strangers' sign-ins: allowlist (turned away), requests (admins decide), open (let in)
   cartridges:             # ROM uploads; spring.servlet.multipart in the jar caps the request at 9MB
     minSize: 32KB
     maxSize: 8MB

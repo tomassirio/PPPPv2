@@ -39,11 +39,12 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     /**
      * PlayerConsoles. inactivity: no button or activity ping for this long pauses a console; grace: paused this long
      * shuts it down; unwatched: no /play screen open this long pauses it; snapshotEvery: how often each awake, unlinked
-     * console is parked and copied into its save history, which keeps the newest {@code history} copies.
+     * console is parked and copied into its save history, which keeps the newest {@code history} copies; max: consoles
+     * awake at once (0: no cap), another player's screen waits until one pauses.
      */
     public record Consoles(@DefaultValue("1h") Duration inactivity, @DefaultValue("1d") Duration grace,
                            @DefaultValue("2m") Duration unwatched, @DefaultValue("5m") Duration snapshotEvery,
-                           @DefaultValue("36") int history) {}
+                           @DefaultValue("36") int history, @DefaultValue("0") int max) {}
 
     /**
      * LinkService. challengeTtl: how long a challenge waits for an answer; awayLimit: a linked player with no tab open
@@ -76,7 +77,13 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
      * 25 s "alive" and a background tab's once-a-minute timers.
      */
     public record People(@DefaultValue("24") int nicknameMax, @DefaultValue("200") int accessRequests,
-                         @DefaultValue("90s") Duration presenceTimeout) {}
+                         @DefaultValue("90s") Duration presenceTimeout, @DefaultValue("requests") Access access) {}
+
+    /**
+     * Who may sign in with a Google account that is not on the allowlist: ALLOWLIST nobody (turned away), REQUESTS
+     * keeps an access request for the admins (the default), OPEN lets them straight in as a player.
+     */
+    public enum Access { ALLOWLIST, REQUESTS, OPEN }
 
     /** ROM uploads: the smallest and largest accepted (spring.servlet.multipart caps the request as well). */
     public record Cartridges(@DefaultValue("32KB") DataSize minSize, @DefaultValue("8MB") DataSize maxSize) {}
