@@ -35,7 +35,7 @@ public class AaaaMail {
     private static final int LINE = 16, NEXT = 0x4E, END = 0x50, SPACE = 0x7F;
     private static final int ARTICUNO = 144, PORTRAITMAIL = 0xB7, AUTHOR_ID = 1;
 
-    /** The Mail (one is two lines of 16; a list so more could follow in mailbox order). */
+    /** The default Mail (pppp.rom.aaaa.mail: two lines of 16; "Pib" is pppp.brand.player's). */
     static final String[][] TEXT = {{"Thank you, Pib!", "Mt.Silver awaits"}};
 
     private final PlayerConsoles consoles;
@@ -43,9 +43,16 @@ public class AaaaMail {
     private final PokecenterDig dig;
 
     private final PpppProperties.Features features;
+    /** The Mail as pppp.rom.aaaa has it: its two lines ("Pib" as pppp.brand.player) and its author. */
+    private final String line1, line2, author;
 
     public AaaaMail(PlayerConsoles consoles, PlayerRepository players, PokecenterDig dig, PpppProperties props) {
         this.features = props.flags();
+        var aaaa = props.rom().aaaa();
+        String player = RomText.player(props.brand());
+        this.line1 = thanks(line(aaaa.mail().isEmpty() ? "" : aaaa.mail().get(0)), player);
+        this.line2 = line(aaaa.mail().size() < 2 ? "" : aaaa.mail().get(1));
+        this.author = RomText.word(aaaa.name(), 7, "AAAA");
         this.consoles = consoles;
         this.players = players;
         this.dig = dig;
@@ -59,7 +66,7 @@ public class AaaaMail {
             if (!consoles.isAwake(id) || consoles.linkedWith(id) != null || players.aaaaMail(id)) continue;
             PokecenterDig.Game game = dig.game(id);
             if (game == null) continue; // not Gold, Silver or Crystal
-            Boolean done = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) == null && write(bus));
+            Boolean done = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) == null && write(bus, line1, line2, author));
             if (Boolean.TRUE.equals(done)) {
                 players.markAaaaMail(id);
                 log.info("AAAA's Mail delivered to {}", id);
@@ -72,19 +79,36 @@ public class AaaaMail {
      * mailbox has no room for all of them (the next try may find room).
      */
     static boolean write(Bus bus) {
+        return write(bus, TEXT[0][0], TEXT[0][1], "AAAA");
+    }
+
+    /** What a Mail line can hold: the characters {@link #encode} has, 16 at most. */
+    static String line(String s) {
+        String l = s == null ? "" : s.replaceAll("[^A-Za-z0-9 !,.'\\-]", "").strip();
+        return l.substring(0, Math.min(LINE, l.length()));
+    }
+
+    /** The first line with player in it: "Thank you, Pib!", shorter when it would not fit 16. */
+    static String thanks(String line, String player) {
+        for (String s : new String[] {line.replace("Pib", player), "Thanks, " + player + "!", "Thank you!"}) {
+            if (s.length() <= LINE) return s;
+        }
+        return "Thank you!";
+    }
+
+    /** Writes one Mail of line1, line2 from author. */
+    static boolean write(Bus bus, String line1, String line2, String author) {
         bus.setByte(RAMG, SRAM_ENABLE);
         try {
             bus.setByte(RAMB, 1);
             if (bus.getByte(CHECK_VALUE) != SAVE_CHECK_VALUE_1) return false; // never saved: no mailbox yet
             bus.setByte(RAMB, 0);
             int count = bus.getByte(MAILBOX_COUNT);
-            if (count + TEXT.length > CAPACITY) return false;
-            for (int i = 0; i < TEXT.length; i++) {
-                byte[] mail = mail(TEXT[i][0], TEXT[i][1]);
-                int at = MAILBOXES + (count + i) * MAIL_LENGTH;
-                for (int b = 0; b < MAIL_LENGTH; b++) bus.setByte(at + b, mail[b] & 0xFF);
-            }
-            bus.setByte(MAILBOX_COUNT, count + TEXT.length);
+            if (count + 1 > CAPACITY) return false;
+            byte[] mail = mail(line1, line2, author);
+            int at = MAILBOXES + count * MAIL_LENGTH;
+            for (int b = 0; b < MAIL_LENGTH; b++) bus.setByte(at + b, mail[b] & 0xFF);
+            bus.setByte(MAILBOX_COUNT, count + 1);
             for (int b = 0; b < MAILBOX_BYTES; b++) bus.setByte(BACKUP + b, bus.getByte(MAILBOX_COUNT + b));
             return true;
         } finally {
@@ -94,12 +118,17 @@ public class AaaaMail {
 
     /** One mailmsg: line 1 (spaces), '<NEXT>', line 2 ('@'), author "AAAA", ID, Articuno, Portrait Mail. */
     static byte[] mail(String line1, String line2) {
+        return mail(line1, line2, "AAAA");
+    }
+
+    /** As mail(line1, line2), from author (at most 7). */
+    static byte[] mail(String line1, String line2, String author) {
         byte[] m = new byte[MAIL_LENGTH];
         int o = 0;
         for (int i = 0; i < LINE; i++) m[o++] = (byte) (i < line1.length() ? encode(line1.charAt(i)) : SPACE);
         m[o++] = (byte) NEXT;
         for (int i = 0; i < LINE; i++) m[o++] = (byte) (i < line2.length() ? encode(line2.charAt(i)) : END);
-        for (int i = 0; i < 10; i++) m[o++] = (byte) (i < 4 ? 0x80 : END); // "AAAA@@@@@@"
+        for (int i = 0; i < 10; i++) m[o++] = (byte) (i < author.length() ? encode(author.charAt(i)) : END); // "AAAA@@@@@@"
         m[o++] = (byte) (AUTHOR_ID >> 8);
         m[o++] = (byte) AUTHOR_ID;
         m[o++] = (byte) ARTICUNO;

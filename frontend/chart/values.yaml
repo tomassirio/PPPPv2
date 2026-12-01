@@ -9,6 +9,15 @@ service:
 # The cluster's DNS service, for nginx to find the backend (k3s: 10.43.0.10; kube-dns: kubectl -n kube-system get svc).
 resolver: 10.43.0.10
 
+# Link previews (index.html's meta tags, read without JS). The backend chart's application.brand names the rest.
+brand:
+  name: PPPPv2
+  title: Pibs & Pibettes Play Pokémon V2
+  description: Gold, Silver and Crystal together, one Game Boy per Pib.
+  url: https://pppp-v2.tomassir.io/
+  image: https://pppp-v2.tomassir.io/og-image.png   # absolute, 1200x630
+  touchIcon: /apple-touch-icon.png
+
 backend:
   service: ppppv2-backend
   port: 8080

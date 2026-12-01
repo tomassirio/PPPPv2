@@ -20,6 +20,22 @@ import java.util.Arrays;
  * CleanUpBattleRAM clears wBattleMode after the battle.
  */
 public final class V1Red {
+    /** RECORD with pppp.rom.aaaa.name in place of "AAAA". */
+    private final byte[] record;
+
+    public V1Red() {
+        this("AAAA");
+    }
+
+    /** name: his trainer name (letters, digits and spaces, at most 7; RomText). */
+    public V1Red(String name) {
+        byte[] n = PokecenterDig.text(RomText.word(name, 7, "AAAA"));
+        byte[] r = new byte[n.length + RECORD.length - 5];
+        System.arraycopy(n, 1, r, 0, n.length - 1); // without TX_START
+        r[n.length - 1] = 0x50;
+        System.arraycopy(RECORD, 5, r, n.length, RECORD.length - 5);
+        this.record = r;
+    }
 
     /** "RED@", TRAINERTYPE_MOVES, then Lv 81 Pikachu: the start of Red's record in all three games. */
     private static final byte[] RED = {(byte) 0x91, (byte) 0x84, (byte) 0x83, 0x50, 1, 81, 25};
@@ -49,6 +65,11 @@ public final class V1Red {
     /** wBattleMode, wOtherTrainerClass, wCurOTMon, wEnemyMonNickname (pret pokecrystal11.sym / pokegold.sym). */
     private int battleMode, trainerClass, curOTMon, enemyNickname;
 
+    /** The trainer record this one writes (tests). */
+    byte[] record() {
+        return record;
+    }
+
     /** The ROM with Red replaced, or the same array when it is not a Gen 2 Pokémon ROM laid out as expected. */
     public byte[] patch(byte[] rom) {
         Boolean crystal = PokemonGen2.crystal(rom);
@@ -63,7 +84,7 @@ public final class V1Red {
         for (int i = slot; i < bank + BANK; i++) if (rom[i] != 0) return rom; // not free
         if (groupPointer < 0) return rom;
         byte[] out = rom.clone();
-        System.arraycopy(RECORD, 0, out, slot, RECORD.length);
+        System.arraycopy(record, 0, out, slot, record.length);
         out[groupPointer] = (byte) (BANK + slot % BANK);
         out[groupPointer + 1] = (byte) ((BANK + slot % BANK) >> 8);
         battleMode = crystal ? 0xD22D : 0xD116;

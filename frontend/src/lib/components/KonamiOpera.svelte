@@ -9,10 +9,13 @@
      (with a game picked), POST /me/konami queues the prima donna, a shiny Jigglypuff, as a Mystery Gift.
      Skip: the button, Esc or a click. Reduced motion: the same stage, standing still. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import { konami } from '#lib/konami.svelte.ts';
 	import { aria, gotcha } from '#lib/teaser.ts';
-	import face from '#lib/assets/konami-face.webp';
+	import bundledFace from '#lib/assets/konami-face.webp';
 	import { api } from '#lib/api.js';
+	// pppp.konami.face, else the bundled one.
+	const face = $derived(config.konami.face || bundledFace);
 
 	const BEAT = 0.4; // seconds; the CSS dances on --beat too
 	const REPRISE: [number, number][] = [
@@ -63,13 +66,13 @@
 	];
 	const at = (p: Phase) => PHASES.find(([q]) => q === p)![1] * BEAT * 1000;
 	const SURTITLES: Record<Phase, string> = {
-		overture: 'ATTO I · Il Pib Selvatico',
-		aria: '♪ O PIBSIGNO., stella del Johto! ♪',
+		overture: `ATTO I · Il ${config.brand.player} Selvatico`,
+		aria: `♪ O ${config.konami.diva}, stella del Johto! ♪`,
 		climax: '♪ Tutti i Pokémon cantano per te! ♪',
 		finale: '♪ PIBSIIIIIGNOOOOO.! ♪',
-		cancan: '♪ ATTO II · Il Can-can del Pib ♪',
+		cancan: `♪ ATTO II · Il Can-can del ${config.brand.player} ♪`,
 		lmao: 'AY LMAO! Che vergogna! Ancora! ANCORA!',
-		fried: 'ATTO III · Il Pib Fritto 🔥🔥🔥',
+		fried: `ATTO III · Il ${config.brand.player} Fritto 🔥🔥🔥`,
 		bravo: '🅱️ravo! 🅱️ravissimo! 😂👌',
 		outro: ''
 	};
@@ -302,7 +305,7 @@
 		{/each}
 		{#if phase === 'fried'}
 			<p class="meme top" aria-hidden="true">When u enter the Konami code</p>
-			<p class="meme bottom" aria-hidden="true">and PIBSIGNO. hits different 😂👌</p>
+			<p class="meme bottom" aria-hidden="true">and {config.konami.diva} hits different 😂👌</p>
 		{/if}
 		<div class="fry" aria-hidden="true"></div>
 
@@ -323,7 +326,7 @@
 			<p class="textbox">
 				<img src={face} alt="" />
 				<span>
-					Gotcha! PIBSIGNO. was caught!
+					Gotcha! {config.konami.diva} was caught!
 					{#if gifted}<br />And he left you a Mystery Gift! 🎁 Keep a spot free in your party.{/if}
 				</span>
 			</p>

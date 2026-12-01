@@ -71,10 +71,40 @@ application:
   cartridges:             # ROM uploads; spring.servlet.multipart in the jar caps the request at 9MB
     minSize: 32KB
     maxSize: 8MB
-  brand:
-    name: PPPPv2          # page titles and the Cable Club receptionists (in the ROM: letters, digits, spaces, at most 11)
-    player: Pib           # what a player is called
+  brand:                  # the frontend chart's `brand` holds the link-preview tags
+    name: PPPPv2          # page titles, the ROM's receptionists, Oak and AAAA (in the ROM: letters, digits, spaces)
+    player: Pib           # what a player is called (pages, chat lines, achievements, the ROM)
     players: Pibs
+    title: Pibs & Pibettes Play Pokémon V2   # the full name, for image alt texts
+    logo: ""              # image URLs in place of the bundled art; "" keeps it
+    banner: ""
+    signInTitle: ""       # the sign-in screen's top title line (720x131)
+    favicon: ""
+  rom:                    # the personal touches the ROM patches write, each behind its feature
+    oak:                  # intro
+      greeting: "QUE HACES TITAN?"
+      name: TOM
+      nickname: EGG
+      aside: not Riemann anymore      # "" leaves a part out
+      face: ""            # oakFace: a 56x56 PNG of 4 shades, relative to the data dir; "" = the bundled one
+    names: [TOM, PIB, PIBETTE, GANGBST]   # names: up to 4, 7 letters each
+    rival: LLOYD          # names: the rival when left blank, 7 letters
+    credits: TOMÁS SIRIO  # credits: capitals, spaces and Á, 17 at most
+    aaaa:                 # aaaa
+      name: AAAA          # the caller and Red on Mt. Silver, 7 letters
+      calls:              # what each call says: \n a new line, ~ a scrolling one, 18 a line
+        badge: "............\n............"
+        rocket: "........ROCKET\n.........."
+        blackout: "....B....B....\n..START......"
+        birb: "....a new birb?\n........."
+        champion: "...... A new\nchampion, huh?"
+        kanto: "Come and get me,\nPib."
+        lost: "AY LMAOCHAMP"
+        beaten: "GG champ! Thanks\nfor playing~PPPPv2!"
+      mail: ["Thank you, Pib!", "Mt.Silver awaits"]   # two lines of 16; Pib = brand.player
+  konami:                 # konami
+    diva: PIBSIGNO.
+    face: ""              # an image URL; "" = the bundled one
   wonder:
     perDay: 1             # Wonder Trades a player may send a day
   nearby:
@@ -118,7 +148,10 @@ application:
     groupDex: true
     weeklyReport: true
     konami: true
-    intro: true
+    intro: true           # Oak's speech (rom.oak)
+    oakFace: true         # Oak's picture (rom.oak.face)
+    names: true           # the ready-made names and the rival's (rom.names, rom.rival)
+    helicopter: true      # Crystal's "Apache Helicopter" answer
     credits: true
     aaaa: true
     shortTexts: true

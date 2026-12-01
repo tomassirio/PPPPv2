@@ -92,6 +92,8 @@ public class ProgressTracker {
     private final Map<String, String> lastPartner = new ConcurrentHashMap<>(); // who was last on their link cable
     long sramEvery; // pppp.progress.battery-every; tests read the battery save on every poll
     private final long sramEveryInTower; // pppp.progress.battery-every-in-tower
+    /** Achievements.catalogue() in pppp.brand's words. */
+    private final List<Achievement> catalogue;
     private final Map<String, Long> sramReadAt = new ConcurrentHashMap<>(); // poll thread only
     private Set<String> online = Set.of(); // poll thread only
 
@@ -102,6 +104,7 @@ public class ProgressTracker {
                            LinkHistoryRepository history, PpppProperties props) {
         this.sramEvery = props.progress().batteryEvery().toMillis();
         this.sramEveryInTower = props.progress().batteryEveryInTower().toMillis();
+        this.catalogue = Achievements.catalogue().stream().map(a -> a.worded(props.brand().player(), props.brand().players())).toList();
         this.history = history;
         this.players = players;
         this.consoles = consoles;
@@ -666,7 +669,7 @@ public class ProgressTracker {
     /** The player's Trainer Score and the achievement catalogue with their unlock times. */
     public PlayerAchievements achievements(String userId) {
         Map<String, Long> a = unlocked.computeIfAbsent(userId, repo::achievements);
-        List<Achievement> all = Achievements.catalogue().stream().map(x -> x.seenBy(a.get(x.id()))).toList();
+        List<Achievement> all = catalogue.stream().map(x -> x.seenBy(a.get(x.id()))).toList();
         return new PlayerAchievements(userId, trainers.computeIfAbsent(userId, repo::trainer), points(a), a.size(), all);
     }
 
@@ -693,7 +696,7 @@ public class ProgressTracker {
         TrainerLog log = logs.computeIfAbsent(userId, repo::log);
         Map<String, Long> a = unlocked.computeIfAbsent(userId, repo::achievements);
         Map<String, Integer> done = counts.computeIfAbsent(userId, repo::counts);
-        List<PlayerProfile.Entry> entries = Achievements.catalogue().stream().map(c -> c.seenBy(a.get(c.id()))).map(x -> {
+        List<PlayerProfile.Entry> entries = catalogue.stream().map(c -> c.seenBy(a.get(c.id()))).map(x -> {
             Integer goal = x.hidden() ? null : Achievements.goal(x.id(), row.game() != null && row.game().toLowerCase().contains("crystal"));
             // The Pokédex counts are the scoreboard's caught count, the one shown everywhere else.
             Integer stored = Set.of("rookie", "field-researcher", "dex-holder").contains(x.id()) ? Integer.valueOf(row.caught()) : done.get(x.id()); // boxed: an int here would unbox the map's null

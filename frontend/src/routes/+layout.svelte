@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { feature, title } from '#lib/config.svelte.ts';
+	import { config, feature, title } from '#lib/config.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
 	import PrayerAlerts from '#lib/components/admin/PrayerAlerts.svelte';
@@ -11,7 +11,7 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" type="image/svg+xml" href={favicon} />
+	{#if config.brand.favicon}<link rel="icon" href={config.brand.favicon} />{:else}<link rel="icon" type="image/svg+xml" href={favicon} />{/if}
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link
 		rel="stylesheet"
