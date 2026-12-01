@@ -21,6 +21,7 @@ class PpppPropertiesTest {
         assertThat(p.consoles().inactivity()).isEqualTo(Duration.ofHours(1));
         assertThat(p.consoles().history()).isEqualTo(36);
         assertThat(p.consoles().max()).isZero();
+        assertThat(p.gifts().waitingReminder()).isEqualTo(Duration.ofMinutes(30));
         assertThat(p.people().access()).isEqualTo(PpppProperties.Access.REQUESTS);
         assertThat(p.link().challengeTtl()).isEqualTo(Duration.ofSeconds(60));
         assertThat(p.chat().reactionEvery()).isEqualTo(Duration.ofMillis(250));
