@@ -1,5 +1,6 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
 import dev.pppp.config.PpppProperties;
 
 import dev.pppp.model.LiveEvent;
@@ -7,6 +8,7 @@ import dev.pppp.repository.DaysRepository;
 import dev.pppp.repository.GiftRepository;
 import dev.pppp.service.PlayerConsoles;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -88,11 +90,13 @@ public class DailyRewards {
     private final Random random = new Random();
 
     /** pppp.days.zone: where a day starts. */
-    private final java.time.ZoneId zone;
+    private final ZoneId zone;
+    private final PpppProperties.Features features;
 
     public DailyRewards(PlayerConsoles consoles, DaysRepository days, GiftRepository gifts, ApplicationEventPublisher events,
                         PpppProperties props) {
         this.zone = props.days().zone();
+        this.features = props.features();
         this.days = days;
         this.gifts = gifts;
         this.events = events;
@@ -160,6 +164,7 @@ public class DailyRewards {
 
     /** The player's first activity today counts the day and queues its reward; later ones do nothing. */
     public void checkIn(String userId) {
+        if (!features.on(Feature.DAILY_REWARDS)) return;
         LocalDate today = today();
         if (today.equals(checked.put(userId, today))) return;
         if (!days.add(userId, today)) return; // counted already (before a restart)

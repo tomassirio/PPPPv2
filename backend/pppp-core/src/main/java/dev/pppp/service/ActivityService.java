@@ -4,6 +4,7 @@ import dev.pppp.config.PpppProperties;
 
 import dev.pppp.repository.StatsRepository;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -15,7 +16,7 @@ public class ActivityService {
     private final Map<String, LocalDate> marked = new ConcurrentHashMap<>();
 
     /** pppp.days.zone: where a day starts. */
-    private final java.time.ZoneId zone;
+    private final ZoneId zone;
 
     public ActivityService(PlayerConsoles consoles, StatsRepository stats, PpppProperties props) {
         this.zone = props.days().zone();

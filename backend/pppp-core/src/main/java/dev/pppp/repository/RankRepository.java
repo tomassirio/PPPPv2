@@ -4,6 +4,7 @@ import dev.pppp.config.PpppProperties;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ public class RankRepository {
     private final StringRedisTemplate redis;
     /** pppp.retention.ranks; pppp.days.zone: where today starts. */
     private final Duration keep;
-    private final java.time.ZoneId zone;
+    private final ZoneId zone;
 
     public RankRepository(StringRedisTemplate redis, PpppProperties props) {
         this.redis = redis;

@@ -1,12 +1,15 @@
 package dev.pppp.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.pppp.exception.NotFoundException;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.util.unit.DataSize;
@@ -33,5 +36,22 @@ class PpppPropertiesTest {
         assertThat(p.retention().bloodstains()).isEqualTo(Duration.ofHours(12));
         assertThat(p.retention().bloodstainsPerPlayer()).isEqualTo(5);
         assertThat(p.days().zone()).isEqualTo(ZoneId.of("America/New_York"));
+    }
+
+    @Test
+    void everyFeatureIsOnUnlessListed() {
+        assertThat(PpppProperties.defaults(List.of(), null).features().disabled()).isEmpty();
+        var source = new MapConfigurationPropertySource(Map.of("pppp.features.disabled", "wonder-trade, aaaa"));
+        var f = new Binder(source).bindOrCreate("pppp", PpppProperties.class).features();
+        assertThat(f.disabled()).containsExactlyInAnyOrder(Feature.WONDER_TRADE, Feature.AAAA);
+        assertThat(f.on(Feature.CHAT)).isTrue();
+        assertThatThrownBy(() -> f.require(Feature.AAAA)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aMistypedFeatureStopsStartUp() {
+        var source = new MapConfigurationPropertySource(Map.of("pppp.features.disabled", "wondertrades"));
+        assertThatThrownBy(() -> new Binder(source).bindOrCreate("pppp", PpppProperties.class))
+                .isInstanceOf(BindException.class);
     }
 }

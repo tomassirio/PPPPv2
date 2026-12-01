@@ -5,6 +5,7 @@
      (icon, hint, Find someone online) on every size.
      State lives in link.svelte.ts. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import CableClubLocked from '#lib/components/CableClubLocked.svelte';
@@ -130,7 +131,7 @@
 			>
 		</div>
 		<CableClubLocked step={rowOf(me!)?.cableClub ?? 0} />
-		<WonderTile locked />
+		{#if feature('wonder-trade')}<WonderTile locked />{/if}
 	{:else}
 		<div class="head">
 			<h2 id="link-h" class="blue title">
@@ -246,7 +247,7 @@
 				{/each}
 			</ul>
 		{/if}
-		<WonderTile />
+		{#if feature('wonder-trade')}<WonderTile />{/if}
 		<LinkFinder bind:open={finding} />
 	{/if}
 	<!-- An incoming challenge shows the error in its own card (LinkChallenge, in the corner): once is enough. -->

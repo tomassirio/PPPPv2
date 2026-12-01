@@ -9,7 +9,7 @@
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError } from '../api';
 	import { on } from '../events';
-	import { config } from '#lib/config.svelte.ts';
+	import { config, feature } from '#lib/config.svelte.ts';
 	import { session, isAdmin } from '../session.svelte';
 	import {
 		merge,
@@ -516,7 +516,7 @@
 				</ul>
 			</div>
 		</div>
-		<button type="button" class="help-btn pray" aria-label="Pray to god" title="Pray to god (/pray)" onclick={() => insert(/^\/pray\b/i.test(draft) ? draft : '/pray ', true)}>🙏</button>
+		{#if feature('prayers')}<button type="button" class="help-btn pray" aria-label="Pray to god" title="Pray to god (/pray)" onclick={() => insert(/^\/pray\b/i.test(draft) ? draft : '/pray ', true)}>🙏</button>{/if}
 		<button type="submit" class="send" disabled={sending || !draft.trim()}>Send</button>
 	</form>
 	<div class="foot">

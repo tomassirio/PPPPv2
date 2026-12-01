@@ -9,7 +9,9 @@ import dev.pppp.realtime.EventPublisher;
 import dev.pppp.realtime.ScreenWebSocketHandler;
 import dev.pppp.realtime.WatchWebSocketHandler;
 import dev.pppp.repository.NoteRepository;
+import dev.pppp.repository.PlayerRepository;
 import dev.pppp.repository.ProgressRepository;
+import dev.pppp.repository.WonderRepository;
 import dev.pppp.service.LinkService;
 import dev.pppp.service.PlayerConsoles;
 import dev.pppp.service.game.ProgressTracker;
@@ -18,6 +20,9 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -54,19 +59,19 @@ public class GameMetrics implements MeterBinder {
     private final dev.pppp.repository.AccessRequestRepository requests;
     private final dev.pppp.repository.BloodstainRepository stains;
     private final dev.pppp.repository.GroupDexRepository dex;
-    private final dev.pppp.repository.WonderRepository wonder;
-    private final dev.pppp.repository.PlayerRepository players;
+    private final WonderRepository wonder;
+    private final PlayerRepository players;
     private MeterRegistry registry;
     /** pppp.days.zone (active players by day) and pppp.retention.bloodstains (the stains gauge). */
-    private final java.time.ZoneId dayZone;
-    private final java.time.Duration stainsFor;
+    private final ZoneId dayZone;
+    private final Duration stainsFor;
 
     public GameMetrics(PlayerConsoles consoles, LinkService link, EventPublisher events, ScreenWebSocketHandler screens,
                        AudioWebSocketHandler audio, WatchWebSocketHandler watch, ProgressRepository progress,
                        NoteRepository notes, ProgressTracker tracker, dev.pppp.repository.StatsRepository stats,
                        dev.pppp.repository.GiftRepository gifts, dev.pppp.repository.AccessRequestRepository requests,
                        dev.pppp.repository.BloodstainRepository stains, dev.pppp.repository.GroupDexRepository dex,
-                       dev.pppp.repository.WonderRepository wonder, dev.pppp.repository.PlayerRepository players,
+                       WonderRepository wonder, PlayerRepository players,
                        PpppProperties props) {
         this.dayZone = props.days().zone();
         this.stainsFor = props.retention().bloodstains();
@@ -213,7 +218,7 @@ public class GameMetrics implements MeterBinder {
     }
 
     private Slow buildSlow() {
-        java.time.LocalDate today = java.time.LocalDate.now(dayZone);
+        LocalDate today = LocalDate.now(dayZone);
         Set<String> todays = stats.active(List.of(today)), yesterdays = stats.active(List.of(today.minusDays(1)));
         Set<String> week = stats.active(days(today, 0, 7)), previous = stats.active(days(today, 7, 14));
         java.util.Map<String, double[]> hoursTo = new java.util.HashMap<>();
@@ -250,7 +255,7 @@ public class GameMetrics implements MeterBinder {
     }
 
     /** UTC days from today - from to today - (to - 1). */
-    private static List<java.time.LocalDate> days(java.time.LocalDate today, int from, int to) {
+    private static List<LocalDate> days(LocalDate today, int from, int to) {
         return java.util.stream.IntStream.range(from, to).mapToObj(today::minusDays).toList();
     }
 

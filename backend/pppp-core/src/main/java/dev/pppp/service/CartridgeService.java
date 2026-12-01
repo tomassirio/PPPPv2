@@ -9,13 +9,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import org.springframework.util.unit.DataSize;
 
 /** ROM uploads (validated, id derived from the file name), listing and deletion. */
 @Service
 public class CartridgeService {
     private final CartridgeRepository roms;
     /** pppp.cartridges.min-size / max-size. */
-    private final org.springframework.util.unit.DataSize minSize, maxSize;
+    private final DataSize minSize, maxSize;
 
     public CartridgeService(CartridgeRepository roms, PpppProperties props) {
         this.roms = roms;

@@ -4,6 +4,7 @@
      Activity, Chat: picked from the header's burger menu, the same on every page), a challenge comes up as a bottom sheet and a linked session
      as a banner over the screen. Held sideways, Link / Scores / Chat are sheets opened from an icon rail. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import LocationMap from '#lib/components/LocationMap.svelte';
 	import Name from '#lib/components/Name.svelte';
 	import { goto } from '$app/navigation';
@@ -434,7 +435,7 @@
 </script>
 
 <svelte:window onkeydown={chatKey} onpointerdowncapture={closeSheetOnOutsideTap} onclickcapture={swallowClosingClick} />
-<QuickChat bind:this={quick} />
+{#if feature('chat') || feature('prayers')}<QuickChat bind:this={quick} />{/if}
 
 {#if me && myGame && !myGame.game}
 	<AppHeader {me} />
@@ -477,10 +478,10 @@
 						{#snippet controls()}<span class="bezel-controls"><ChatOverlayToggle /><SoundControl /><FullscreenToggle /></span>{/snippet}
 					</GameScreen>
 					<GameToasts />
-					<ChatOverlay hidden={chatShown} />
+					{#if feature('chat')}<ChatOverlay hidden={chatShown} />{/if}
 				</div>
 				<nav class="tabs" aria-label="Panels">
-					{#each TABS as t (t.id)}
+					{#each TABS.filter((t) => (t.id !== 'chat' || feature('chat')) && (t.id !== 'link' || feature('link-cable'))) as t (t.id)}
 						{@const badge = badges[t.id]}
 						<button
 							type="button"
@@ -512,7 +513,7 @@
 						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 					</button>
 				</header>
-				<div class="slot link" data-panel="link" class:p-off={!linkOn}><LinkPanel /></div>
+				<div class="slot link" data-panel="link" class:p-off={!linkOn}>{#if feature('link-cable')}<LinkPanel />{:else}<p class="muted off-note">The link cable is switched off here.</p>{/if}</div>
 				<div class="slot run" data-panel="run" class:p-off={!runOn}><GameStatus /></div>
 			</section>
 			<section class="board panel" class:sheet-off={tab !== 'scores' && tab !== 'activity' && tab !== 'chat'} aria-label="Scoreboard, activity and chat">
@@ -523,7 +524,7 @@
 					</button>
 				</header>
 				<div class="board-tabs" role="group" aria-label="Show">
-					{#each SIDE_TABS as t (t.id)}
+					{#each SIDE_TABS.filter((t) => t.id !== 'chat' || feature('chat')) as t (t.id)}
 						{@const unread = t.id === 'chat' ? chatBadge : 0}
 						<button type="button" aria-pressed={sideTab === t.id} aria-label="{t.label}{unread === '@' ? ', you were mentioned' : unread ? `, ${unread} new` : ''}" onclick={() => (sideTab = t.id)}
 							>{t.label}{#if unread}<span class="count" aria-hidden="true">{typeof unread === 'number' && unread > 99 ? '99+' : unread}</span>{/if}</button
@@ -538,7 +539,7 @@
 					<h2 class="pane-h">Activity</h2>
 					{#if landscape}<div class="fit-list" use:fitItems><Activity label="Activity" /></div>{:else}<Activity label="Activity" full />{/if}
 				</div>
-				<div class="pane chat-pane" data-panel="chat" class:d-off={sideTab !== 'chat'} class:p-off={tab !== 'chat'}><Chat /></div>
+				<div class="pane chat-pane" data-panel="chat" class:d-off={sideTab !== 'chat'} class:p-off={tab !== 'chat'}>{#if feature('chat')}<Chat />{:else}<p class="muted off-note">Chat is switched off here.</p>{/if}</div>
 			</section>
 		</main>
 			<aside class="dex" class:off-dex={!dexBanners.on} aria-label="Pokédex, second half"><PokedexBanner half={2} /></aside>
@@ -546,16 +547,16 @@
 		{#if page.url.searchParams.has('debug')}<ViewportDebug />{/if}
 	</div>
 	<!-- An incoming challenge: a card in the bottom-right corner on desktop (as on every other page), a sheet on phones. -->
-	<LinkChallenge sheet floating />
+	{#if feature('link-cable')}<LinkChallenge sheet floating />{/if}
 	{#if talking}
 		<LinkFinder bind:open={talking} nearby={screen?.nearby() ?? []} />
 	{/if}
-	<KonamiOpera />
+	{#if feature('konami')}<KonamiOpera />{/if}
 	<Coach />
-	<NoteComposer />
-	<DailyRewards />
+	{#if feature('notes')}<NoteComposer />{/if}
+	{#if feature('daily-rewards')}<DailyRewards />{/if}
 	<Printout />
-	<WeeklyReport />
+	{#if feature('weekly-report')}<WeeklyReport />{/if}
 {:else if loadFailed}
 	<section class="load-error" role="alert">
 		<p>Couldn't load your session. The server may be restarting.</p>
@@ -564,6 +565,10 @@
 {/if}
 
 <style>
+	.off-note {
+		padding: 16px;
+		text-align: center;
+	}
 	.load-error {
 		max-width: 420px;
 		margin: 96px auto;

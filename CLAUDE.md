@@ -419,8 +419,19 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   over the jar's; the values live in values.yaml `application` (camelCase), secrets in secret.yaml. A new setting goes
   in all three: the record, the template, values.yaml. A change restarts the pod. The browser reads what it needs from `GET /api/v1/public/config` (`ConfigController`: link challenge, chat and nickname
   limits, weekly and day zones; `config.svelte.ts`, loaded by the root layout; defaults until then), never a build-time value. The frontend chart's
-  nginx `resolver` is a value. Plan towards a public version: feature flags next (every feature stays on while the
-  friends play), then a running-console cap and an access mode (allowlist / requests / open).
+  nginx `resolver` is a value. Plan towards a public version: a running-console cap and an access mode
+  (allowlist / requests / open) next.
+- Done: feature flags. `pppp.features.disabled` (values.yaml `application.features.disabled`, kebab-case `Feature`
+  names; empty by default: every feature stays on while the friends play; a misspelt one stops start-up). Off means:
+  `FeatureGate` (pppp-app config) answers 404 for that feature's endpoints (one path table; only registered when
+  something is off); services refuse what comes another way (`Features.require`: /dance, /god, /gift) or go quiet
+  (radar, notes and stains in /ws/screen and /ws/watch come back empty, jobs return: Bloodstains, Replays, AaaaCalls,
+  AaaaMail, DailyRewards.checkIn); non-admins can't open /ws/watch while spectating is off; the chat command list
+  drops them. ROM patches by flag at boot in `PlayerConsoles.start`: aaaa (AaaaCalls + V1Red + their frame hooks),
+  credits, intro (+ helicopter hook), short-texts (`PokecenterDig.patch(rom, shortTexts)`; the receptionists and
+  the dig always). Browser: `/public/config` `disabled`, `feature('x')` in config.svelte.ts hides the UI (menus,
+  panels: chat / link show a note in their slot, dialogs, admin tools). Queued gifts and Wonder Trade arrivals are
+  still delivered while their feature is off.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

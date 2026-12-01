@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.repository.NoteRepository;
 import dev.pppp.service.CartridgeService;
 import java.util.List;
@@ -25,7 +26,7 @@ class NoteServiceTest {
         when(repo.all()).thenReturn(List.of());
         when(repo.raters(anyString())).thenReturn(Set.of());
         when(repo.good(anyString(), anyString())).thenReturn(true);
-        notes = new NoteService(repo, ghosts, carts, dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
+        notes = new NoteService(repo, ghosts, carts, PpppProperties.defaults(List.of(), null));
     }
 
     void stand(String user, String map, int tileX, int tileY) {

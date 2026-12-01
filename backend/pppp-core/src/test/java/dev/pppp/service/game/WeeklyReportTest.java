@@ -3,6 +3,9 @@ package dev.pppp.service.game;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import dev.pppp.model.ScoreEvent;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -34,13 +37,13 @@ class WeeklyReportTest {
 
     @Test
     void theSnapshotIsSundayAtTen() {
-        var z = java.time.ZoneId.of("Europe/Amsterdam");
-        var ten = java.time.LocalTime.of(10, 0);
+        var z = ZoneId.of("Europe/Amsterdam");
+        var ten = LocalTime.of(10, 0);
         assertEquals(java.time.LocalDate.of(2026, 11, 22),
-                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 9, 59, 0, 0, z), ten));
+                WeeklyReport.lastSunday(ZonedDateTime.of(2026, 11, 29, 9, 59, 0, 0, z), ten));
         assertEquals(java.time.LocalDate.of(2026, 11, 29),
-                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 10, 0, 0, 0, z), ten));
+                WeeklyReport.lastSunday(ZonedDateTime.of(2026, 11, 29, 10, 0, 0, 0, z), ten));
         assertEquals(java.time.LocalDate.of(2026, 11, 29),
-                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 12, 5, 23, 0, 0, 0, z), ten));
+                WeeklyReport.lastSunday(ZonedDateTime.of(2026, 12, 5, 23, 0, 0, 0, z), ten));
     }
 }

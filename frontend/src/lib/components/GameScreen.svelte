@@ -4,6 +4,7 @@
      Other players' ghosts (drawn into the frames by the server) get their name under them, and everyone on screen (the
      player too) gets their chat line above their head for a few seconds, fading out. Text only, never HTML. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import GodMessage from '#lib/components/GodMessage.svelte';
 	import Prayer from '#lib/components/Prayer.svelte';
@@ -158,7 +159,7 @@
 	/** Who a B press waves at: the other Pibs within 3 steps. */
 	export function waveable() {
 		const [self, ...others] = ghosts;
-		return self ? others.filter((g) => Math.max(Math.abs(g.x - self.x), Math.abs(g.y - self.y)) <= 48).map((g) => g.user) : [];
+		return self && feature('waves') ? others.filter((g) => Math.max(Math.abs(g.x - self.x), Math.abs(g.y - self.y)) <= 48).map((g) => g.user) : [];
 	}
 	export function nearby() {
 		return nearbyPlayers(ghosts);
@@ -428,9 +429,9 @@
 					<button type="button" class="replay-close" aria-label="Close the replay" onclick={stopReplay}>×</button>
 				</figure>
 			{/if}
-			<GodMessage user={watch ?? session.me?.id} />
-			<Prayer user={watch ?? session.me?.id} />
-			<ReactionFloats user={watch ?? session.me?.id} />
+			{#if feature('god-messages')}<GodMessage user={watch ?? session.me?.id} />{/if}
+			{#if feature('prayers')}<Prayer user={watch ?? session.me?.id} />{/if}
+			{#if feature('spectating')}<ReactionFloats user={watch ?? session.me?.id} />{/if}
 			<MentionPing user={watch ?? session.me?.id} />
 			<p class="sr-only" role="status">{overlay ?? ''}</p>
 			<p class="sr-only" role="status">{wavedBy}</p>

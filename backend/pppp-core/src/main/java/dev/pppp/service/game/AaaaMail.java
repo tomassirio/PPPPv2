@@ -1,5 +1,8 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.repository.PlayerRepository;
 import dev.pppp.service.PlayerConsoles;
 import dev.pppp.emulator.Bus;
@@ -39,7 +42,10 @@ public class AaaaMail {
     private final PlayerRepository players;
     private final PokecenterDig dig;
 
-    public AaaaMail(PlayerConsoles consoles, PlayerRepository players, PokecenterDig dig) {
+    private final PpppProperties.Features features;
+
+    public AaaaMail(PlayerConsoles consoles, PlayerRepository players, PokecenterDig dig, PpppProperties props) {
+        this.features = props.features();
         this.consoles = consoles;
         this.players = players;
         this.dig = dig;
@@ -48,6 +54,7 @@ public class AaaaMail {
     /** Every 10 s: each running Gen 2 console that has not had the Mail yet and is free gets it. */
     @Scheduled(fixedDelay = 10_000)
     public void deliver() {
+        if (!features.on(Feature.AAAA)) return;
         for (String id : consoles.running()) {
             if (!consoles.isAwake(id) || consoles.linkedWith(id) != null || players.aaaaMail(id)) continue;
             PokecenterDig.Game game = dig.game(id);

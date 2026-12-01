@@ -1,10 +1,12 @@
 package dev.pppp.config;
 
+import dev.pppp.exception.NotFoundException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
@@ -20,7 +22,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                              @DefaultValue Link link, @DefaultValue Chat chat, @DefaultValue Weekly weekly,
                              @DefaultValue Days days, @DefaultValue People people,
                              @DefaultValue Cartridges cartridges, @DefaultValue Progress progress,
-                             @DefaultValue Retention retention) {
+                             @DefaultValue Retention retention, @DefaultValue Features features) {
     @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
@@ -31,7 +33,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     public static PpppProperties defaults(List<String> admins, Path dataDir) {
         PpppProperties d = new Binder().bindOrCreate("pppp", PpppProperties.class);
         return new PpppProperties(admins, dataDir, d.consoles, d.link, d.chat, d.weekly, d.days, d.people,
-                d.cartridges, d.progress, d.retention);
+                d.cartridges, d.progress, d.retention, d.features);
     }
 
     /**
@@ -81,6 +83,22 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
 
     /** ProgressTracker: how often the battery save is read back, and how often in Crystal's Battle Tower. */
     public record Progress(@DefaultValue("60s") Duration batteryEvery, @DefaultValue("5s") Duration batteryEveryInTower) {}
+
+    /** The features switched off (Feature: kebab-case in config); none by default. */
+    public record Features(@DefaultValue Set<Feature> disabled) {
+        public Features {
+            disabled = disabled == null ? Set.of() : Set.copyOf(disabled);
+        }
+
+        public boolean on(Feature f) {
+            return !disabled.contains(f);
+        }
+
+        /** NotFoundException (404) when f is switched off. */
+        public void require(Feature f) {
+            if (!on(f)) throw new NotFoundException("That is switched off here (" + f.key() + ")");
+        }
+    }
 
     /** How much is kept, and for how long. */
     public record Retention(@DefaultValue("48h") Duration bloodstains, @DefaultValue("5") int bloodstainsPerPlayer,

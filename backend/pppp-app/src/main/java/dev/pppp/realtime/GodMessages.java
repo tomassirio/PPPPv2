@@ -1,5 +1,8 @@
 package dev.pppp.realtime;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.service.ChatService;
 import java.util.Locale;
 import java.util.Map;
@@ -14,13 +17,17 @@ public class GodMessages {
     private final EventPublisher events;
     private final ChatService chat;
 
-    public GodMessages(EventPublisher events, ChatService chat) {
+    private final PpppProperties.Features features;
+
+    public GodMessages(EventPublisher events, ChatService chat, PpppProperties props) {
+        this.features = props.features();
         this.events = events;
         this.chat = chat;
     }
 
     /** IllegalArgumentException (400) for an empty or over-long text; IllegalStateException (409) when they have no tab open. */
     public void send(String adminId, String userId, String text) {
+        features.require(Feature.GOD_MESSAGES);
         text = text == null ? "" : text.strip();
         if (text.isEmpty() || text.length() > 200) throw new IllegalArgumentException("A message of 1 to 200 characters");
         String to = userId.toLowerCase(Locale.ROOT);

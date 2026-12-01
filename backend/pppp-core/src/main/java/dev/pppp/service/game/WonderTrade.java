@@ -4,9 +4,11 @@ import dev.pppp.config.PpppProperties;
 
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.WonderMon;
+import dev.pppp.repository.LinkHistoryRepository;
 import dev.pppp.repository.WonderRepository;
 import dev.pppp.service.PlayerConsoles;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
@@ -63,12 +65,12 @@ public class WonderTrade {
     private final WonderRepository repo;
     private final ApplicationEventPublisher events;
     private final ProgressTracker tracker;
-    private final dev.pppp.repository.LinkHistoryRepository history;
+    private final LinkHistoryRepository history;
     /** pppp.days.zone: where the day of the one trade a day starts. */
-    private final java.time.ZoneId zone;
+    private final ZoneId zone;
 
     public WonderTrade(PlayerConsoles consoles, PokecenterDig dig, WonderRepository repo, ApplicationEventPublisher events,
-                       ProgressTracker tracker, dev.pppp.repository.LinkHistoryRepository history, PpppProperties props) {
+                       ProgressTracker tracker, LinkHistoryRepository history, PpppProperties props) {
         this.zone = props.days().zone();
         this.history = history;
         this.tracker = tracker;

@@ -283,6 +283,11 @@ public class PokecenterDig {
      * Crystal as pret has them or the space is not free. Called on the bytes a console inserts.
      */
     public static byte[] patch(byte[] rom) {
+        return patch(rom, true);
+    }
+
+    /** shortTexts: also the shortened nurse, save, field move and box change texts (Feature.SHORT_TEXTS). */
+    public static byte[] patch(byte[] rom, boolean shortTexts) {
         Game game = game(rom).orElse(null);
         if (game == null) return rom;
         byte[] out = rom.clone();
@@ -290,6 +295,7 @@ public class PokecenterDig {
         write(out, game, BATTLE_SCRIPT, BATTLE_X);
         if (game.at == CRYSTAL) keepLook(out);
         shortReceptionists(out);
+        if (!shortTexts) return out;
         shortNurse(out);
         shortSave(out);
         shortFieldMoves(out);

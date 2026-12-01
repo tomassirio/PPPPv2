@@ -2,6 +2,8 @@ package dev.pppp.service.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.pppp.config.PpppProperties;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class GhostsTest {
@@ -20,10 +22,10 @@ class GhostsTest {
     /** Crystal swaps WRAM banks many times a second: a frame that cannot be read shows the last frame's ghosts. */
     @Test
     void anUnreadableFrameKeepsTheLastGhosts() {
-        var ghosts = new Ghosts(null);
+        var ghosts = new Ghosts(null, PpppProperties.defaults(List.of(), null));
         int[] sprite = new int[16 * 16];
         sprite[0] = 0xFFFFFFFF;
-        ghosts.drawAll("me", new int[160 * 144], java.util.List.of(new Ghosts.Drawn(sprite, 40, 20)));
+        ghosts.drawAll("me", new int[160 * 144], List.of(new Ghosts.Drawn(sprite, 40, 20)));
         int[] next = new int[160 * 144];
         ghosts.drawLast("me", next);
         assertThat(next[20 * 160 + 40]).isNotZero();
