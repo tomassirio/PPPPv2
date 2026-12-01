@@ -61,7 +61,7 @@ public class ChatCommandController {
 
     public ChatCommandController(ChatService chat, GodMessages god, Dance dance, ProgressTracker tracker,
                                  MysteryGifts gifts, AllowlistService people, PpppProperties props) {
-        this.features = props.features();
+        this.features = props.flags();
         this.chat = chat;
         this.god = god;
         this.dance = dance;

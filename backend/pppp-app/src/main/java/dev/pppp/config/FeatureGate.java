@@ -12,7 +12,7 @@ import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
- * 404 for the endpoints of a switched-off feature (pppp.features.disabled), all listed here. Features reached another
+ * 404 for the endpoints of a switched-off feature (pppp.features.<name>: false), all listed here. Features reached another
  * way (a chat command, a socket, a job) are refused by their service.
  */
 @Configuration
@@ -42,7 +42,7 @@ class FeatureGate implements WebMvcConfigurer, HandlerInterceptor {
     private final PpppProperties.Features features;
 
     FeatureGate(PpppProperties props) {
-        this.features = props.features();
+        this.features = props.flags();
     }
 
     @Override

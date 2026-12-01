@@ -96,7 +96,7 @@ public class DailyRewards {
     public DailyRewards(PlayerConsoles consoles, DaysRepository days, GiftRepository gifts, ApplicationEventPublisher events,
                         PpppProperties props) {
         this.zone = props.days().zone();
-        this.features = props.features();
+        this.features = props.flags();
         this.days = days;
         this.gifts = gifts;
         this.events = events;

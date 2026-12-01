@@ -5,7 +5,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -22,12 +24,22 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                              @DefaultValue Link link, @DefaultValue Chat chat, @DefaultValue Weekly weekly,
                              @DefaultValue Days days, @DefaultValue People people,
                              @DefaultValue Cartridges cartridges, @DefaultValue Progress progress,
-                             @DefaultValue Retention retention, @DefaultValue Features features,
+                             @DefaultValue Retention retention, @DefaultValue Map<Feature, Boolean> features,
                              @DefaultValue Gifts gifts) {
     @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
         dataDir = dataDir == null ? Path.of("./data") : dataDir;
+        features = features == null ? Map.of() : Map.copyOf(features);
+    }
+
+    /** pppp.features: one true/false per Feature (kebab-case); one left out is on. */
+    public Features flags() {
+        Set<Feature> off = EnumSet.noneOf(Feature.class);
+        features.forEach((f, on) -> {
+            if (!on) off.add(f);
+        });
+        return new Features(off);
     }
 
     /** Every default, with these admins and data directory (tests, and code built outside Spring). */
@@ -95,10 +107,10 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     /** ProgressTracker: how often the battery save is read back, and how often in Crystal's Battle Tower. */
     public record Progress(@DefaultValue("60s") Duration batteryEvery, @DefaultValue("5s") Duration batteryEveryInTower) {}
 
-    /** The features switched off (Feature: kebab-case in config); none by default. */
-    public record Features(@DefaultValue Set<Feature> disabled) {
+    /** The features switched off; none by default. */
+    public record Features(Set<Feature> disabled) {
         public Features {
-            disabled = disabled == null ? Set.of() : Set.copyOf(disabled);
+            disabled = Set.copyOf(disabled);
         }
 
         public boolean on(Feature f) {

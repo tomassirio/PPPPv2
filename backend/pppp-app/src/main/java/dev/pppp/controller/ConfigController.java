@@ -26,7 +26,7 @@ class ConfigController {
     ConfigController(PpppProperties props) {
         this.config = new Config(props.link().challengeTtl().toSeconds(), props.chat().maxLength(),
                 props.weekly().zone().getId(), props.weekly().at().toString(), props.people().nicknameMax(),
-                props.days().zone().getId(), props.features().disabled().stream().map(Feature::key).sorted().toList());
+                props.days().zone().getId(), props.flags().disabled().stream().map(Feature::key).sorted().toList());
     }
 
     @GetMapping("/api/v1/public/config")

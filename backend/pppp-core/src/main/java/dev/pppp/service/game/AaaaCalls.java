@@ -122,7 +122,7 @@ public class AaaaCalls {
 
     public AaaaCalls(PlayerConsoles consoles, PlayerRepository players, PokecenterDig dig, CartridgeService cartridges,
                      PpppProperties props) {
-        this.features = props.features();
+        this.features = props.flags();
         this.consoles = consoles;
         this.players = players;
         this.dig = dig;

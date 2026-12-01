@@ -33,7 +33,7 @@ public class Dance {
     private final PpppProperties.Features features;
 
     public Dance(PlayerConsoles consoles, PokecenterDig dig, PpppProperties props) {
-        this.features = props.features();
+        this.features = props.flags();
         this.consoles = consoles;
         this.dig = dig;
     }

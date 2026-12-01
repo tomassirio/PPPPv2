@@ -61,7 +61,27 @@ data:
         battery-every: {{ .Values.application.progress.batteryEvery | quote }}
         battery-every-in-tower: {{ .Values.application.progress.batteryEveryInTower | quote }}
       features:
-        disabled: {{ .Values.application.features.disabled | toJson }}
+        chat: {{ .Values.application.features.chat }}
+        prayers: {{ .Values.application.features.prayers }}
+        god-messages: {{ .Values.application.features.godMessages }}
+        dance: {{ .Values.application.features.dance }}
+        waves: {{ .Values.application.features.waves }}
+        radar: {{ .Values.application.features.radar }}
+        notes: {{ .Values.application.features.notes }}
+        bloodstains: {{ .Values.application.features.bloodstains }}
+        spectating: {{ .Values.application.features.spectating }}
+        feed-reactions: {{ .Values.application.features.feedReactions }}
+        link-cable: {{ .Values.application.features.linkCable }}
+        wonder-trade: {{ .Values.application.features.wonderTrade }}
+        daily-rewards: {{ .Values.application.features.dailyRewards }}
+        mystery-gifts: {{ .Values.application.features.mysteryGifts }}
+        group-dex: {{ .Values.application.features.groupDex }}
+        weekly-report: {{ .Values.application.features.weeklyReport }}
+        konami: {{ .Values.application.features.konami }}
+        intro: {{ .Values.application.features.intro }}
+        credits: {{ .Values.application.features.credits }}
+        aaaa: {{ .Values.application.features.aaaa }}
+        short-texts: {{ .Values.application.features.shortTexts }}
       retention:
         bloodstains: {{ .Values.application.retention.bloodstains | quote }}
         bloodstains-per-player: {{ .Values.application.retention.bloodstainsPerPlayer }}
