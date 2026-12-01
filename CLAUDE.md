@@ -244,7 +244,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   exp by growth rate, PP, OT AAAA ID 1 so they obey by badges) into the party once it has room, Pokédex marked.
   An event Pokémon waiting on a full party (`GiftMon.partyFull`) no longer blocks the queue: `deliver` takes the oldest
   gift that fits (`GiftRepository.all/drop`) and sends `MYSTERY_GIFT_WAITING` {user, name} (a "Mystery Gift waiting"
-  card: leave one in a PC box) every 30 minutes. Admin panel: chips (Items / Event Pokémon) + a quantity stepper. No decorations yet.
+  card: leave one in a PC box) every 30 minutes (`pppp.gifts.waiting-reminder`). Admin panel: chips (Items / Event Pokémon) + a quantity stepper. No decorations yet.
 - Done: key bindings include Fast forward (`KeyBindings.fast`, Redis field `fast`, "" = none; Space by default, and
   for older saved layouts unless a button has Space): Settings lists it as a 9th row and on the keyboard drawing;
   `SpeedControl` toggles on it (`isFastKey`). Chat key (`chat`, Redis field `chat`, M by default and for older saved layouts unless taken; keyboard only):
@@ -411,7 +411,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   message-every, wave-every, pray-every, reaction-every, prayer-max-length, prayers-kept, prayers-for}, `weekly` {zone,
   at}, `days` {zone: where a day starts for daily rewards, Wonder Trade, active players and rank moves; UTC},
   `people` {nickname-max, access-requests, presence-timeout}, `cartridges` {min-size, max-size}, `progress`
-  {battery-every, battery-every-in-tower}, `consoles` also {snapshot-every, history}, `retention` {bloodstains,
+  {battery-every, battery-every-in-tower}, `consoles` also {snapshot-every, history}, `gifts` {waiting-reminder}, `retention` {bloodstains,
   bloodstains-per-player, blackouts, notes-per-player, printouts, replay, link-history, feed-reactions, chat-reactions,
   chat-lines, events, ranks, active-days, weekly-reports}; values.yaml holds them all. Code built outside Spring
   (tests) uses `PpppProperties.defaults(admins, dataDir)`. The backend chart's ConfigMap (`ppppv2-backend-config`, at /config,

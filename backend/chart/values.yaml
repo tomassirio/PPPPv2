@@ -67,6 +67,8 @@ application:
   cartridges:             # ROM uploads; spring.servlet.multipart in the jar caps the request at 9MB
     minSize: 32KB
     maxSize: 8MB
+  gifts:
+    waitingReminder: 30m  # a gift Pokémon waiting for room in a full party reminds its player this often
   progress:
     batteryEvery: 60s     # battery save read back
     batteryEveryInTower: 5s

@@ -91,10 +91,13 @@ public class MysteryGifts {
     private final ChatService chat;
     private final ApplicationEventPublisher events;
     private final PpppProperties.Features features;
+    /** pppp.gifts.waiting-reminder, in ms. */
+    private final long remindEvery;
 
     public MysteryGifts(GiftRepository gifts, PlayerConsoles consoles, PlayerRepository players, ProgressRepository progress,
                         PokecenterDig dig, ChatService chat, ApplicationEventPublisher events, PpppProperties props) {
         this.features = props.features();
+        this.remindEvery = props.gifts().waitingReminder().toMillis();
         this.gifts = gifts;
         this.consoles = consoles;
         this.players = players;
@@ -173,7 +176,7 @@ public class MysteryGifts {
                 }
                 if ("full".equals(result)) {
                     long now = System.currentTimeMillis(), told = toldFull.getOrDefault(id + "|" + next, 0L);
-                    if (now - told >= 30 * 60_000) {
+                    if (now - told >= remindEvery) {
                         toldFull.put(id + "|" + next, now);
                         events.publishEvent(new LiveEvent("MYSTERY_GIFT_WAITING", Map.of("user", id, "name", gift.name())));
                     }

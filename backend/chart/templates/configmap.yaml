@@ -55,6 +55,8 @@ data:
       cartridges:
         min-size: {{ .Values.application.cartridges.minSize | quote }}
         max-size: {{ .Values.application.cartridges.maxSize | quote }}
+      gifts:
+        waiting-reminder: {{ .Values.application.gifts.waitingReminder | quote }}
       progress:
         battery-every: {{ .Values.application.progress.batteryEvery | quote }}
         battery-every-in-tower: {{ .Values.application.progress.batteryEveryInTower | quote }}

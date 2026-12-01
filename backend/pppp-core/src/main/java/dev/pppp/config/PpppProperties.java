@@ -22,7 +22,8 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                              @DefaultValue Link link, @DefaultValue Chat chat, @DefaultValue Weekly weekly,
                              @DefaultValue Days days, @DefaultValue People people,
                              @DefaultValue Cartridges cartridges, @DefaultValue Progress progress,
-                             @DefaultValue Retention retention, @DefaultValue Features features) {
+                             @DefaultValue Retention retention, @DefaultValue Features features,
+                             @DefaultValue Gifts gifts) {
     @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
@@ -33,7 +34,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     public static PpppProperties defaults(List<String> admins, Path dataDir) {
         PpppProperties d = new Binder().bindOrCreate("pppp", PpppProperties.class);
         return new PpppProperties(admins, dataDir, d.consoles, d.link, d.chat, d.weekly, d.days, d.people,
-                d.cartridges, d.progress, d.retention, d.features);
+                d.cartridges, d.progress, d.retention, d.features, d.gifts);
     }
 
     /**
@@ -87,6 +88,9 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
 
     /** ROM uploads: the smallest and largest accepted (spring.servlet.multipart caps the request as well). */
     public record Cartridges(@DefaultValue("32KB") DataSize minSize, @DefaultValue("8MB") DataSize maxSize) {}
+
+    /** MysteryGifts: a Pokémon waiting for room in a full party reminds its player this often. */
+    public record Gifts(@DefaultValue("30m") Duration waitingReminder) {}
 
     /** ProgressTracker: how often the battery save is read back, and how often in Crystal's Battle Tower. */
     public record Progress(@DefaultValue("60s") Duration batteryEvery, @DefaultValue("5s") Duration batteryEveryInTower) {}
