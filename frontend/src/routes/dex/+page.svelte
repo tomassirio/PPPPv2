@@ -3,6 +3,7 @@
      record. Most firsts on the side. Species names in Pokédex order from /notes/words; sprites from the player's ROM.
      Live: a first catch (DEX_FIRST) or any PROGRESS fetches it again. -->
 <script lang="ts">
+	import { config, title } from '#lib/config.svelte.ts';
 	import SubPage from '#lib/components/SubPage.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Name from '#lib/components/Name.svelte';
@@ -73,13 +74,13 @@
 	];
 </script>
 
-<svelte:head><title>Pibs' Pokédex · PPPPv2</title></svelte:head>
+<svelte:head><title>{title(`${config.brand.players}' Pokédex`)}</title></svelte:head>
 
 <SubPage>
 	<div class="head">
 		<div>
-			<h1 class="pixel">Pibs' Pokédex</h1>
-			<p class="muted small">Every Pokémon any Pib has seen or caught, and who got there first.</p>
+			<h1 class="pixel">{config.brand.players}' Pokédex</h1>
+			<p class="muted small">Every Pokémon any {config.brand.player} has seen or caught, and who got there first.</p>
 		</div>
 		<div class="totals">
 			<span><b>{caughtCount}</b><span class="muted"> / 251 caught</span></span>
@@ -141,7 +142,7 @@
 					{#if current.seen}
 						<p><span class="label">First seen</span><span class="who"><Avatar user={current.seen.user} size={32} /><span class="col"><b><Name user={current.seen.user} /></b><span class="muted xs">{when(current.seen.at)}</span></span></span></p>
 					{/if}
-					{#if !current.seen}<p class="muted small">No Pib has seen it yet. Be the first!</p>{:else if !current.caught}<p class="muted small">Seen, never caught. Up for grabs.</p>{/if}
+					{#if !current.seen}<p class="muted small">No {config.brand.player} has seen it yet. Be the first!</p>{:else if !current.caught}<p class="muted small">Seen, never caught. Up for grabs.</p>{/if}
 				</div>
 			{:else}
 				<div class="card hint"><p class="muted small">Pick a Pokémon to see who found it first.</p></div>

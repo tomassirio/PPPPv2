@@ -109,7 +109,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   A girl in Crystal keeps her look: `PokecenterDig.keepLook` makes both "We need to change the look here..." checks
   (Cable Club, Time Capsule) fall through, so she walks in as herself; her partner sees Kris when she picked no sprite
   (`PlayerConsoles.cableSprite`, wPlayerGender). Link sessions end only after 3 readings in a row outside the link
-  rooms (`LinkService.LEAVE_READINGS`), and `Bus.wramBank` tells WRAM bank 7 (SVBK reads FF) from DMG mode.
+  rooms (`pppp.link.leave-readings`), and `Bus.wramBank` tells WRAM bank 7 (SVBK reads FF) from DMG mode.
   Short receptionists (`PokecenterDig.shortReceptionists`): "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
   "Would you like to ...?" (the intro's yesorno + iffalse become an sjump); Text_MustSaveGame's writetext + yesorno + iffalse
   become an sjump (it saves for the link without asking), and "Please come in." + waitbutton jump to closetext.
@@ -424,6 +424,16 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   booting or waking one would pass it, /ws/screen closes 4429 and GameScreen says "All Game Boys are in use" and keeps
   retrying. `pppp.people.access`: who may sign in off the allowlist: `allowlist` (turned away), `requests` (default:
   an access request), `open` (`AllowlistService.letIn` adds them as a player).
+  More settings: `pppp.brand` {name PPPPv2, player Pib, players Pibs}: page titles (`title()` in config.svelte.ts),
+  player-facing text (`players(n)`, `config.brand`; the backend's chat lines, the daily welcome, the teaser's nameless
+  trainer) and the Cable Club receptionists in the ROM (`PokecenterDig.patch(rom, shortTexts, brand)`: letters, digits,
+  spaces, 11 at most). Not branded: app.html's meta tags and the logo images (static), achievement texts, and the
+  jokes behind flags (intro, AAAA, Konami). `pppp.consoles.fast` (4; 1, 2 or 4; 1 hides the Fast button),
+  `pppp.wonder.per-day` (1; Redis `pibs:wonder:day:{userId}` = "date|count", a bare date counts 1), `pppp.nearby`
+  {radar-steps 20, wave-steps 3 (browser only)}, `pppp.printer` {quiet 3s, max-wait 60s}, `pppp.link` also
+  {talk-within 20s, leave-readings 3, diagnose-every 10s}, `pppp.jobs.*` (`@Scheduled(fixedDelayString =
+  "${pppp.jobs.x:default}")`, not in PpppProperties): sweep 5s, progress 1s, link 1s, gifts 10s, wonder-arrivals 10s,
+  aaaa-mail 10s, aaaa-calls 5s, bloodstains 500ms, printouts 1s.
 - Done: feature flags. `pppp.features.<kebab-case Feature>: true|false`, all 21 spelled out in the ConfigMap
   (values.yaml `application.features.<camelCase>`, all true: every feature stays on while the friends play; one left
   out is on; a misspelt name stops start-up). `PpppProperties.flags()` gives the `Features` (on, require, disabled). Off means:

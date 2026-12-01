@@ -283,18 +283,21 @@ public class PokecenterDig {
      * Crystal as pret has them or the space is not free. Called on the bytes a console inserts.
      */
     public static byte[] patch(byte[] rom) {
-        return patch(rom, true);
+        return patch(rom, true, "PPPPv2");
     }
 
-    /** shortTexts: also the shortened nurse, save, field move and box change texts (Feature.SHORT_TEXTS). */
-    public static byte[] patch(byte[] rom, boolean shortTexts) {
+    /**
+     * shortTexts: also the shortened nurse, save, field move and box change texts (Feature.SHORT_TEXTS); brand: the
+     * receptionists' "<brand> TRADE CENTER." (pppp.brand.name: letters, digits and spaces kept, at most 11).
+     */
+    public static byte[] patch(byte[] rom, boolean shortTexts, String brand) {
         Game game = game(rom).orElse(null);
         if (game == null) return rom;
         byte[] out = rom.clone();
         write(out, game, TRADE_SCRIPT, TRADE_X);
         write(out, game, BATTLE_SCRIPT, BATTLE_X);
         if (game.at == CRYSTAL) keepLook(out);
-        shortReceptionists(out);
+        shortReceptionists(out, brand);
         if (!shortTexts) return out;
         shortNurse(out);
         shortSave(out);
@@ -435,19 +438,21 @@ public class PokecenterDig {
     }
 
     /**
-     * The receptionists' Pokecenter2F texts (maps/Pokecenter2F.asm), rewritten in place: "Welcome to the PPPPv2 TRADE
+     * The receptionists' Pokecenter2F texts (maps/Pokecenter2F.asm), rewritten in place: "Welcome to the <pppp.brand.name> TRADE
      * CENTER." / "... BATTLE CENTER." with no "Would you like to ...?" after it; Text_MustSaveGame's question is skipped
      * (the game saves for the link without asking) and "Please come in." with its waitbutton. Each intro's `writetext; yesorno; iffalse .Abort`
      * becomes `writetext; sjump <next command>` (the leftover byte is skipped), the intro ending in a prompt so it
      * still waits for A. Texts are found by their bytes, the script by `writetext <text>` in the same bank; anything not
      * found as pret has it is left alone.
      */
-    static void shortReceptionists(byte[] rom) {
+    static void shortReceptionists(byte[] rom, String brand) {
+        String name = brand.replaceAll("[^A-Za-z0-9 ]", "").strip();
+        name = name.substring(0, Math.min(11, name.length())).strip();
         String[][] intros = {{"Welcome to CABLE", "TRADE CENTER.", "TRADE"}, {"Welcome to CABLE", "CLUB TRADE CENTER.", "TRADE"},
                 {"Welcome to CABLE", "CLUB COLOSSEUM.", "BATTLE"}};
         for (String[] intro : intros) {
             int at = rewrite(rom, text(intro[0], LINE, intro[1]),
-                    text("Welcome to the", LINE, "PPPPv2 " + intro[2], CONT, "CENTER.", PROMPT));
+                    text("Welcome to the", LINE, (name.isEmpty() ? "" : name + " ") + intro[2], CONT, "CENTER.", PROMPT));
             if (at < 0) continue;
             int bank = at / 0x4000 * 0x4000, local = at % 0x4000 + 0x4000;
             for (int i = bank; i + 7 <= bank + 0x4000; i++) {

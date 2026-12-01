@@ -1,5 +1,6 @@
 package dev.pppp.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -99,9 +100,9 @@ class GameApiTest {
                 .andExpect(jsonPath("$..userId").isEmpty()); // first names only, never emails or ids
         mvc.perform(get("/api/v1/public/sprites/nope/player.png")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/public/sprites/nope/25.png")).andExpect(status().isNotFound());
-        org.assertj.core.api.Assertions.assertThat(PublicController.firstName("Tomas Sirio")).isEqualTo("Tomas");
-        org.assertj.core.api.Assertions.assertThat(PublicController.firstName("pib@x.y")).isEqualTo("Pib");
-        org.assertj.core.api.Assertions.assertThat(PublicController.firstName(null)).isEqualTo("Pib");
+        assertThat(PublicController.firstName("Tomas Sirio", "Pib")).isEqualTo("Tomas");
+        assertThat(PublicController.firstName("pib@x.y", "Pib")).isEqualTo("Pib");
+        assertThat(PublicController.firstName(null, "Pib")).isEqualTo("Pib");
         mvc.perform(get("/api/v1/public/screen.png")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/public/maps/ROUTE_29.json?time=dusk")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/public/maps/route_29.json")).andExpect(status().isNotFound());

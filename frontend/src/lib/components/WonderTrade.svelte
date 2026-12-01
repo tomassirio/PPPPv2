@@ -5,6 +5,7 @@
      cards. Party from GET /players/{me}/profile; the pool from lib/wonder.svelte.ts; POST /wonder-trade {slot, species}.
      Nothing changes until the result: a 409 says why. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import { api, ApiError } from '#lib/api.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { session } from '#lib/session.svelte.ts';
@@ -79,7 +80,7 @@
 		<span class="orb" aria-hidden="true"><span class="spark s1">✦</span><span class="spark s2">✦</span></span>
 		<div>
 			<h2 id="wt-h" class="pixel">Wonder Trade</h2>
-			<p>One Pokémon a day, swapped sight unseen with another Pib.</p>
+			<p>{config.wonderPerDay === 1 ? 'One Pokémon' : `${config.wonderPerDay} Pokémon`} a day, swapped sight unseen with another {config.brand.player}.</p>
 		</div>
 		<button type="button" class="close" aria-label="Close" disabled={step === 'sending'} onclick={() => dialog?.close()}>
 			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"
@@ -93,7 +94,7 @@
 			<div class="status" aria-label="The pool">
 				<div class="stat">
 					<b>{pool.waiting}</b>
-					<span>waiting from other Pibs</span>
+					<span>waiting from other {config.brand.players}</span>
 				</div>
 				{#if pool.mine.length}
 					<div class="stat mine">
@@ -163,8 +164,8 @@
 					>
 					<ul>
 						<li><b>{label(chosen)} leaves your party for good.</b> There's no getting it back.</li>
-						<li>What you get is a surprise: any Pokémon another Pib sent, maybe one you don't like.</li>
-						{#if pool && !pool.waiting}<li>Nobody's waiting right now: yours goes into the pool, and you get theirs when the next Pib trades.</li>{/if}
+						<li>What you get is a surprise: any Pokémon another {config.brand.player} sent, maybe one you don't like.</li>
+						{#if pool && !pool.waiting}<li>Nobody's waiting right now: yours goes into the pool, and you get theirs when the next {config.brand.player} trades.</li>{/if}
 						<li>You can Wonder Trade once a day.</li>
 					</ul>
 				</div>
@@ -183,7 +184,7 @@
 			<div class="stage" role="status">
 				<img class="got" src={icon(result.gave.species)} alt="" />
 				<p class="pixel big">{label(result.gave)} is in the pool</p>
-				<p class="muted small">When the next Pib sends a Pokémon, they get yours and theirs comes to you. You'll get a notification.</p>
+				<p class="muted small">When the next {config.brand.player} sends a Pokémon, they get yours and theirs comes to you. You'll get a notification.</p>
 				<p class="save">Your game was saved.</p>
 				<div class="actions"><button type="button" class="go" onclick={() => dialog?.close()}>Done</button></div>
 			</div>

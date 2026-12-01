@@ -91,6 +91,7 @@ public class Ghosts {
     public Ghosts(CartridgeService cartridges, PpppProperties props) {
         this.cartridges = cartridges;
         this.features = props.flags();
+        this.radar = props.nearby().radarSteps() * SIZE;
     }
 
     /**
@@ -155,11 +156,11 @@ public class Ghosts {
         return onScreen.getOrDefault(userId, List.of());
     }
 
-    /** How far the radar reaches: 20 steps in either direction (the screen shows about 4 to each side). */
-    static final int RADAR = 20 * SIZE;
+    /** pppp.nearby.radar-steps: how far the radar reaches in either direction (the screen shows about 4 to each side). */
+    private final int radar;
 
     /**
-     * The radar: other players on the player's map, off their screen but within RADAR steps, at the screen pixel their
+     * The radar: other players on the player's map, off their screen but within pppp.nearby.radar-steps steps, at the screen pixel their
      * sprite's top left would be (off the edge). Empty whenever onScreen is (a menu, a battle, a link room).
      */
     public List<OnScreen> radar(String userId) {
@@ -170,7 +171,7 @@ public class Ghosts {
         spots.forEach((other, s) -> {
             int dx = s.x - me.x, dy = s.y - me.y, sx = SCREEN_X + dx, sy = SCREEN_Y + dy;
             boolean visible = sx > -SIZE && sx < SCREEN_W && sy > -SIZE && sy < SCREEN_H;
-            if (other.equals(userId) || !me.map.equals(s.map) || visible || Math.max(Math.abs(dx), Math.abs(dy)) > RADAR) return;
+            if (other.equals(userId) || !me.map.equals(s.map) || visible || Math.max(Math.abs(dx), Math.abs(dy)) > radar) return;
             near.add(new OnScreen(other, sx, sy));
         });
         return near;

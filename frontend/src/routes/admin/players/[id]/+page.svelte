@@ -2,7 +2,7 @@
      running console; a powered-off screen otherwise), its state, last action, when it shuts down, the game save
      (downloadable) and resume point, and Close. Their stats from the profile (GET /players/{id}/profile), and Reset. -->
 <script lang="ts">
-	import { feature } from '#lib/config.svelte.ts';
+	import { feature, title } from '#lib/config.svelte.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -193,7 +193,7 @@
 	const OFF = { IDLE: 'Paused', PAUSED: 'Paused', CLOSED: 'Off' };
 </script>
 
-<svelte:head><title>{nameOf(id)} · Admin · PPPPv2</title></svelte:head>
+<svelte:head><title>{title(`${nameOf(id)} · Admin`)}</title></svelte:head>
 <!-- The ⋯ menu closes on a click anywhere else. -->
 <svelte:window onclick={(e) => more?.open && !more.contains(e.target as Node) && (more.open = false)} />
 

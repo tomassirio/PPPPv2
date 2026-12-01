@@ -6,6 +6,7 @@
 // Alone:   ok 👍 · gg 🏆 · lol / haha 😂 · :fucku: 🖕 · <3 a pulsing pixel heart · ? a red ! (an NPC noticing you)
 //          zzz floating Z's · :youlost: an upside-down 👌 by the right leg (the circle game) · ((whisper)) a dashed bubble
 // Unclosed or empty markers stay as typed.
+import { config } from '#lib/config.svelte.ts';
 
 export type Effect = 'rainbow' | 'shout' | 'wobble' | 'glitch' | 'whisper';
 export type BubbleSeg =
@@ -140,7 +141,7 @@ export const FORMATS: { example: string; insert: string; label: string }[] = [
 	{ example: '~~wobble~~', insert: '~~text~~', label: 'Wobble' },
 	{ example: '_glitch_', insert: '_text_', label: 'Glitch' },
 	{ example: '((whisper))', insert: '((text))', label: 'Whisper' },
-	{ example: '@name', insert: '@', label: 'Mention a Pib' },
+	{ example: '@name', insert: '@', get label() { return `Mention a ${config.brand.player}`; } },
 	{ example: 'Pikachu', insert: 'Pikachu', label: 'A Pokémon becomes its icon' }
 ];
 export const EMOTES: { example: string; shows: string }[] = [

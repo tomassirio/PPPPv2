@@ -97,7 +97,7 @@ public class Bloodstains {
         this.repo = repo;
     }
 
-    @Scheduled(fixedDelay = 500)
+    @Scheduled(fixedDelayString = "${pppp.jobs.bloodstains:500ms}")
     public void watch() {
         if (!features.on(Feature.BLOODSTAINS)) return;
         Set<String> running = consoles.running();

@@ -161,7 +161,7 @@ public class AaaaCalls {
     }
 
     /** Every 5 s: each awake Gen 2 console with a call waiting, free in the overworld, rings with the oldest. */
-    @Scheduled(fixedDelay = 5_000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.aaaa-calls:5s}")
     public void deliver() {
         if (!features.on(Feature.AAAA)) return;
         for (String id : consoles.running()) {

@@ -4,6 +4,7 @@
      and a chevron. locked: the card's own "Cable Club closed" (clubClosed), so both agree; it still opens the dialog,
      which says why. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import WonderTrade from '#lib/components/WonderTrade.svelte';
 	import { untilTomorrow, watchPool, wonder } from '#lib/wonder.svelte.ts';
 
@@ -21,8 +22,8 @@
 					: p.tradedToday
 						? `Next one in ${untilTomorrow()}`
 						: p.waiting
-							? `${p.waiting} waiting from other Pibs`
-							: 'Pool empty · yours waits for the next Pib'
+							? `${p.waiting} waiting from other ${config.brand.players}`
+							: `Pool empty · yours waits for the next ${config.brand.player}`
 	);
 	const ready = $derived(!locked && !!p && !p.tradedToday);
 </script>

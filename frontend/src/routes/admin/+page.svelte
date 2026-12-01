@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { feature } from '#lib/config.svelte.ts';
+	import { feature, title } from '#lib/config.svelte.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { isAdmin, loadMe, session } from '#lib/session.svelte.ts';
@@ -33,7 +33,7 @@
 	});
 </script>
 
-<svelte:head><title>Admin · PPPPv2</title></svelte:head>
+<svelte:head><title>{title('Admin')}</title></svelte:head>
 
 <div class="admin">
 	<header>

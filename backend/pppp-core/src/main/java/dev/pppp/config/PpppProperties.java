@@ -25,7 +25,8 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                              @DefaultValue Days days, @DefaultValue People people,
                              @DefaultValue Cartridges cartridges, @DefaultValue Progress progress,
                              @DefaultValue Retention retention, @DefaultValue Map<Feature, Boolean> features,
-                             @DefaultValue Gifts gifts) {
+                             @DefaultValue Gifts gifts, @DefaultValue Brand brand, @DefaultValue Wonder wonder,
+                             @DefaultValue Nearby nearby, @DefaultValue Printer printer) {
     @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
@@ -46,25 +47,29 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     public static PpppProperties defaults(List<String> admins, Path dataDir) {
         PpppProperties d = new Binder().bindOrCreate("pppp", PpppProperties.class);
         return new PpppProperties(admins, dataDir, d.consoles, d.link, d.chat, d.weekly, d.days, d.people,
-                d.cartridges, d.progress, d.retention, d.features, d.gifts);
+                d.cartridges, d.progress, d.retention, d.features, d.gifts, d.brand, d.wonder, d.nearby, d.printer);
     }
 
     /**
      * PlayerConsoles. inactivity: no button or activity ping for this long pauses a console; grace: paused this long
      * shuts it down; unwatched: no /play screen open this long pauses it; snapshotEvery: how often each awake, unlinked
      * console is parked and copied into its save history, which keeps the newest {@code history} copies; max: consoles
-     * awake at once (0: no cap), another player's screen waits until one pauses.
+     * awake at once (0: no cap), another player's screen waits until one pauses; fast: the fast-forward speed (1, 2 or 4;
+     * 4 is as fast as the server manages; 1 hides the Fast button).
      */
     public record Consoles(@DefaultValue("1h") Duration inactivity, @DefaultValue("1d") Duration grace,
                            @DefaultValue("2m") Duration unwatched, @DefaultValue("5m") Duration snapshotEvery,
-                           @DefaultValue("36") int history, @DefaultValue("0") int max) {}
+                           @DefaultValue("36") int history, @DefaultValue("0") int max, @DefaultValue("4") double fast) {}
 
     /**
      * LinkService. challengeTtl: how long a challenge waits for an answer; awayLimit: a linked player with no tab open
-     * this long leaves; strandedLimit: a console in a link room without a cable this long is reset.
+     * this long leaves; strandedLimit: a console in a link room without a cable this long is reset; talkWithin: after
+     * accepting, how long the dig may take before A is no longer pressed at the receptionist; leaveReadings: sweeps in a
+     * row outside the link rooms (one a second) that end a session; diagnoseEvery: how often a session is logged.
      */
     public record Link(@DefaultValue("60s") Duration challengeTtl, @DefaultValue("60s") Duration awayLimit,
-                       @DefaultValue("60s") Duration strandedLimit) {}
+                       @DefaultValue("60s") Duration strandedLimit, @DefaultValue("20s") Duration talkWithin,
+                       @DefaultValue("3") int leaveReadings, @DefaultValue("10s") Duration diagnoseEvery) {}
 
     /**
      * ChatService: the longest line and how often each player may speak, wave (per pair), pray and react; prayers
@@ -100,6 +105,25 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
 
     /** ROM uploads: the smallest and largest accepted (spring.servlet.multipart caps the request as well). */
     public record Cartridges(@DefaultValue("32KB") DataSize minSize, @DefaultValue("8MB") DataSize maxSize) {}
+
+    /**
+     * The product's name and what its players are called: page titles, player-facing text, and the Cable Club
+     * receptionists in the ROM ("Welcome to the <name> TRADE CENTER."; letters, digits and spaces, at most 11 there).
+     */
+    public record Brand(@DefaultValue("PPPPv2") String name, @DefaultValue("Pib") String player,
+                        @DefaultValue("Pibs") String players) {}
+
+    /** WonderTrade: trades a player may send a day (pppp.days.zone). */
+    public record Wonder(@DefaultValue("1") int perDay) {}
+
+    /** Ghosts' radar reach and how close another player must be to wave at them (B), in steps. */
+    public record Nearby(@DefaultValue("20") int radarSteps, @DefaultValue("3") int waveSteps) {}
+
+    /**
+     * Printouts: a print job ends once the game has started no serial transfer for quiet, or maxWait after its last
+     * image whatever the serial port does.
+     */
+    public record Printer(@DefaultValue("3s") Duration quiet, @DefaultValue("60s") Duration maxWait) {}
 
     /** MysteryGifts: a Pokémon waiting for room in a full party reminds its player this often. */
     public record Gifts(@DefaultValue("30m") Duration waitingReminder) {}

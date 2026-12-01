@@ -1,6 +1,7 @@
 // First-time help on upright phones: the /play tour (TOUR) once, then single tips the first time something comes up
 // (the Link cable panel, a player nearby, ...). Each is shown once per browser (localStorage), one at a time, by
 // Coach.svelte. Targets are CSS selectors; a step whose targets are not on screen is skipped.
+import { config } from '#lib/config.svelte.ts';
 
 export type Step = { target: string[]; title: string; text: string; gesture?: 'swipe' };
 
@@ -90,7 +91,9 @@ export const TIPS: Record<string, Step> = {
 	nearby: {
 		target: ['[aria-label="A button"]'],
 		title: 'Someone is nearby',
-		text: 'Press A next to another Pib on your screen to link with them, or B to wave.'
+		get text() {
+			return `Press A next to another ${config.brand.player} on your screen to link with them, or B to wave.`;
+		}
 	},
 	run: {
 		target: ['[data-panel="run"]'],
@@ -109,7 +112,9 @@ export const TIPS: Record<string, Step> = {
 	},
 	note: {
 		target: ['.note-read'],
-		title: 'A note from another Pib',
+		get title() {
+			return `A note from another ${config.brand.player}`;
+		},
 		text: 'Someone left this here. Rate it Good if it helped. Hold A anywhere in the overworld to leave your own.'
 	},
 	away: {

@@ -6,6 +6,7 @@
      that Pib's profile; a "⋮" above it when it does not follow the row before (fitItems' gap). Then "Full scoreboard".
      Rows from board.svelte.ts. -->
 <script lang="ts">
+	import { players } from '#lib/config.svelte.ts';
 	import RankNumber from '#lib/components/RankNumber.svelte';
 	import Name from '#lib/components/Name.svelte';
 	import GradeChip from '#lib/components/GradeChip.svelte';
@@ -97,7 +98,7 @@
 			{/each}
 		</ol>
 		</div>
-		<a class="full" href="/scoreboard">Full scoreboard · all {board.rows.length} Pibs</a>
+		<a class="full" href="/scoreboard">Full scoreboard · all {players(board.rows.length)}</a>
 	{:else}
 		<p class="muted">Nobody has picked a game yet.</p>
 	{/if}

@@ -1,8 +1,9 @@
-<!-- Fast forward for the player's own console (PUT /api/v1/me/speed): one toggle, lit while on. On is the server's 4x
-     (as fast as it manages, ~3x on the Pi), off is 1x. Locked off while a link cable is plugged in: both consoles then
+<!-- Fast forward for the player's own console (PUT /api/v1/me/speed): one toggle, lit while on. On is the server's
+     pppp.consoles.fast (4x by default: as fast as it manages, ~3x on the Pi), off is 1x; /play hides it at 1. Locked off while a link cable is plugged in: both consoles then
      run in step, and the backend set them back to 1x when it plugged in. Sound plays at 1x only. -->
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.ts';
+	import { config } from '#lib/config.svelte.ts';
 	import { link } from '#lib/link.svelte.ts';
 	import { isFastKey, keyName } from '#lib/play.ts';
 	import { keys, loadKeys } from '#lib/keys.svelte.ts';
@@ -10,7 +11,6 @@
 	$effect(() => void loadKeys());
 
 	let { speed = 1 }: { speed?: number | null } = $props();
-	const FAST = 4;
 
 	let current = $state(1);
 	let error = $state('');
@@ -26,7 +26,7 @@
 	async function toggle() {
 		if (linked) return;
 		const before = current;
-		current = fast ? 1 : FAST;
+		current = fast ? 1 : config.fast;
 		error = '';
 		try {
 			await api('PUT', '/me/speed', { speed: current });

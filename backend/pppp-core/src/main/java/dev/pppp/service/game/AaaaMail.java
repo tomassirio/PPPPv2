@@ -52,7 +52,7 @@ public class AaaaMail {
     }
 
     /** Every 10 s: each running Gen 2 console that has not had the Mail yet and is free gets it. */
-    @Scheduled(fixedDelay = 10_000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.aaaa-mail:10s}")
     public void deliver() {
         if (!features.on(Feature.AAAA)) return;
         for (String id : consoles.running()) {

@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
  * The Game Boy Printer (SameBoy's, plugged into every console without a link cable: sameboy_jni.c). Once a second
  * each awake console's paper is taken. A job can be several print commands (the Photo Studio's is two, the next one's
  * data sent for seconds once the printer has finished the last): a printout is done once the printer is idle and the
- * game has started no serial transfer for {@link #QUIET_MS}, then written 3x as data/prints/{user}/{id}.png (the newest pppp.retention.printouts kept) and
+ * game has started no serial transfer for pppp.printer.quiet (3 s), then written 3x as data/prints/{user}/{id}.png (the newest pppp.retention.printouts kept) and
  * announced as PRINTED {user, id, at}.
  */
 @Service
@@ -31,7 +31,8 @@ public class Printouts {
     private static final Logger log = LoggerFactory.getLogger(Printouts.class);
     static final int WIDTH = 160, SCALE = 3;
     private final int keep;
-    static final long QUIET_MS = 3_000, MAX_WAIT_MS = 60_000; // max: since the last image, whatever the serial port does
+    /** pppp.printer: quiet, and maxWait since the last image whatever the serial port does. */
+    private final long quietMs, maxWaitMs;
 
     private record Paper(int[] pixels, long last, long transfers, long image) {}
 
@@ -45,9 +46,11 @@ public class Printouts {
         this.events = events;
         this.dir = props.dataDir().resolve("prints");
         this.keep = props.retention().printouts();
+        this.quietMs = props.printer().quiet().toMillis();
+        this.maxWaitMs = props.printer().maxWait().toMillis();
     }
 
-    @Scheduled(fixedDelay = 1_000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.printouts:1s}")
     void poll() {
         long now = System.currentTimeMillis();
         for (String user : consoles.awake()) {
@@ -62,7 +65,7 @@ public class Printouts {
             }
         }
         feeding.forEach((user, paper) -> {
-            if ((now - paper.last() < QUIET_MS && now - paper.image() < MAX_WAIT_MS) || !feeding.remove(user, paper)) return;
+            if ((now - paper.last() < quietMs && now - paper.image() < maxWaitMs) || !feeding.remove(user, paper)) return;
             try {
                 String id = Long.toString(now);
                 write(paper.pixels(), file(user, id));

@@ -1,6 +1,7 @@
 <!-- The avatar in the top bar opens this menu: who you are, light/dark (Solrock/Lunatone, with a reveal animation), Pokédex banners (wide desktops), My profile (not on it already),
      Settings (key bindings; the Play strips on phones), Admin (admins only), Play (on /admin only: elsewhere the top bar's tabs have it), Sign out. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import { initialsOf, nameOf, usernameOf } from '#lib/pictures.svelte.ts';
 	import { page } from '$app/state';
 	import { isAdmin, logout, type Me } from '#lib/session.svelte.ts';
@@ -128,7 +129,7 @@
 					close();
 					openChangelog();
 				}}
-				>PPPPv2 · {__APP_VERSION__ === 'dev' ? 'dev' : `v${__APP_VERSION__}`}{#if hasNew()}<span class="new">New</span>{/if}<span class="sr">, what's new</span></button
+				>{config.brand.name} · {__APP_VERSION__ === 'dev' ? 'dev' : `v${__APP_VERSION__}`}{#if hasNew()}<span class="new">New</span>{/if}<span class="sr">, what's new</span></button
 			>
 		</div>
 	{/if}

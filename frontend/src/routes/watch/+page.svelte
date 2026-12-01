@@ -2,6 +2,7 @@
      game and trainer, battle or trade, time linked); none running: says so. ?u= a player of one: that one on the
      LiveStage, with a button back to the list. A Pib who is linked themselves is sent to /play by SubPage. -->
 <script lang="ts">
+	import { config, title } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { page } from '$app/state';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -28,7 +29,7 @@
 	};
 </script>
 
-<svelte:head><title>Live · PPPPv2</title></svelte:head>
+<svelte:head><title>{title('Live')}</title></svelte:head>
 
 <SubPage>
 	<div class="live-page">
@@ -73,7 +74,7 @@
 						>
 					</span>
 					<h2>No battles right now</h2>
-					<p class="muted">When two Pibs plug in a link cable, you can watch both Game Boys here, live.</p>
+					<p class="muted">When two {config.brand.players} plug in a link cable, you can watch both Game Boys here, live.</p>
 					{#if clubClosed(board.rows.find((r) => r.userId === session.me?.id))}
 						<!-- They can't link yet: no button to a battle they can't have, and why. -->
 						<span class="locked-note"

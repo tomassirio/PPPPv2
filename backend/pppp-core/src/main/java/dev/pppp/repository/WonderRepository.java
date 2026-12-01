@@ -11,7 +11,8 @@ import org.springframework.stereotype.Repository;
 /**
  * The Wonder Trade pool: the Redis list "pibs:wonder" (WonderMon as JSON, oldest first); the list
  * "pibs:wonder:incoming:{userId}" holds what was traded for theirs, until it reaches their party; the string
- * "pibs:wonder:day:{userId}" is the UTC date of their last Wonder Trade (one a day); the set
+ * "pibs:wonder:day:{userId}" is the date of their last Wonder Trade and how many that day ("yyyy-mm-dd|n"; a bare date
+ * is 1); the set
  * "pibs:wonder:given:{userId}" keys every Pokémon the player ever put in ("{OT ID}:{DVs}:{species}", hex), so one
  * taken back by a reset without saving cannot go in twice; the hash "pibs:wonder:trades" counts trades per player.
  */
@@ -83,13 +84,15 @@ public class WonderRepository {
         return n == null ? 0 : n;
     }
 
-    /** The UTC date (yyyy-mm-dd) of their last Wonder Trade, or null. */
-    public String day(String userId) {
-        return redis.opsForValue().get(DAY + userId);
+    /** How many Wonder Trades they sent on day (yyyy-mm-dd). */
+    public int tradesOn(String userId, String day) {
+        String v = redis.opsForValue().get(DAY + userId);
+        if (v == null || !v.startsWith(day)) return 0;
+        return v.length() == day.length() ? 1 : Integer.parseInt(v.substring(day.length() + 1));
     }
 
     public void traded(String userId, String day) {
-        redis.opsForValue().set(DAY + userId, day);
+        redis.opsForValue().set(DAY + userId, day + "|" + (tradesOn(userId, day) + 1));
     }
 
     /** A reset run: its Pokémon are new ones, and nothing is on its way to it any more. */

@@ -3,6 +3,7 @@
      Both arrive the next time they stand free in the overworld. Items / Pokémon tabs of tiles (an icon each: the
      Pokémon's sprite from the admin's ROM), then a summary bar with the amount and Send. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { act } from './admin.svelte';
 	import { nameOf } from '#lib/pictures.svelte.ts';
@@ -43,7 +44,7 @@
 	const title = (g: Gift) => g.name.replace(/\s*\(.*\)$/, '');
 	const note = (g: Gift) => g.name.match(/\((.*)\)$/)?.[1] ?? (g.pokemon ? 'Event' : `up to ${g.max}`);
 	const what = $derived(chosen ? (chosen.pokemon ? title(chosen) : `${quantity}× ${title(chosen)}`) : '');
-	const who = $derived(to ? nameOf(to) : 'every Pib');
+	const who = $derived(to ? nameOf(to) : `every ${config.brand.player}`);
 
 	function pick(g: Gift) {
 		gift = g.id;
@@ -56,7 +57,7 @@
 		await act(
 			`Mystery Gift (${what}) to ${who}`,
 			() => api('POST', '/admin/gifts', { gift, quantity, to }),
-			to ? undefined : `Send ${what} to every Pib? Everyone gets it once.`
+			to ? undefined : `Send ${what} to every ${config.brand.player}? Everyone gets it once.`
 		);
 	}
 </script>
