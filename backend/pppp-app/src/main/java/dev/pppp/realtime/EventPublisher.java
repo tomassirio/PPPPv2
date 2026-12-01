@@ -1,5 +1,7 @@
 package dev.pppp.realtime;
 
+import dev.pppp.config.PpppProperties;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.model.Viewer;
@@ -34,7 +36,7 @@ import org.springframework.web.socket.server.support.HttpSessionHandshakeInterce
  *
  * <p>Presence = who has a socket open, kept in memory (single instance). PRESENCE carries the list of viewers,
  * one entry per user however many tabs they have open. The browser sends "alive" every 25 s (a background tab too,
- * throttled to once a minute); a socket with no message or pong for {@link #STALE_MS} is dropped: a phone that slept
+ * throttled to once a minute); a socket with no message or pong for pppp.people.presence-timeout (90 s) is dropped: a phone that slept
  * stops running the page but keeps its TCP connection open to the proxy.
  */
 @Component
@@ -44,13 +46,15 @@ public class EventPublisher extends TextWebSocketHandler {
     private record Message(String type, Object data) {}
     private static final Logger log = LoggerFactory.getLogger(EventPublisher.class);
 
-    static final long STALE_MS = 90_000; // > a background tab's throttled timers (once a minute)
+    /** pppp.people.presence-timeout, in ms: longer than a background tab's throttled timers (once a minute). */
+    private final long staleMs;
 
     private final Map<WebSocketSession, Stream> streams = new ConcurrentHashMap<>();
     private final Map<WebSocketSession, Long> lastSeen = new ConcurrentHashMap<>();
     private final ObjectMapper json;
 
-    public EventPublisher(ObjectMapper json) {
+    public EventPublisher(ObjectMapper json, PpppProperties props) {
+        this.staleMs = props.people().presenceTimeout().toMillis();
         this.json = json;
     }
 
@@ -144,7 +148,7 @@ public class EventPublisher extends TextWebSocketHandler {
     @Scheduled(fixedDelay = 15_000)
     void heartbeat() {
         var ping = new PingMessage();
-        long stale = System.currentTimeMillis() - STALE_MS;
+        long stale = System.currentTimeMillis() - staleMs;
         streams.forEach((session, stream) -> {
             if (lastSeen.getOrDefault(session, 0L) < stale) {
                 ScreenWebSocketHandler.close(session, CloseStatus.SESSION_NOT_RELIABLE);

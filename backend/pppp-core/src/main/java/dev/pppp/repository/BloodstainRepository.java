@@ -1,5 +1,7 @@
 package dev.pppp.repository;
 
+import dev.pppp.config.PpppProperties;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.model.Bloodstain;
@@ -16,13 +18,16 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class BloodstainRepository {
     private static final String KEY = "pibs:bloodstains", REACTIONS = "pibs:bloodstains:reactions:", BLACKOUTS = "pibs:blackouts";
-    private static final long KEEP_BLACKOUTS_MS = 40L * 24 * 60 * 60 * 1000;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final StringRedisTemplate redis;
 
-    public BloodstainRepository(StringRedisTemplate redis) {
+    /** pppp.retention.blackouts, in ms. */
+    private final long keepBlackouts;
+
+    public BloodstainRepository(StringRedisTemplate redis, PpppProperties props) {
         this.redis = redis;
+        this.keepBlackouts = props.retention().blackouts().toMillis();
     }
 
     public List<Bloodstain> all() {
@@ -41,7 +46,7 @@ public class BloodstainRepository {
         String json = json(stain);
         redis.opsForHash().put(KEY, stain.id(), json);
         redis.opsForZSet().add(BLACKOUTS, json, stain.at());
-        redis.opsForZSet().removeRangeByScore(BLACKOUTS, 0, System.currentTimeMillis() - KEEP_BLACKOUTS_MS);
+        redis.opsForZSet().removeRangeByScore(BLACKOUTS, 0, System.currentTimeMillis() - keepBlackouts);
     }
 
     /** Blackouts between from and to (epoch ms), oldest first. Stains from before the log existed are logged first. */

@@ -1,5 +1,7 @@
 package dev.pppp.repository;
 
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.model.ChatMessage;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -28,19 +30,24 @@ public class ChatRepository {
     static final String STREAM = "chat:stream";
     static final String MUTES = "chat:mutes";
     static final String REACTIONS = "chat:reactions:";
-    static final Duration REACTIONS_TTL = Duration.ofDays(30);
 
     private final StringRedisTemplate redis;
 
-    public ChatRepository(StringRedisTemplate redis) {
+    /** pppp.retention.chat-lines (about) and chat-reactions. */
+    private final int lines;
+    private final Duration reactionsFor;
+
+    public ChatRepository(StringRedisTemplate redis, PpppProperties props) {
         this.redis = redis;
+        this.lines = props.retention().chatLines();
+        this.reactionsFor = props.retention().chatReactions();
     }
 
     public ChatMessage append(String userId, String name, String text, String kind) {
         Map<String, String> fields = Map.of("user", userId, "name", name, "text", text, "kind", kind);
         RecordId id = redis.opsForStream().add(
                 StreamRecords.newRecord().in(STREAM).ofMap(fields),
-                XAddOptions.maxlen(5000).approximateTrimming(true));
+                XAddOptions.maxlen(lines).approximateTrimming(true));
         return new ChatMessage(id.getValue(), userId, name, text, kind, id.getTimestamp(), Map.of());
     }
 
@@ -76,7 +83,7 @@ public class ChatRepository {
     /** Sets (or replaces) the user's reaction to a message. */
     public void react(String id, String userId, String reaction) {
         redis.opsForHash().put(REACTIONS + id, userId, reaction);
-        redis.expire(REACTIONS + id, REACTIONS_TTL);
+        redis.expire(REACTIONS + id, reactionsFor);
     }
 
     public void unreact(String id, String userId) {

@@ -1,5 +1,7 @@
 package dev.pppp.repository;
 
+import dev.pppp.config.PpppProperties;
+
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,12 +14,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class FeedReactionRepository {
     private static final String KEY = "pibs:feed:reactions:";
-    private static final Duration KEEP = Duration.ofDays(30);
-
     private final StringRedisTemplate redis;
+    /** pppp.retention.feed-reactions. */
+    private final Duration keep;
 
-    public FeedReactionRepository(StringRedisTemplate redis) {
+    public FeedReactionRepository(StringRedisTemplate redis, PpppProperties props) {
         this.redis = redis;
+        this.keep = props.retention().feedReactions();
     }
 
     /** Sets the user's reaction to an entry, or with null takes it back. */
@@ -27,7 +30,7 @@ public class FeedReactionRepository {
             return;
         }
         redis.opsForHash().put(KEY + entryId, userId, reaction);
-        redis.expire(KEY + entryId, KEEP);
+        redis.expire(KEY + entryId, keep);
     }
 
     /** user -> reaction. */

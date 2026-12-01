@@ -32,7 +32,7 @@
 	// The top ten, and the player's own row after them when they are further down.
 	const shown = $derived(myIndex >= limit ? [...board.rows.slice(0, limit), board.rows[myIndex]] : board.rows.slice(0, limit));
 	const rankOf = (userId: string) => board.rows.findIndex((r) => r.userId === userId) + 1;
-	// Where everyone stood when today began (UTC): ▲ / ▼ for places moved since.
+	// Where everyone stood when today began (config.daysZone): ▲ / ▼ for places moved since.
 	let baseline = $state<Record<string, number>>({});
 	$effect(() => {
 		const load = () => api<Record<string, number>>('GET', '/scoreboard/baseline').then((b) => (baseline = b), () => {});

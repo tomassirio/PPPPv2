@@ -1,13 +1,93 @@
 package dev.pppp.config;
 
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.util.unit.DataSize;
 
+/**
+ * Everything an operator may tune, under "pppp." (application.yml, env vars, or the chart's ConfigMap: values.yaml
+ * `config`). Each default is today's behaviour; a missing section binds to its defaults.
+ */
 @ConfigurationProperties("pppp")
-public record PpppProperties(List<String> admins, Path dataDir) {
+public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Consoles consoles,
+                             @DefaultValue Link link, @DefaultValue Chat chat, @DefaultValue Weekly weekly,
+                             @DefaultValue Days days, @DefaultValue People people,
+                             @DefaultValue Cartridges cartridges, @DefaultValue Progress progress,
+                             @DefaultValue Retention retention) {
+    @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
         dataDir = dataDir == null ? Path.of("./data") : dataDir;
     }
+
+    /** Every default, with these admins and data directory (tests, and code built outside Spring). */
+    public static PpppProperties defaults(List<String> admins, Path dataDir) {
+        PpppProperties d = new Binder().bindOrCreate("pppp", PpppProperties.class);
+        return new PpppProperties(admins, dataDir, d.consoles, d.link, d.chat, d.weekly, d.days, d.people,
+                d.cartridges, d.progress, d.retention);
+    }
+
+    /**
+     * PlayerConsoles. inactivity: no button or activity ping for this long pauses a console; grace: paused this long
+     * shuts it down; unwatched: no /play screen open this long pauses it; snapshotEvery: how often each awake, unlinked
+     * console is parked and copied into its save history, which keeps the newest {@code history} copies.
+     */
+    public record Consoles(@DefaultValue("1h") Duration inactivity, @DefaultValue("1d") Duration grace,
+                           @DefaultValue("2m") Duration unwatched, @DefaultValue("5m") Duration snapshotEvery,
+                           @DefaultValue("36") int history) {}
+
+    /**
+     * LinkService. challengeTtl: how long a challenge waits for an answer; awayLimit: a linked player with no tab open
+     * this long leaves; strandedLimit: a console in a link room without a cable this long is reset.
+     */
+    public record Link(@DefaultValue("60s") Duration challengeTtl, @DefaultValue("60s") Duration awayLimit,
+                       @DefaultValue("60s") Duration strandedLimit) {}
+
+    /**
+     * ChatService: the longest line and how often each player may speak, wave (per pair), pray and react; prayers
+     * are 1 to prayerMaxLength characters, the last prayersKept kept for prayersFor (the admin player page).
+     */
+    public record Chat(@DefaultValue("300") int maxLength, @DefaultValue("1s") Duration messageEvery,
+                       @DefaultValue("5s") Duration waveEvery, @DefaultValue("10m") Duration prayEvery,
+                       @DefaultValue("250ms") Duration reactionEvery, @DefaultValue("200") int prayerMaxLength,
+                       @DefaultValue("20") int prayersKept, @DefaultValue("7d") Duration prayersFor) {}
+
+    /** WeeklyReport: the snapshot is Sunday at this time in this zone, covering that week from Monday 00:00. */
+    public record Weekly(@DefaultValue("Europe/Amsterdam") ZoneId zone, @DefaultValue("10:00") LocalTime at) {}
+
+    /**
+     * Where a day starts: days played and their rewards (DailyRewards), Wonder Trade's one a day, active players
+     * (ActivityService, metrics) and the scoreboard's ▲/▼ since today (RankRepository).
+     */
+    public record Days(@DefaultValue("UTC") ZoneId zone) {}
+
+    /**
+     * nicknameMax: the longest nickname; accessRequests: pending requests kept at most (strangers can't fill Redis);
+     * presenceTimeout: a /ws/events socket silent this long is dropped (a sleeping phone), longer than the browser's
+     * 25 s "alive" and a background tab's once-a-minute timers.
+     */
+    public record People(@DefaultValue("24") int nicknameMax, @DefaultValue("200") int accessRequests,
+                         @DefaultValue("90s") Duration presenceTimeout) {}
+
+    /** ROM uploads: the smallest and largest accepted (spring.servlet.multipart caps the request as well). */
+    public record Cartridges(@DefaultValue("32KB") DataSize minSize, @DefaultValue("8MB") DataSize maxSize) {}
+
+    /** ProgressTracker: how often the battery save is read back, and how often in Crystal's Battle Tower. */
+    public record Progress(@DefaultValue("60s") Duration batteryEvery, @DefaultValue("5s") Duration batteryEveryInTower) {}
+
+    /** How much is kept, and for how long. */
+    public record Retention(@DefaultValue("48h") Duration bloodstains, @DefaultValue("5") int bloodstainsPerPlayer,
+                            @DefaultValue("40d") Duration blackouts, @DefaultValue("10") int notesPerPlayer,
+                            @DefaultValue("20") int printouts, @DefaultValue("5s") Duration replay,
+                            @DefaultValue("200") int linkHistory, @DefaultValue("30d") Duration feedReactions,
+                            @DefaultValue("30d") Duration chatReactions, @DefaultValue("5000") int chatLines,
+                            @DefaultValue("10000") int events, @DefaultValue("3d") Duration ranks,
+                            @DefaultValue("40d") Duration activeDays, @DefaultValue("60d") Duration weeklyReports) {}
 }

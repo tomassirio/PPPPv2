@@ -41,7 +41,7 @@ class BloodstainsTest {
         });
         BloodstainRepository repo = mock(BloodstainRepository.class);
         when(repo.all()).thenReturn(List.of());
-        stains = new Bloodstains(consoles, dig, ghosts, repo, mock(Replays.class), events);
+        stains = new Bloodstains(consoles, dig, ghosts, repo, mock(Replays.class), events, dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
         when(ghosts.lastStood("a")).thenReturn(new Ghosts.Where("ROUTE_34", 10 * 16, 7 * 16));
     }
 

@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-config
+  labels:
+    app: {{ .Chart.Name }}
+data:
+  # Laid over the jar's application.yml (SPRING_CONFIG_ADDITIONAL_LOCATION=/config/). Every setting is spelled out here;
+  # the values live in values.yaml `application`. Secrets stay in secret.yaml (env vars).
+  application.yml: |
+    spring:
+      data:
+        redis:
+          host: {{ .Chart.Name }}-redis
+          port: 6379
+    server:
+      servlet:
+        session:
+          timeout: {{ .Values.application.session | quote }}
+          cookie:
+            max-age: {{ .Values.application.session | quote }}
+    pppp:
+      admins: {{ .Values.application.admins | quote }}
+      data-dir: /data
+      consoles:
+        inactivity: {{ .Values.application.consoles.inactivity | quote }}
+        grace: {{ .Values.application.consoles.grace | quote }}
+        unwatched: {{ .Values.application.consoles.unwatched | quote }}
+        snapshot-every: {{ .Values.application.consoles.snapshotEvery | quote }}
+        history: {{ .Values.application.consoles.history }}
+      link:
+        challenge-ttl: {{ .Values.application.link.challengeTtl | quote }}
+        away-limit: {{ .Values.application.link.awayLimit | quote }}
+        stranded-limit: {{ .Values.application.link.strandedLimit | quote }}
+      chat:
+        max-length: {{ .Values.application.chat.maxLength }}
+        message-every: {{ .Values.application.chat.messageEvery | quote }}
+        wave-every: {{ .Values.application.chat.waveEvery | quote }}
+        pray-every: {{ .Values.application.chat.prayEvery | quote }}
+        reaction-every: {{ .Values.application.chat.reactionEvery | quote }}
+        prayer-max-length: {{ .Values.application.chat.prayerMaxLength }}
+        prayers-kept: {{ .Values.application.chat.prayersKept }}
+        prayers-for: {{ .Values.application.chat.prayersFor | quote }}
+      weekly:
+        zone: {{ .Values.application.weekly.zone | quote }}
+        at: {{ .Values.application.weekly.at | quote }}
+      days:
+        zone: {{ .Values.application.days.zone | quote }}
+      people:
+        nickname-max: {{ .Values.application.people.nicknameMax }}
+        access-requests: {{ .Values.application.people.accessRequests }}
+        presence-timeout: {{ .Values.application.people.presenceTimeout | quote }}
+      cartridges:
+        min-size: {{ .Values.application.cartridges.minSize | quote }}
+        max-size: {{ .Values.application.cartridges.maxSize | quote }}
+      progress:
+        battery-every: {{ .Values.application.progress.batteryEvery | quote }}
+        battery-every-in-tower: {{ .Values.application.progress.batteryEveryInTower | quote }}
+      retention:
+        bloodstains: {{ .Values.application.retention.bloodstains | quote }}
+        bloodstains-per-player: {{ .Values.application.retention.bloodstainsPerPlayer }}
+        blackouts: {{ .Values.application.retention.blackouts | quote }}
+        notes-per-player: {{ .Values.application.retention.notesPerPlayer }}
+        printouts: {{ .Values.application.retention.printouts }}
+        replay: {{ .Values.application.retention.replay | quote }}
+        link-history: {{ .Values.application.retention.linkHistory }}
+        feed-reactions: {{ .Values.application.retention.feedReactions | quote }}
+        chat-reactions: {{ .Values.application.retention.chatReactions | quote }}
+        chat-lines: {{ .Values.application.retention.chatLines }}
+        events: {{ .Values.application.retention.events }}
+        ranks: {{ .Values.application.retention.ranks | quote }}
+        active-days: {{ .Values.application.retention.activeDays | quote }}
+        weekly-reports: {{ .Values.application.retention.weeklyReports | quote }}

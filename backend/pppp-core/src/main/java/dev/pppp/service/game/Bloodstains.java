@@ -1,5 +1,7 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.model.Bloodstain;
 import dev.pppp.model.LiveEvent;
@@ -28,15 +30,16 @@ import org.springframework.stereotype.Service;
  * wBattleMode is read: when a battle starts the tile the player stood on is kept (Ghosts.lastStood), and while it runs
  * the foe (the trainer and their Pokémon out, or the wild one); when it ends with wBattleResult LOSE (pret
  * engine/battle/core.asm LostBattle; ClearBattleRAM zeroes it when a battle starts) the stain is left. Link battles
- * leave none. A stain lasts KEEP; a player has MAX_PER_PLAYER at most, the oldest go first. Each keeps the last
+ * leave none. A stain lasts pppp.retention.bloodstains; a player has bloodstains-per-player at most, the oldest go first. Each keeps the last
  * seconds before the loss as a replay (Replays), deleted with it.
  */
 @Service
 public class Bloodstains {
     private static final Logger log = LoggerFactory.getLogger(Bloodstains.class);
 
-    static final Duration KEEP = Duration.ofHours(48);
-    static final int MAX_PER_PLAYER = 5;
+    /** pppp.retention.bloodstains / bloodstains-per-player. */
+    private final Duration keep;
+    private final int perPlayer;
     private static final int LOSE = 1, RESULT = 0x3F, CLASS_NAME = 13, STEP = 16, SCREEN_W = 160, SCREEN_H = 144;
 
     /**
@@ -80,7 +83,9 @@ public class Bloodstains {
     private volatile boolean loaded;
 
     public Bloodstains(PlayerConsoles consoles, PokecenterDig dig, Ghosts ghosts, BloodstainRepository repo,
-                       Replays replays, ApplicationEventPublisher events) {
+                       Replays replays, ApplicationEventPublisher events, PpppProperties props) {
+        this.keep = props.retention().bloodstains();
+        this.perPlayer = props.retention().bloodstainsPerPlayer();
         this.events = events;
         this.replays = replays;
         this.consoles = consoles;
@@ -149,12 +154,12 @@ public class Bloodstains {
         return who.isBlank() ? "a trainer's " + pokemon : who + "'s " + pokemon;
     }
 
-    /** Leaves a stain on the tile the player stood on (the nearest one mid-step), dropping their oldest past MAX_PER_PLAYER. */
+    /** Leaves a stain on the tile the player stood on (the nearest one mid-step), dropping their oldest past perPlayer. */
     void leave(String userId, Ghosts.Where where, String foe) {
         load();
         List<Bloodstain> mine = new ArrayList<>(stains.stream().filter(s -> s.user().equals(userId)).toList());
         mine.sort(Comparator.comparingLong(Bloodstain::at));
-        while (mine.size() >= MAX_PER_PLAYER) remove(mine.removeFirst().id());
+        while (mine.size() >= perPlayer) remove(mine.removeFirst().id());
         Bloodstain stain = new Bloodstain(UUID.randomUUID().toString(), userId, where.map(),
                 Math.floorDiv(where.x() + STEP / 2, STEP), Math.floorDiv(where.y() + STEP / 2, STEP), foe, System.currentTimeMillis());
         repo.save(stain);
@@ -168,7 +173,7 @@ public class Bloodstains {
         Ghosts.Where w = ghosts.where(userId);
         if (w == null) return List.of();
         load();
-        long since = System.currentTimeMillis() - KEEP.toMillis();
+        long since = System.currentTimeMillis() - keep.toMillis();
         List<Shown> out = new ArrayList<>();
         for (Bloodstain s : stains) {
             if (s.at() < since) {

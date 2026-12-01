@@ -1,5 +1,7 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.model.Note;
 import dev.pppp.repository.NoteRepository;
 import dev.pppp.service.CartridgeService;
@@ -20,7 +22,7 @@ import org.springframework.stereotype.Service;
  * move as the ROM names them, or one of THINGS), so they need no moderation. A player leaves one where they stand, free in the
  * overworld (Ghosts.where); they show on every Gold, Silver and Crystal screen that has the tile in view (visible,
  * sent with the screen's name tags) and read out to whoever stands on it, who can rate it Good. A player keeps their
- * MAX_PER_PLAYER newest, one per tile. All notes stay in memory (a few hundred at most); Redis keeps them.
+ * pppp.retention.notes-per-player newest, one per tile. All notes stay in memory (a few hundred at most); Redis keeps them.
  */
 @Service
 public class NoteService {
@@ -32,7 +34,7 @@ public class NoteService {
             "the Gym Leader", "the rival", "Team Rocket", "a shiny", "a legend", "treasure", "healing", "saving",
             "patience", "running away", "grinding", "fishing", "a trade", "a link battle", "Mt. Silver", "AAAA",
             "friendship", "despair", "victory", "good luck");
-    static final int MAX_PER_PLAYER = 10;
+    final int perPlayer;
     private static final int STEP = 16, SCREEN_W = 160, SCREEN_H = 144;
 
     /** The composer's lists: phrases ("____" is the word) and the words by category. */
@@ -49,7 +51,8 @@ public class NoteService {
     private volatile Words words;
     private volatile boolean loaded;
 
-    public NoteService(NoteRepository repo, Ghosts ghosts, CartridgeService cartridges) {
+    public NoteService(NoteRepository repo, Ghosts ghosts, CartridgeService cartridges, PpppProperties props) {
+        this.perPlayer = props.retention().notesPerPlayer();
         this.repo = repo;
         this.ghosts = ghosts;
         this.cartridges = cartridges;
@@ -107,7 +110,7 @@ public class NoteService {
         }
         mine.removeIf(n -> n.map().equals(w.map()) && n.x() == x && n.y() == y);
         mine.sort(Comparator.comparingLong(Note::at));
-        while (mine.size() >= MAX_PER_PLAYER) remove(mine.removeFirst().id());
+        while (mine.size() >= perPlayer) remove(mine.removeFirst().id());
         Note note = new Note(UUID.randomUUID().toString(), userId, w.map(), x, y,
                 PHRASES.get(phrase).replace("____", word), System.currentTimeMillis());
         repo.save(note);

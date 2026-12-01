@@ -1,4 +1,4 @@
-<!-- The weekly report: on Sundays from 10:00 Amsterdam time to the end of that day, the first time /play opens and
+<!-- The weekly report: on Sundays from config.weeklyAt in config.weeklyZone (10:00 Amsterdam) to the end of that day, the first time /play opens and
      after the daily reward has been closed, this week (GET /weekly, from Monday): the three Pibs who scored the most,
      the week's totals, its blackouts (who and to whom) and its rarest achievement. Once per Sunday per browser (localStorage pppp.weekly:{user} = that
      date). /play?weekly opens it at any time, and so does the daily rewards dialog's "This week's report". -->
@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { config } from '#lib/config.svelte.ts';
 	import { daily, weekly } from '#lib/daily.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Name from '#lib/components/Name.svelte';
@@ -27,10 +28,11 @@
 	const me = $derived(session.me?.id);
 	const mounted = Date.now();
 
-	// Amsterdam's clock, whatever the browser's: "Sun", "10", "2026-11-29".
-	const amsterdam = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', ...o }).format(new Date());
-	const today = () => amsterdam({ year: 'numeric', month: '2-digit', day: '2-digit' });
-	const reportTime = () => amsterdam({ weekday: 'short' }) === 'Sun' && Number(amsterdam({ hour: '2-digit', hourCycle: 'h23' })) >= 10;
+	// The report's clock (config.weeklyZone), whatever the browser's: "Sun", "10:00", "2026-11-29".
+	const clock = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-CA', { timeZone: config.weeklyZone, ...o }).format(new Date());
+	const today = () => clock({ year: 'numeric', month: '2-digit', day: '2-digit' });
+	const reportTime = () =>
+		clock({ weekday: 'short' }) === 'Sun' && clock({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) >= config.weeklyAt;
 
 	$effect(() => {
 		const user = me;

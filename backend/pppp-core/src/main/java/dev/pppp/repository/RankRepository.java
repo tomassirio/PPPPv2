@@ -1,8 +1,9 @@
 package dev.pppp.repository;
 
+import dev.pppp.config.PpppProperties;
+
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,19 +17,22 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class RankRepository {
-    private static final Duration KEEP = Duration.ofDays(3);
-
     private final StringRedisTemplate redis;
+    /** pppp.retention.ranks; pppp.days.zone: where today starts. */
+    private final Duration keep;
+    private final java.time.ZoneId zone;
 
-    public RankRepository(StringRedisTemplate redis) {
+    public RankRepository(StringRedisTemplate redis, PpppProperties props) {
         this.redis = redis;
+        this.keep = props.retention().ranks();
+        this.zone = props.days().zone();
     }
 
     /** Today's starting ranks, after filling in anyone in ranking (best first) not in them yet. */
     public Map<String, Integer> today(List<String> ranking) {
-        String key = "pibs:ranks:" + LocalDate.now(ZoneOffset.UTC);
+        String key = "pibs:ranks:" + LocalDate.now(zone);
         for (int i = 0; i < ranking.size(); i++) redis.opsForHash().putIfAbsent(key, ranking.get(i), Integer.toString(i + 1));
-        redis.expire(key, KEEP);
+        redis.expire(key, keep);
         Map<String, Integer> out = new HashMap<>();
         redis.<String, String>opsForHash().entries(key).forEach((u, r) -> out.put(u, Integer.parseInt(r)));
         return out;

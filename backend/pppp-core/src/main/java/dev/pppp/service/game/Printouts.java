@@ -23,13 +23,14 @@ import org.springframework.stereotype.Service;
  * The Game Boy Printer (SameBoy's, plugged into every console without a link cable: sameboy_jni.c). Once a second
  * each awake console's paper is taken. A job can be several print commands (the Photo Studio's is two, the next one's
  * data sent for seconds once the printer has finished the last): a printout is done once the printer is idle and the
- * game has started no serial transfer for {@link #QUIET_MS}, then written 3x as data/prints/{user}/{id}.png (the newest {@link #KEEP} kept) and
+ * game has started no serial transfer for {@link #QUIET_MS}, then written 3x as data/prints/{user}/{id}.png (the newest pppp.retention.printouts kept) and
  * announced as PRINTED {user, id, at}.
  */
 @Service
 public class Printouts {
     private static final Logger log = LoggerFactory.getLogger(Printouts.class);
-    static final int WIDTH = 160, SCALE = 3, KEEP = 20;
+    static final int WIDTH = 160, SCALE = 3;
+    private final int keep;
     static final long QUIET_MS = 3_000, MAX_WAIT_MS = 60_000; // max: since the last image, whatever the serial port does
 
     private record Paper(int[] pixels, long last, long transfers, long image) {}
@@ -43,6 +44,7 @@ public class Printouts {
         this.consoles = consoles;
         this.events = events;
         this.dir = props.dataDir().resolve("prints");
+        this.keep = props.retention().printouts();
     }
 
     @Scheduled(fixedDelay = 1_000)
@@ -100,7 +102,7 @@ public class Printouts {
             files.filter(p -> p.toString().endsWith(".png"))
                     .sorted(Comparator.comparing((Path p) -> p.getFileName().toString().length())
                             .thenComparing(p -> p.getFileName().toString()).reversed())
-                    .skip(KEEP).forEach(p -> p.toFile().delete());
+                    .skip(keep).forEach(p -> p.toFile().delete());
         }
     }
 

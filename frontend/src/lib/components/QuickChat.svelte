@@ -8,6 +8,7 @@
 	import { suggest } from '#lib/chat/suggest.ts';
 	import { watchBoard } from '#lib/board.svelte.ts';
 	import { nameOf } from '#lib/pictures.svelte.ts';
+	import { config } from '#lib/config.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { tick } from 'svelte';
 
@@ -92,7 +93,7 @@
 			id="quick-input"
 			bind:this={input}
 			bind:value={draft}
-			maxlength="300"
+			maxlength={config.chatMaxLength}
 			placeholder="Message the group"
 			autocomplete="off"
 			readonly={sending}

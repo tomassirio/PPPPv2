@@ -1,5 +1,7 @@
 package dev.pppp.repository;
 
+import dev.pppp.config.PpppProperties;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.model.Progress;
@@ -42,8 +44,12 @@ public class ProgressRepository {
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
 
-    public ProgressRepository(StringRedisTemplate redis, ObjectMapper json) {
+    /** pppp.retention.events: the stream's length (about). */
+    private final int keepEvents;
+
+    public ProgressRepository(StringRedisTemplate redis, ObjectMapper json, PpppProperties props) {
         this.redis = redis;
+        this.keepEvents = props.retention().events();
         this.json = json;
     }
 
@@ -173,12 +179,12 @@ public class ProgressRepository {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void append(RedisOperations ops, List<ScoreEvent> events) {
+    private void append(RedisOperations ops, List<ScoreEvent> events) {
         for (ScoreEvent e : events) {
             ops.opsForStream().add(StreamRecords.newRecord().in(EVENTS).ofMap(Map.of("user", e.user(),
                             "type", e.type(), "detail", e.detail(), "points", Integer.toString(e.points()),
                             "at", Long.toString(e.at()))),
-                    XAddOptions.maxlen(10_000).approximateTrimming(true));
+                    XAddOptions.maxlen(keepEvents).approximateTrimming(true));
         }
     }
 

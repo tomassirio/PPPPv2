@@ -1,5 +1,7 @@
 package dev.pppp.service;
 
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.model.Cartridge;
 import dev.pppp.repository.CartridgeRepository;
@@ -11,12 +13,14 @@ import org.springframework.stereotype.Service;
 /** ROM uploads (validated, id derived from the file name), listing and deletion. */
 @Service
 public class CartridgeService {
-    private static final int MIN_SIZE = 32 * 1024, MAX_SIZE = 8 * 1024 * 1024;
-
     private final CartridgeRepository roms;
+    /** pppp.cartridges.min-size / max-size. */
+    private final org.springframework.util.unit.DataSize minSize, maxSize;
 
-    public CartridgeService(CartridgeRepository roms) {
+    public CartridgeService(CartridgeRepository roms, PpppProperties props) {
         this.roms = roms;
+        this.minSize = props.cartridges().minSize();
+        this.maxSize = props.cartridges().maxSize();
     }
 
     public List<Cartridge> list() {
@@ -31,7 +35,9 @@ public class CartridgeService {
         String id = name.substring(0, name.length() - ext.length()).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
         if (id.length() > 64) id = id.substring(0, 64).replaceAll("-+$", "");
         if (!Cartridge.ID.matcher(id).matches()) throw new IllegalArgumentException("ROM file name needs letters or digits");
-        if (rom.length < MIN_SIZE || rom.length > MAX_SIZE) throw new IllegalArgumentException("ROM must be between 32 KB and 8 MB");
+        if (rom.length < minSize.toBytes() || rom.length > maxSize.toBytes()) {
+            throw new IllegalArgumentException("ROM must be between " + minSize.toKilobytes() + " KB and " + maxSize.toMegabytes() + " MB");
+        }
         if (!Cartridge.headerChecksumOk(rom)) throw new IllegalArgumentException("Not a Game Boy ROM (header checksum mismatch)");
         if (roms.romPath(id) != null) throw new IllegalStateException("Cartridge " + id + " already exists");
         return roms.save(id, ext, rom);

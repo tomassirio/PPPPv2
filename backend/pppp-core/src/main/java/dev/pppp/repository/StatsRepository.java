@@ -1,5 +1,7 @@
 package dev.pppp.repository;
 
+import dev.pppp.config.PpppProperties;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,12 +19,15 @@ import org.springframework.stereotype.Repository;
 public class StatsRepository {
     static final String STATS = "pibs:stats";
     private static final String ACTIVE = "pibs:active:";
-    private static final java.time.Duration KEEP_ACTIVE = java.time.Duration.ofDays(40);
+    /** pppp.retention.active-days and weekly-reports. */
+    private final java.time.Duration keepActive, keepWeekly;
 
     private final StringRedisTemplate redis;
 
-    public StatsRepository(StringRedisTemplate redis) {
+    public StatsRepository(StringRedisTemplate redis, PpppProperties props) {
         this.redis = redis;
+        this.keepActive = props.retention().activeDays();
+        this.keepWeekly = props.retention().weeklyReports();
     }
 
     private static final String WEEKLY = "pibs:weekly:";
@@ -33,7 +38,7 @@ public class StatsRepository {
 
     /** Stores the week's report unless one is there already (two requests at once). */
     public void weekly(java.time.LocalDate sunday, String json) {
-        redis.opsForValue().setIfAbsent(WEEKLY + sunday, json, java.time.Duration.ofDays(60));
+        redis.opsForValue().setIfAbsent(WEEKLY + sunday, json, keepWeekly);
     }
 
     public void add(String field, long by) {
@@ -49,7 +54,7 @@ public class StatsRepository {
     public void active(String userId, java.time.LocalDate day) {
         String key = ACTIVE + day;
         redis.opsForSet().add(key, userId);
-        redis.expire(key, KEEP_ACTIVE);
+        redis.expire(key, keepActive);
     }
 
     /** Everyone who played on any of these days. */

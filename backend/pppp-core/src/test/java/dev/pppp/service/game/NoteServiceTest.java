@@ -25,7 +25,7 @@ class NoteServiceTest {
         when(repo.all()).thenReturn(List.of());
         when(repo.raters(anyString())).thenReturn(Set.of());
         when(repo.good(anyString(), anyString())).thenReturn(true);
-        notes = new NoteService(repo, ghosts, carts);
+        notes = new NoteService(repo, ghosts, carts, dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
     }
 
     void stand(String user, String map, int tileX, int tileY) {
@@ -67,7 +67,7 @@ class NoteServiceTest {
             notes.leave("a", 0, "AAAA");
         }
         stand("a", "ROUTE_31", 11, 0);
-        assertThat(notes.visible("a").size() + 1).isLessThanOrEqualTo(NoteService.MAX_PER_PLAYER + 1);
+        assertThat(notes.visible("a").size() + 1).isLessThanOrEqualTo(notes.perPlayer + 1);
     }
 
     @Test

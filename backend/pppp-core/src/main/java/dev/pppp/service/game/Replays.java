@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * The last seconds before a blackout, as a GIF (played once) beside its bloodstain. Every running console's last
- * {@link #SECONDS} s of game time are kept in memory at 15 fps (every second frame PlayerConsoles hands out), each
+ * pppp.retention.replay of game time are kept in memory at 15 fps (every second frame PlayerConsoles hands out), each
  * picture as palette indexes; a picture that does not change (a text waiting for A) counts {@link #MAX_HOLD} at most,
  * so a long wait does not fill the clip. Bloodstains calls {@link #save} as it leaves a stain: the clip is written to
  * data/replays/{stainId}.gif off the poll thread, and deleted with its stain.
@@ -37,9 +37,10 @@ import org.springframework.stereotype.Service;
 public class Replays {
     private static final Logger log = LoggerFactory.getLogger(Replays.class);
 
-    static final int SECONDS = 5;
     /** Time in 1/30 s (one frame PlayerConsoles hands out); a kept picture stands for two of them. */
-    private static final int STEP = 2, CLIP = SECONDS * 30, MAX_HOLD = 30, W = 160, H = 144;
+    private static final int STEP = 2, MAX_HOLD = 30, W = 160, H = 144;
+    /** The clip's length (pppp.retention.replay), in ms and in 1/30 s. */
+    private final int clipMs, clip;
 
     /** One picture: palette indexes, its colours (RGB), and how long it stays on screen in 1/30 s. */
     record Shot(byte[] index, int[] palette, int ticks) {}
@@ -57,6 +58,8 @@ public class Replays {
 
     public Replays(PlayerConsoles consoles, PpppProperties props) {
         this.dir = props.dataDir().resolve("replays");
+        this.clipMs = (int) props.retention().replay().toMillis();
+        this.clip = clipMs * 30 / 1000;
         consoles.onFrame(this::frame);
     }
 
@@ -77,7 +80,7 @@ public class Replays {
                 b.shots.addLast(shot);
                 b.total += shot.ticks;
             }
-            while (b.total - b.shots.peekFirst().ticks >= CLIP) b.total -= b.shots.pollFirst().ticks;
+            while (b.total - b.shots.peekFirst().ticks >= clip) b.total -= b.shots.pollFirst().ticks;
         }
     }
 
@@ -169,7 +172,7 @@ public class Replays {
     }
 
     /** A written replay's length, read back from its frames' delays (replays from before a restart). */
-    private static int millis(Path gif) {
+    private int millis(Path gif) {
         var reader = ImageIO.getImageReadersByFormatName("gif").next();
         try (var in = ImageIO.createImageInputStream(gif.toFile())) {
             reader.setInput(in);
@@ -183,7 +186,7 @@ public class Replays {
             return ms;
         } catch (IOException | RuntimeException e) {
             log.warn("Could not read the replay {}", gif, e);
-            return SECONDS * 1000;
+            return clipMs;
         } finally {
             reader.dispose();
         }

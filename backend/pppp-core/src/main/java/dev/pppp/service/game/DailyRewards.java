@@ -1,11 +1,12 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.model.LiveEvent;
 import dev.pppp.repository.DaysRepository;
 import dev.pppp.repository.GiftRepository;
 import dev.pppp.service.PlayerConsoles;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -86,7 +87,12 @@ public class DailyRewards {
     private final Map<String, LocalDate> checked = new ConcurrentHashMap<>();
     private final Random random = new Random();
 
-    public DailyRewards(PlayerConsoles consoles, DaysRepository days, GiftRepository gifts, ApplicationEventPublisher events) {
+    /** pppp.days.zone: where a day starts. */
+    private final java.time.ZoneId zone;
+
+    public DailyRewards(PlayerConsoles consoles, DaysRepository days, GiftRepository gifts, ApplicationEventPublisher events,
+                        PpppProperties props) {
+        this.zone = props.days().zone();
         this.days = days;
         this.gifts = gifts;
         this.events = events;
@@ -170,8 +176,8 @@ public class DailyRewards {
         log.info("{} played day {}: {}", userId, day, sent);
     }
 
-    private static LocalDate today() {
-        return LocalDate.now(ZoneOffset.UTC);
+    private LocalDate today() {
+        return LocalDate.now(zone);
     }
 
     private static Grant grant(String gift, int quantity) {

@@ -4,6 +4,7 @@
 
 import { api } from '#lib/api.ts';
 import { on } from '#lib/events.ts';
+import { config } from '#lib/config.svelte.ts';
 
 export type Waiting = { species: number; name: string; nickname: string | null; level: number; shiny: boolean; since: number };
 /** open: their Cable Club is (the server's own check; the UI follows the Link cable card's clubClosed). */
@@ -24,10 +25,14 @@ export function watchPool() {
 	return () => offs.forEach((off) => off());
 }
 
-/** How long until the next Wonder Trade (the day turns at midnight UTC): "5 h 12 min", "12 min". */
-export function untilTomorrow(now = Date.now()): string {
-	const d = new Date(now);
-	const left = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - now;
+/**
+ * How long until the next Wonder Trade (the day turns at midnight in config.daysZone): "5 h 12 min", "12 min".
+ * ponytail: counts a 24 h day, so it is an hour off on the two days the zone changes its clocks.
+ */
+export function untilTomorrow(now = Date.now(), zone = config.daysZone): string {
+	const clock = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+	const [h0, m0, s0] = clock.format(now).split(':').map(Number);
+	const left = 86_400_000 - ((h0 * 60 + m0) * 60 + s0) * 1000 - (now % 1000);
 	const h = Math.floor(left / 3_600_000), m = Math.max(1, Math.ceil((left % 3_600_000) / 60_000));
 	return h ? `${h} h ${m} min` : `${m} min`;
 }

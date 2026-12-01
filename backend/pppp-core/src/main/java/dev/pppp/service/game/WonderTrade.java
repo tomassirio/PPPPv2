@@ -1,11 +1,12 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.WonderMon;
 import dev.pppp.repository.WonderRepository;
 import dev.pppp.service.PlayerConsoles;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
@@ -63,9 +64,12 @@ public class WonderTrade {
     private final ApplicationEventPublisher events;
     private final ProgressTracker tracker;
     private final dev.pppp.repository.LinkHistoryRepository history;
+    /** pppp.days.zone: where the day of the one trade a day starts. */
+    private final java.time.ZoneId zone;
 
     public WonderTrade(PlayerConsoles consoles, PokecenterDig dig, WonderRepository repo, ApplicationEventPublisher events,
-                       ProgressTracker tracker, dev.pppp.repository.LinkHistoryRepository history) {
+                       ProgressTracker tracker, dev.pppp.repository.LinkHistoryRepository history, PpppProperties props) {
+        this.zone = props.days().zone();
         this.history = history;
         this.tracker = tracker;
         this.consoles = consoles;
@@ -186,8 +190,8 @@ public class WonderTrade {
         events.publishEvent(new LiveEvent("WONDER_POOL", Map.of("users", repo.pool().stream().map(WonderMon::user).toList())));
     }
 
-    private static String today() {
-        return LocalDate.now(ZoneOffset.UTC).toString();
+    private String today() {
+        return LocalDate.now(zone).toString();
     }
 
     /** Another party member, not an egg, with HP left. */

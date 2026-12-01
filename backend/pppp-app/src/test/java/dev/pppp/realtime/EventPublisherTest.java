@@ -31,7 +31,7 @@ class EventPublisherTest {
 
     @Test
     void signingOutClosesThatSessionsSocketsInEveryTab() {
-        var events = new EventPublisher(new ObjectMapper());
+        var events = new EventPublisher(new ObjectMapper(), dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
         events.afterConnectionEstablished(socket("zoe@x.y", "zoe-session")); // tab 1
         events.afterConnectionEstablished(socket("zoe@x.y", "zoe-session")); // tab 2, same login
         events.afterConnectionEstablished(socket("abe@x.y", "abe-session"));
@@ -44,7 +44,7 @@ class EventPublisherTest {
 
     @Test
     void oneEntryPerUserEvenWhenTheirSocketsCarryDifferentNames() {
-        var events = new EventPublisher(new ObjectMapper());
+        var events = new EventPublisher(new ObjectMapper(), dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
         events.afterConnectionEstablished(socket("zoe@x.y", "a"));
         var google = socket("zoe@x.y", "b"); // same id, a full name from Google
         when(google.getPrincipal()).thenReturn(new org.springframework.security.authentication.TestingAuthenticationToken(
@@ -55,7 +55,7 @@ class EventPublisherTest {
 
     @Test
     void aSilentSocketLeavesOnTheHeartbeat() throws Exception {
-        var events = new EventPublisher(new ObjectMapper());
+        var events = new EventPublisher(new ObjectMapper(), dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
         var phone = socket("zoe@x.y", "a");
         events.afterConnectionEstablished(phone);
         events.heartbeat();

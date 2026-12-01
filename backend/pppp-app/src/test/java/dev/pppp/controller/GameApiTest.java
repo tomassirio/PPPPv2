@@ -43,6 +43,7 @@ class GameApiTest {
     @DynamicPropertySource
     static void dataDir(DynamicPropertyRegistry r) {
         r.add("pppp.data-dir", DATA::toString);
+        r.add("pppp.weekly.zone", () -> "UTC"); // a ConfigMap value reaches /public/config
     }
 
     static final RequestPostProcessor PIB = user("pib@x.y").roles("PLAYER");
@@ -66,6 +67,18 @@ class GameApiTest {
         mvc.perform(get("/api/v1/game/icons/player.png").with(PIB)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/game/badges/0.png").with(PIB)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/game-events").with(PIB)).andExpect(status().isNotFound()); // v1's shared history is gone
+    }
+
+    @Test
+    void configIsPublicWithDefaultsAndOverrides() throws Exception {
+        mvc.perform(get("/api/v1/public/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.challengeSeconds").value(60))
+                .andExpect(jsonPath("$.chatMaxLength").value(300))
+                .andExpect(jsonPath("$.weeklyZone").value("UTC"))
+                .andExpect(jsonPath("$.weeklyAt").value("10:00"))
+                .andExpect(jsonPath("$.nicknameMaxLength").value(24))
+                .andExpect(jsonPath("$.daysZone").value("UTC"));
     }
 
     @Test

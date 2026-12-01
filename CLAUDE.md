@@ -406,6 +406,21 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   pppp_events_total also counts WATCH_REACTION, WONDER_TRADE/ARRIVED/POOL, DEX_FIRST, DAY_PLAYED (the dashboard's Community row). Timer pppp_play_session
   (a /ws/screen socket open to close, SLO buckets 1m-4h). The Redis-heavy gauges are built at most once a minute. Scraped by turing-pi-server's Prometheus (job
   `ppppv2-backend-prod`, labels project=ppppv2 ...); Grafana dashboard `services/grafana/dashboards/ppppv2.json` there.
+- Done: configuration. `PpppProperties` (`pppp.*`, every default today's value via `@DefaultValue`): `consoles`
+  {inactivity, grace, unwatched}, `link` {challenge-ttl, away-limit, stranded-limit}, `chat` {max-length,
+  message-every, wave-every, pray-every, reaction-every, prayer-max-length, prayers-kept, prayers-for}, `weekly` {zone,
+  at}, `days` {zone: where a day starts for daily rewards, Wonder Trade, active players and rank moves; UTC},
+  `people` {nickname-max, access-requests, presence-timeout}, `cartridges` {min-size, max-size}, `progress`
+  {battery-every, battery-every-in-tower}, `consoles` also {snapshot-every, history}, `retention` {bloodstains,
+  bloodstains-per-player, blackouts, notes-per-player, printouts, replay, link-history, feed-reactions, chat-reactions,
+  chat-lines, events, ranks, active-days, weekly-reports}; values.yaml holds them all. Code built outside Spring
+  (tests) uses `PpppProperties.defaults(admins, dataDir)`. The backend chart's ConfigMap (`ppppv2-backend-config`, at /config,
+  `SPRING_CONFIG_ADDITIONAL_LOCATION`) spells out every setting (pppp.*, Redis host, session length) as an application.yml
+  over the jar's; the values live in values.yaml `application` (camelCase), secrets in secret.yaml. A new setting goes
+  in all three: the record, the template, values.yaml. A change restarts the pod. The browser reads what it needs from `GET /api/v1/public/config` (`ConfigController`: link challenge, chat and nickname
+  limits, weekly and day zones; `config.svelte.ts`, loaded by the root layout; defaults until then), never a build-time value. The frontend chart's
+  nginx `resolver` is a value. Plan towards a public version: feature flags next (every feature stays on while the
+  friends play), then a running-console cap and an access mode (allowlist / requests / open).
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

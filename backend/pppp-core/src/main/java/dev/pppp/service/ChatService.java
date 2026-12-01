@@ -1,5 +1,6 @@
 package dev.pppp.service;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.exception.ForbiddenException;
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.exception.RateLimitedException;
@@ -20,7 +21,6 @@ import org.springframework.stereotype.Service;
 /** Chat rules: length, mutes, one message per second; delivered over /ws/events. Other workstreams call postSystem. */
 @Service
 public class ChatService {
-    static final int MAX_LENGTH = 300;
     /** The reactions players can pick; the frontend draws each as a Pikachu face, in this order. */
     public static final List<String> REACTIONS = List.of("like", "love", "haha", "wow", "sad", "angry");
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
@@ -28,8 +28,10 @@ public class ChatService {
     private final ChatRepository repo;
     private final ApplicationEventPublisher events;
     private final Ghosts ghosts;
+    private final PpppProperties.Chat limits;
 
-    public ChatService(ChatRepository repo, ApplicationEventPublisher events, Ghosts ghosts) {
+    public ChatService(ChatRepository repo, ApplicationEventPublisher events, Ghosts ghosts, PpppProperties props) {
+        this.limits = props.chat();
         this.repo = repo;
         this.events = events;
         this.ghosts = ghosts;
@@ -47,8 +49,8 @@ public class ChatService {
      * plain chat's rules: length, mute, one per second.
      */
     public ChatMessage postCommand(String userId, String displayName, String text) {
-        if (text.isEmpty() || text.length() > MAX_LENGTH) {
-            throw new IllegalArgumentException("Message must be 1 to " + MAX_LENGTH + " characters");
+        if (text.isEmpty() || text.length() > limits.maxLength()) {
+            throw new IllegalArgumentException("Message must be 1 to " + limits.maxLength() + " characters");
         }
         speakSlot(userId);
         return store(userId, displayName, text, "USER");
@@ -57,7 +59,7 @@ public class ChatService {
     /** Throws unless the player may say something now: not muted, one line per second (chat and whispers). */
     public void speakSlot(String userId) {
         if (isMuted(userId)) throw new ForbiddenException("You are muted");
-        if (!repo.tryAcquireSendSlot(userId, Duration.ofSeconds(1))) {
+        if (!repo.tryAcquireSendSlot(userId, limits.messageEvery())) {
             throw new RateLimitedException("One message per second");
         }
     }
@@ -127,7 +129,7 @@ public class ChatService {
             throw new IllegalStateException("They are not on your screen");
         }
         if (isMuted(userId)) throw new ForbiddenException("You are muted");
-        if (!repo.tryAcquireWaveSlot(userId, target, Duration.ofSeconds(5))) throw new RateLimitedException("You just waved");
+        if (!repo.tryAcquireWaveSlot(userId, target, limits.waveEvery())) throw new RateLimitedException("You just waved");
         events.publishEvent(new LiveEvent("WAVE", Map.of("user", target, "from", userId)));
     }
 
@@ -139,14 +141,16 @@ public class ChatService {
      */
     public Prayer pray(String userId, String text) {
         text = text == null ? "" : text.strip();
-        if (text.isEmpty() || text.length() > 200) throw new IllegalArgumentException("A prayer of 1 to 200 characters");
+        if (text.isEmpty() || text.length() > limits.prayerMaxLength()) {
+            throw new IllegalArgumentException("A prayer of 1 to " + limits.prayerMaxLength() + " characters");
+        }
         if (isMuted(userId)) throw new ForbiddenException("You are muted");
-        if (!repo.tryAcquirePraySlot(userId, Duration.ofMinutes(10))) {
+        if (!repo.tryAcquirePraySlot(userId, limits.prayEvery())) {
             long min = Math.max(1, (repo.prayWait(userId).toSeconds() + 59) / 60);
             throw new RateLimitedException("God is listening… try again in " + min + " min");
         }
         long at = System.currentTimeMillis();
-        repo.pray(userId, at, text, 20, Duration.ofDays(7));
+        repo.pray(userId, at, text, limits.prayersKept(), limits.prayersFor());
         postAdmin("🙏 " + userId + " prays: " + text);
         return new Prayer(text, at);
     }
@@ -162,7 +166,7 @@ public class ChatService {
     /** A reaction anywhere (chat's mute, one per 250 ms): throws when the player may not react now. */
     public void reactionSlot(String userId) {
         if (isMuted(userId)) throw new ForbiddenException("You are muted");
-        if (!repo.tryAcquireReactionSlot(userId, Duration.ofMillis(250))) throw new RateLimitedException("Too many reactions");
+        if (!repo.tryAcquireReactionSlot(userId, limits.reactionEvery())) throw new RateLimitedException("Too many reactions");
     }
 
     private Map<String, List<String>> changeReaction(String userId, String id, String reaction) {
@@ -170,7 +174,7 @@ public class ChatService {
         String kind = repo.kindOf(id);
         if (kind == null || "ADMIN".equals(kind)) throw new NotFoundException("No such message");
         if (isMuted(userId)) throw new ForbiddenException("You are muted");
-        if (!repo.tryAcquireReactionSlot(userId, Duration.ofMillis(250))) throw new RateLimitedException("Too many reactions");
+        if (!repo.tryAcquireReactionSlot(userId, limits.reactionEvery())) throw new RateLimitedException("Too many reactions");
         if (reaction == null) repo.unreact(id, userId);
         else repo.react(id, userId, reaction);
         Map<String, List<String>> reactions = repo.reactions(id);

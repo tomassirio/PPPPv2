@@ -7,7 +7,8 @@
 	import PartyIcons from '#lib/components/PartyIcons.svelte';
 	import LinkError from '#lib/components/LinkError.svelte';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
-	import { act, CHALLENGE_MS, desk, left, link, verb, watchLink } from '#lib/link.svelte.ts';
+	import { act, desk, left, link, verb, watchLink } from '#lib/link.svelte.ts';
+	import { config } from '#lib/config.svelte.ts';
 	import { nameOf } from '#lib/pictures.svelte.ts';
 
 	let { sheet = false, floating = false }: { sheet?: boolean; floating?: boolean } = $props();
@@ -51,7 +52,7 @@
 			</div>
 			<LinkError />
 			<div class="expiry" aria-live="off">
-				<span class="bar"><span style:width="{Math.min(100, (left(c.expiresAt) * 100_000) / CHALLENGE_MS)}%"></span></span>
+				<span class="bar"><span style:width="{Math.min(100, (left(c.expiresAt) * 100) / config.challengeSeconds)}%"></span></span>
 				<span class="muted">Expires in {left(c.expiresAt)} s</span>
 			</div>
 		</div>
