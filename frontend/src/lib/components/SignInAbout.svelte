@@ -1,6 +1,7 @@
 <!-- What PPPP V2 is, for first-time visitors, the group's numbers (public teaser: totals only, never who), and the
      way in. Drawn as an in-game text box: three features, then the totals. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import type { Teaser } from '#lib/teaser.js';
 	import { SIGN_IN } from '#lib/session.svelte.js';
 	import logo from '#lib/assets/ppppv2-logo.png';
@@ -21,7 +22,7 @@
 
 <section class="about" aria-labelledby="about-title">
 	<!-- The card shows the PPPP V2 logo; phones put the full Pibs&PibettesPlayPokemon V2 banner over the handheld. -->
-	<h2 id="about-title"><img class="logo" src={logo} alt="Pibs&amp;Pibettes Play Pokémon V2" /><img class="banner" src={banner} alt="Pibs&amp;Pibettes Play Pokémon V2" width="940" height="113" /></h2>
+	<h2 id="about-title"><img class="logo" src={config.brand.logo || logo} alt={config.brand.title} /><img class="banner" src={config.brand.banner || banner} alt={config.brand.title} width="940" height="113" /></h2>
 	<p class="pitch">
 		Your own Game Boy, linked to everyone else's.<span class="more" aria-hidden="true">▼</span>
 	</p>

@@ -446,8 +446,7 @@ public class PokecenterDig {
      * found as pret has it is left alone.
      */
     static void shortReceptionists(byte[] rom, String brand) {
-        String name = brand.replaceAll("[^A-Za-z0-9 ]", "").strip();
-        name = name.substring(0, Math.min(11, name.length())).strip();
+        String name = RomText.word(brand, 11, "");
         String[][] intros = {{"Welcome to CABLE", "TRADE CENTER.", "TRADE"}, {"Welcome to CABLE", "CLUB TRADE CENTER.", "TRADE"},
                 {"Welcome to CABLE", "CLUB COLOSSEUM.", "BATTLE"}};
         for (String[] intro : intros) {

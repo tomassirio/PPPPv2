@@ -1,26 +1,38 @@
 package dev.pppp.service.game;
 
+import java.util.Locale;
+
 /**
- * The end credits name one person: every name in them (pret data/credits_strings.asm: the CreditsStringsPointers
- * entries before .End, 70 in Crystal, 50 in Gold and Silver; titles such as GAME SCENARIO stay) points at a single
- * "TOMÁS SIRIO", written over the first name's bytes (SATOSHI TAJIRI's, 18 long). The font has no Á, so the Ä tile
- * (charmap $c0, only used by European mail) is redrawn as one: A with an acute accent, in every copy of the font.
+ * The end credits name one person (pppp.rom.credits, "TOMÁS SIRIO" by default): every name in them (pret
+ * data/credits_strings.asm: the CreditsStringsPointers entries before .End, 70 in Crystal, 50 in Gold and Silver; titles
+ * such as GAME SCENARIO stay) points at a single name, centred and written over the first name's bytes (SATOSHI TAJIRI's,
+ * 18 long). The font has no Á, so for a name with one the Ä tile (charmap $c0, only used by European mail) is redrawn as
+ * one: A with an acute accent, in every copy of the font.
  * The table is found from the first two names' addresses, so it works wherever the build put it.
  */
 public final class Credits {
     private Credits() {}
 
     private static final String FIRST = "   SATOSHI TAJIRI@", SECOND = "   JUNICHI MASUDA@";
-    /** Centred like the others (20 columns); Á is the Ä tile. */
-    private static final String NAME = "    TOMÁS SIRIO@";
+    /** The first name's room: 17 letters and its terminator. */
+    private static final int ROOM = 17, COLUMNS = 20;
     private static final int CRYSTAL_NAMES = 70, GOLD_NAMES = 50, A_DIAERESIS = 0xC0, FONT_START = 0x80;
     /** 1bpp rows of A, Ä and the new Á (gfx/font/font.png). */
     private static final byte[] A = bytes(0x10, 0x28, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00),
             UMLAUT = bytes(0x28, 0x10, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00),
             ACUTE = bytes(0x08, 0x10, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00);
 
-    /** The ROM with the credits renamed, or the same array when it is not Gold, Silver or Crystal as pret has them. */
     public static byte[] patch(byte[] rom) {
+        return patch(rom, "TOMÁS SIRIO");
+    }
+
+    /**
+     * The ROM with the credits naming person (capitals, spaces and Á kept, at most 17, centred like the others in 20
+     * columns), or the same array when it is not Gold, Silver or Crystal as pret has them, or nothing is left of person.
+     */
+    public static byte[] patch(byte[] rom, String person) {
+        String line = line(person);
+        if (line == null) return rom;
         Boolean crystal = PokemonGen2.crystal(rom);
         if (crystal == null) return rom;
         int first = find(rom, encode(FIRST), 0), second = first < 0 ? -1 : find(rom, encode(SECOND), 0);
@@ -29,18 +41,26 @@ public final class Credits {
         int table = find(rom, bytes(a & 0xFF, a >> 8, b & 0xFF, b >> 8), 0);
         if (table < 0) return rom;
         byte[] out = rom.clone();
-        byte[] name = encode(NAME);
+        byte[] name = encode(line);
         System.arraycopy(name, 0, out, first, name.length);
         int names = crystal ? CRYSTAL_NAMES : GOLD_NAMES;
         for (int i = 0; i < names; i++) {
             out[table + i * 2] = (byte) a;
             out[table + i * 2 + 1] = (byte) (a >> 8);
         }
+        if (line.indexOf('Á') < 0) return out;
         int tile = (A_DIAERESIS - FONT_START) * 8;
         for (int at = find(out, UMLAUT, 0); at >= 0; at = find(out, UMLAUT, at + 1)) {
             if (at >= tile && same(out, at - tile, A)) System.arraycopy(ACUTE, 0, out, at, ACUTE.length);
         }
         return out;
+    }
+
+    /** person as the credits line: capitals, spaces and Á, at most 17, centred in 20 columns, '@'-ended; null if empty. */
+    static String line(String person) {
+        String who = person == null ? "" : person.toUpperCase(Locale.ROOT).replaceAll("[^A-Z Á]", "").strip();
+        who = who.substring(0, Math.min(ROOM, who.length())).strip();
+        return who.isEmpty() ? null : " ".repeat(Math.min((COLUMNS - who.length()) / 2, ROOM - who.length())) + who + "@";
     }
 
     /** pret's charmap for the credits: capitals, space, Á (as Ä) and the terminator. */

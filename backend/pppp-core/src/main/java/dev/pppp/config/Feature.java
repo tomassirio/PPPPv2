@@ -43,9 +43,15 @@ public enum Feature {
     WEEKLY_REPORT,
     /** The Konami code's opera and its gift. */
     KONAMI,
-    /** The rewritten new-game intro (Oak as TOM, the ready-made names, Apache Helicopter). */
+    /** Oak's rewritten new-game speech (pppp.rom.oak: greeting, name, nickname, aside). */
     INTRO,
-    /** The end credits naming TOMÁS SIRIO. */
+    /** Oak's picture with another face (pppp.rom.oak.face; the bundled one is TOM's head). */
+    OAK_FACE,
+    /** The ready-made player names and the rival's default name (pppp.rom.names, pppp.rom.rival). */
+    NAMES,
+    /** Crystal's third answer to "Are you a boy?": Apache Helicopter (walks as the Sailor). */
+    HELICOPTER,
+    /** The end credits naming one person (pppp.rom.credits). */
     CREDITS,
     /** AAAA: his phone calls, his mail and his team as Red on Mt. Silver. */
     AAAA,

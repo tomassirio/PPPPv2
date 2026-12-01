@@ -32,6 +32,8 @@ class SettingsApiTest {
         mvc.perform(get("/api/v1/public/config"))
                 .andExpect(jsonPath("$.brand.name").value("Pokeparty"))
                 .andExpect(jsonPath("$.brand.players").value("Trainers"))
+                .andExpect(jsonPath("$.brand.title").value("Pibs & Pibettes Play Pokémon V2"))
+                .andExpect(jsonPath("$.brand.logo").value(""))
                 .andExpect(jsonPath("$.fast").value(2.0))
                 .andExpect(jsonPath("$.wonderPerDay").value(2))
                 .andExpect(jsonPath("$.waveSteps").value(5));

@@ -22,6 +22,18 @@ data:
     server {
         listen 80;
         root /usr/share/nginx/html;
+
+        # index.html's link-preview tags are read without running JS: written here from values.yaml `brand`.
+        # Each match is the exact text app.html has; the page's own title follows the backend's pppp.brand.
+        sub_filter_once off;
+        sub_filter '<title>PPPPv2</title>' '<title>{{ include "brand.html" .Values.brand.name }}</title>';
+        sub_filter 'content="PPPPv2"' 'content="{{ include "brand.html" .Values.brand.name }}"';
+        sub_filter 'content="Pibs & Pibettes Play Pokémon V2: Gold, Silver and Crystal together, one Game Boy per Pib."' 'content="{{ include "brand.html" (printf "%s: %s" .Values.brand.title .Values.brand.description) }}"';
+        sub_filter 'content="Pibs & Pibettes Play Pokémon V2"' 'content="{{ include "brand.html" .Values.brand.title }}"';
+        sub_filter 'content="Gold, Silver and Crystal together, one Game Boy per Pib."' 'content="{{ include "brand.html" .Values.brand.description }}"';
+        sub_filter 'content="https://pppp-v2.tomassir.io/"' 'content="{{ include "brand.html" .Values.brand.url }}"';
+        sub_filter 'content="https://pppp-v2.tomassir.io/og-image.png"' 'content="{{ include "brand.html" .Values.brand.image }}"';
+        sub_filter 'href="/apple-touch-icon.png"' 'href="{{ include "brand.html" .Values.brand.touchIcon }}"';
         client_max_body_size 9m;
 
         proxy_http_version 1.1;

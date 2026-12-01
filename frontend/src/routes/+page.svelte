@@ -2,13 +2,14 @@
      pick (each game's title screen, recorded from the ROM) while its plastic turns that version's colour. START (or A,
      Enter, Space) signs in. -->
 <script lang="ts">
+	import { config, feature } from '#lib/config.svelte.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { loadMe, SIGN_IN } from '#lib/session.svelte.js';
 	import pibs from '#lib/assets/banner-pibs.webp';
 	import play from '#lib/assets/banner-play.webp';
-	import face from '#lib/assets/konami-face.webp';
+	import bundledFace from '#lib/assets/konami-face.webp';
 	import SignInAbout from '#lib/components/SignInAbout.svelte';
 	import SignInScene from '#lib/components/SignInScene.svelte';
 	import { fanfare, loadTeaser, type Teaser } from '#lib/teaser.js';
@@ -21,6 +22,8 @@
 	import silverTitle from '#lib/assets/titles/silver.webp';
 	import crystalTitle from '#lib/assets/titles/crystal.webp';
 	import { fade } from 'svelte/transition';
+	// pppp.konami.face, else the bundled one.
+	const face = $derived(config.konami.face || bundledFace);
 
 
 	const BOOT_MS = 2900;
@@ -82,7 +85,7 @@
 
 	function input(key: string) {
 		typed = [...typed, key].slice(-KONAMI.length);
-		if (typed.join() !== KONAMI.join()) return false;
+		if (typed.join() !== KONAMI.join() || !feature('konami')) return false;
 		typed = [];
 		glitch = true;
 		fanfare();
@@ -228,8 +231,8 @@
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 			<div class="lcd" class:denied class:cart={!!showing.src} onclick={signIn}>
 				<h1>
-					<img src={pibs} alt="Pibs&amp;Pibettes" width="720" height="131" /><span class="row"
-						><img src={play} alt="PlayPokemon" width="720" height="171" /></span
+					<img src={config.brand.signInTitle || pibs} alt={config.brand.title} width="720" height="131" /><span class="row"
+						><img src={play} alt="" width="720" height="171" /></span
 					>
 				</h1>
 				{#if showing.src}
@@ -241,7 +244,7 @@
 				<span class="sr">Now showing: {showing.name}</span>
 				<p class="press" aria-hidden="true">PRESS START TO SIGN IN</p>
 				{#if glitch}
-					<p class="textbox" role="status">A wild PIBSIGNO. appeared!</p>
+					<p class="textbox" role="status">A wild {config.konami.diva} appeared!</p>
 				{:else if requested}
 					<p class="textbox" role="status">Access requested! An admin will let you in soon.</p>
 				{:else if denied}

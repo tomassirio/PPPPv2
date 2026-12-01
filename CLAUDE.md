@@ -426,9 +426,21 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   an access request), `open` (`AllowlistService.letIn` adds them as a player).
   More settings: `pppp.brand` {name PPPPv2, player Pib, players Pibs}: page titles (`title()` in config.svelte.ts),
   player-facing text (`players(n)`, `config.brand`; the backend's chat lines, the daily welcome, the teaser's nameless
-  trainer) and the Cable Club receptionists in the ROM (`PokecenterDig.patch(rom, shortTexts, brand)`: letters, digits,
-  spaces, 11 at most). Not branded: app.html's meta tags and the logo images (static), achievement texts, and the
-  jokes behind flags (intro, AAAA, Konami). `pppp.consoles.fast` (4; 1, 2 or 4; 1 hides the Fast button),
+  trainer), achievement descriptions and notes (`Achievement.worded`, ProgressTracker's catalogue), the Konami opera's
+  acts, and the ROM: the Cable Club receptionists (`PokecenterDig.patch(rom, shortTexts, name)`, 11 at most), Oak's
+  intro ({NAME}/{PLAYER}/{PLAYERS}/{players} in `Intro`'s texts) and AAAA's calls and Mail (`AaaaCalls.build(rom,
+  brand)`, used by the patch and the ringing alike; `AaaaMail.thanks` shortens to fit 16). `RomText` keeps letters,
+  digits and spaces (12 at most) and wraps a paragraph again only when a line passes 18 tiles, so the defaults are
+  byte for byte as before. `brand.title` (alt texts) and image URLs `logo`, `banner`, `signInTitle`, `favicon` ("" =
+  the bundled art). Link previews: the frontend chart's `brand` {name, title, description, url, image, touchIcon}
+  rewrites index.html's meta tags in nginx (`sub_filter` on app.html's exact text, `brand.html` escapes the value).
+  Personal touches, each behind a flag and set in `pppp.rom` (defaults: today's): `intro` Oak's speech (`rom.oak`
+  {greeting, name, nickname, aside}; an empty one is left out), `oak-face` his picture (`rom.oak.face`: a 56x56 PNG
+  relative to the data dir, read at start-up, a bad one stops it; "" = TOM's head), `names` the ready-made names
+  (`rom.names`, up to 4 of 7) and the rival (`rom.rival`), `helicopter` Crystal's Apache Helicopter, `credits`
+  (`rom.credits`, capitals/spaces/Á, `Credits.line`), `aaaa` (`rom.aaaa` {name: the caller, Red's trainer name
+  (`new V1Red(name)`) and the Mail's author; calls: id -> text, parsed by `AaaaCalls.parts`; mail: two lines}).
+  `pppp.konami` {diva, face}: the opera's (and the sign-in page's egg's) name and face; `/public/config` carries it. `pppp.consoles.fast` (4; 1, 2 or 4; 1 hides the Fast button),
   `pppp.wonder.per-day` (1; Redis `pibs:wonder:day:{userId}` = "date|count", a bare date counts 1), `pppp.nearby`
   {radar-steps 20, wave-steps 3 (browser only)}, `pppp.printer` {quiet 3s, max-wait 60s}, `pppp.link` also
   {talk-within 20s, leave-readings 3, diagnose-every 10s}, `pppp.jobs.*` (`@Scheduled(fixedDelayString =

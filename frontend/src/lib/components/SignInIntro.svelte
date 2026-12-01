@@ -3,6 +3,7 @@
      cartridge's legendary swoops across behind it. PRESS START blinks under it. The page ends it (a key, a tap, or
      its own timer) by setting leaving: the title flies back up and the layer fades. Decorative: hidden from AT. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import pibs from '#lib/assets/banner-pibs.webp';
 	import play from '#lib/assets/banner-play.webp';
 	import hoOh from '#lib/assets/legends/ho-oh.webp';
@@ -22,7 +23,7 @@
 	<img class="legend" src={LEGENDS[legend]} alt="" />
 	<div class="title">
 		<div class="drop">
-			<img src={pibs} alt="" width="720" height="131" />
+			<img src={config.brand.signInTitle || pibs} alt="" width="720" height="131" />
 			<img src={play} alt="" width="720" height="171" />
 			{#each SPARKLES as [x, y, at], i (i)}
 				<span class="sparkle" style:left="{x}%" style:top="{y}%" style:--at="{at}s">✦</span>

@@ -1,11 +1,22 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+import dev.pppp.config.PpppProperties.Brand;
+import dev.pppp.config.PpppProperties.Features;
+import dev.pppp.config.PpppProperties.Oak;
+import dev.pppp.config.PpppProperties.Rom;
 import dev.pppp.emulator.Bus;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
@@ -19,6 +30,8 @@ import javax.imageio.ImageIO;
  * 56x56 pic, the same in all three games, with TOM's head hand-drawn over his: bald, wraparound shades, beard; his olive made brown)
  * as one LZ literal in a free Pics bank, its TrainerPicPointers entry moved there.</li>
  * <li>The player's ready-made names are TOM, PIB, PIBETTE, GANGBST; a rival left unnamed is LLOYD.</li>
+ * <li>Those are the defaults: each part has its Feature (INTRO the speech, OAK_FACE, NAMES, HELICOPTER) and its words
+ * in pppp.rom (oak, names, rival) and pppp.brand.</li>
  * <li>Crystal's "Are you a boy?" (engine/menus/init_gender.asm InitGender) offers a third answer, Apache Helicopter:
  * a wider menu (.MenuHeader coords, new .MenuData in bank $12's tail) and a new question. The game stores the
  * answer as wMenuCursorY - 1, so the helicopter leaves wPlayerGender 2: {@link #helicopter} turns that into a boy
@@ -36,18 +49,34 @@ public final class Intro {
     /** wPlayerGender (pokecrystal11.sym; InitGender's "ld [wPlayerGender], a" is ea 72 d4). */
     private static final int PLAYER_GENDER = 0xD472, APACHE = 2;
 
-    /** Old text (its first words, after the text byte) -> the new one. '\n' line, '\f' para, '~' cont. */
-    private record Text(String old, String text, int end) {}
+    /**
+     * Old text (its first words, after the text byte) -> the new one. '\n' line, '\f' para, '~' cont; {NAME},
+     * {PLAYER}, {PLAYERS} and {players} are pppp.brand's (RomText), a paragraph they make too wide wrapped again.
+     */
+    private record Text(String old, String text, int end) {
+        String in(Brand b, Oak oak) {
+            String players = RomText.players(b), t = text;
+            String greeting = RomText.phrase(oak.greeting(), 54), name = RomText.phrase(oak.name(), 18),
+                    nickname = RomText.phrase(oak.nickname(), 18), aside = RomText.phrase(oak.aside(), 36);
+            if (greeting.isEmpty()) t = t.replace("{GREETING}\f", "");
+            if (name.isEmpty()) t = t.replace("\fMy name is {OAK}.", "");
+            if (nickname.isEmpty()) t = t.replace("\fPeople call me the\n{NICKNAME}.", "");
+            t = t.replace("{GREETING}", greeting).replace("{OAK}", name).replace("{NICKNAME}", nickname)
+                    .replace("{ASIDE}", aside.isEmpty() ? "" : " (" + aside + ")");
+            return RomText.wrap(t.replace("{NAME}", RomText.name(b)).replace("{PLAYERS}", players)
+                    .replace("{players}", players.toLowerCase(Locale.ROOT)).replace("{PLAYER}", RomText.player(b)), 18);
+        }
+    }
 
     private static final Text[] OAK = {
-            new Text("Hello! Sorry to", "QUE HACES TITAN?\fWelcome to the\nworld of PPPPv2!\fMy name is TOM.\f"
-                    + "People call me the\nEGG.", PROMPT),
-            new Text("This world is in", "This world is in-\nhabited by Pibs~and creatures we~call #MON.@", 0x50),
-            new Text("People and #MON\nlive", "Pibs and #MON\nlive together by\fsupporting each\nother.\f"
-                    + "Some pibs play\nwith #MON, some~battle with them.", PROMPT),
+            new Text("Hello! Sorry to", "{GREETING}\fWelcome to the\nworld of {NAME}!\fMy name is {OAK}.\f"
+                    + "People call me the\n{NICKNAME}.", PROMPT),
+            new Text("This world is in", "This world is in-\nhabited by {PLAYERS}~and creatures we~call #MON.@", 0x50),
+            new Text("People and #MON\nlive", "{PLAYERS} and #MON\nlive together by\fsupporting each\nother.\f"
+                    + "Some {players} play\nwith #MON, some~battle with them.", PROMPT),
             new Text("But we don", "But we don't know\neverything about~#MON yet.\fThere are still\nmany mysteries to~"
-                    + "solve (not Riemann~anymore).\fThat's why I study\n#MON every day.", PROMPT),
-            new Text("Now, what did you", "Wait, which Pib\nare you again?", PROMPT)};
+                    + "solve{ASIDE}.\fThat's why I study\n#MON every day.", PROMPT),
+            new Text("Now, what did you", "Wait, which {PLAYER}\nare you again?", PROMPT)};
     private static final Text GENDER = new Text("Are you a boy?",
             "Are you a boy,\na girl, or~something else?", DONE);
 
@@ -62,15 +91,13 @@ public final class Intro {
      * .MenuData is flags, 5 items ("NEW NAME" first), the names, then the title; its header (MENU_BACKUP_TILES,
      * menu_coords 0, 0, 10, 11) points at it. At most 7 letters (PLAYER_NAME_LENGTH).
      */
-    private static final byte[] NEW_NAME = encode("NEW NAME@"), NAMES_HEADER = bytes(0x40, 0x00, 0x00, 0x0B, 0x0A),
-            NAMES = encode("TOM@PIB@PIBETTE@GANGBST@");
-    private static final int NAME_ITEMS = 5;
+    private static final byte[] NEW_NAME = encode("NEW NAME@"), NAMES_HEADER = bytes(0x40, 0x00, 0x00, 0x0B, 0x0A);
+    private static final int NAME_ITEMS = 5, NAME_LENGTH = 7;
 
     /**
      * The rival's name when the player leaves it blank (NameRival's .DefaultName: SILVER, Silver's GOLD), read by
      * "ld de, .DefaultName" (11 lo hi) right before it: moved to bank 3's free $7AF0, below AaaaCalls' scripts.
      */
-    private static final byte[] RIVAL = encode("LLOYD@");
     private static final int RIVAL_AT = 3 * BANK + 0x7AF0 - BANK;
 
     private record Layout(int pics, int palettes, int picBank, int storedPicBank) {}
@@ -85,15 +112,25 @@ public final class Intro {
 
     private static final byte[] FACE = face();
 
-    /** The ROM with the intro rewritten, or the same array for another game. */
+    /** The ROM with the whole intro rewritten as pppp's defaults have it, or the same array for another game. */
     public static byte[] patch(byte[] rom) {
+        PpppProperties d = PpppProperties.defaults(List.of(), null);
+        return patch(rom, d.brand(), d.rom(), d.flags(), FACE);
+    }
+
+    /**
+     * The ROM with the intro rewritten, or the same array for another game: Oak's speech (INTRO) in brand's and
+     * words' terms, his face (OAK_FACE: face, a pic from {@link #face(Path)} or {@link #facePic()}), the ready-made and
+     * rival names (NAMES), the helicopter (HELICOPTER).
+     */
+    public static byte[] patch(byte[] rom, Brand brand, Rom words, Features on, byte[] face) {
         Boolean crystal = PokemonGen2.crystal(rom);
         if (crystal == null) return rom;
         byte[] out = rom.clone();
         Map<Integer, Integer> tails = new HashMap<>(); // bank -> lowest address used from its end
-        for (Text t : OAK) retext(out, t, tails);
-        if (crystal) {
-            retext(out, GENDER, tails);
+        if (on.on(Feature.INTRO)) for (Text t : OAK) retext(out, t, t.in(brand, words.oak()), tails);
+        if (crystal && on.on(Feature.HELICOPTER)) {
+            retext(out, GENDER, GENDER.text, tails);
             int menu = find(out, GENDER_MENU, 0);
             int header = menu < 0 ? -1 : find(out, concat(GENDER_HEADER, bytes(address(menu) & 0xFF, address(menu) >> 8)), 0);
             if (header >= 0 && header / BANK == menu / BANK) {
@@ -105,12 +142,17 @@ public final class Intro {
                 }
             }
         }
-        for (int list = find(out, NEW_NAME, 0); list >= 0; list = find(out, NEW_NAME, list + 1)) {
-            renames(out, list - 2, tails);
+        List<String> names = words.names().stream().map(n -> RomText.word(n, NAME_LENGTH, "")).filter(n -> !n.isEmpty())
+                .limit(NAME_ITEMS - 1).toList();
+        if (on.on(Feature.NAMES) && !names.isEmpty()) {
+            byte[] list = encode(String.join("@", names) + "@");
+            for (int at = find(out, NEW_NAME, 0); at >= 0; at = find(out, NEW_NAME, at + 1)) renames(out, at - 2, list, names.size(), tails);
         }
-        rival(out);
+        String rival = RomText.word(words.rival(), NAME_LENGTH, "");
+        if (on.on(Feature.NAMES) && !rival.isEmpty()) rival(out, encode(rival + "@"));
+        if (!on.on(Feature.OAK_FACE)) return out;
         Layout at = crystal ? CRYSTAL : GOLD_SILVER;
-        int pic = place(out, at.picBank, FACE, tails);
+        int pic = place(out, at.picBank, face, tails);
         if (pic >= 0) {
             int pointer = at.pics + (POKEMON_PROF - 1) * 3; // dba_pic: bank, address
             out[pointer] = (byte) at.storedPicBank;
@@ -142,8 +184,8 @@ public final class Intro {
         };
     }
 
-    /** A ready-made names .MenuData at data, rewritten into its bank's tail and its header pointed there. */
-    private static void renames(byte[] rom, int data, Map<Integer, Integer> tails) {
+    /** A ready-made names .MenuData at data, rewritten with names (count of them) into its bank's tail, its header pointed there. */
+    private static void renames(byte[] rom, int data, byte[] names, int count, Map<Integer, Integer> tails) {
         if ((rom[data + 1] & 0xFF) != NAME_ITEMS) return;
         int end = data + 2;
         for (int i = 0; i < NAME_ITEMS; i++) while (rom[end++] != 0x50) {}
@@ -152,22 +194,22 @@ public final class Intro {
         while (rom[end++] != 0x50) {}
         int header = find(rom, concat(NAMES_HEADER, bytes(address(data) & 0xFF, address(data) >> 8)), 0);
         if (header < 0 || header / BANK != data / BANK) return;
-        byte[] menu = concat(bytes(rom[data], NAME_ITEMS), NEW_NAME, NAMES, java.util.Arrays.copyOfRange(rom, title, end));
+        byte[] menu = concat(bytes(rom[data], count + 1), NEW_NAME, names, Arrays.copyOfRange(rom, title, end));
         int moved = place(rom, data / BANK, menu, tails);
         if (moved < 0) return;
         rom[header + 5] = (byte) address(moved);
         rom[header + 6] = (byte) (address(moved) >> 8);
     }
 
-    /** The rival's default name: LLOYD, wherever "ld de, .DefaultName" + call + ret is right before SILVER or GOLD. */
-    private static void rival(byte[] rom) {
+    /** The rival's default name (name, '@'-ended), wherever "ld de, .DefaultName" + call + ret is right before SILVER or GOLD. */
+    private static void rival(byte[] rom, byte[] name) {
         for (byte[] old : new byte[][] {encode("SILVER@"), encode("GOLD@")}) {
             for (int at = find(rom, old, 0); at >= 0; at = find(rom, old, at + 1)) {
                 int ld = at - 7;
                 if (ld < 0 || at / BANK != RIVAL_AT / BANK || (rom[ld] & 0xFF) != 0x11 || (rom[at - 1] & 0xFF) != 0xC9
                         || ((rom[ld + 1] & 0xFF) | (rom[ld + 2] & 0xFF) << 8) != address(at)) continue;
-                for (int i = 0; i < RIVAL.length; i++) if (rom[RIVAL_AT + i] != 0) return;
-                System.arraycopy(RIVAL, 0, rom, RIVAL_AT, RIVAL.length);
+                for (int i = 0; i < name.length; i++) if (rom[RIVAL_AT + i] != 0) return;
+                System.arraycopy(name, 0, rom, RIVAL_AT, name.length);
                 rom[ld + 1] = (byte) address(RIVAL_AT);
                 rom[ld + 2] = (byte) (address(RIVAL_AT) >> 8);
                 return;
@@ -176,13 +218,13 @@ public final class Intro {
     }
 
     /** Moves t's text to its bank's tail, rewritten; untouched when the old one or its single text_far is not found. */
-    private static void retext(byte[] rom, Text t, Map<Integer, Integer> tails) {
+    private static void retext(byte[] rom, Text t, String text, Map<Integer, Integer> tails) {
         byte[] old = concat(bytes(TEXT), encode(t.old));
         for (int at = find(rom, old, 0); at >= 0; at = find(rom, old, at + 1)) {
             byte[] far = bytes(TEXT_FAR, address(at) & 0xFF, address(at) >> 8, at / BANK);
             int ref = find(rom, far, 0);
             if (ref < 0 || find(rom, far, ref + 1) >= 0) continue; // another text that starts alike, or ambiguous
-            int moved = place(rom, at / BANK, concat(bytes(TEXT), encode(t.text), bytes(t.end)), tails);
+            int moved = place(rom, at / BANK, concat(bytes(TEXT), encode(text), bytes(t.end)), tails);
             if (moved < 0) return;
             rom[ref + 1] = (byte) address(moved);
             rom[ref + 2] = (byte) (address(moved) >> 8);
@@ -229,19 +271,39 @@ public final class Intro {
 
     /** The new texts, for the test: each line at most 18 tiles wide. */
     static String[] texts() {
+        PpppProperties d = PpppProperties.defaults(List.of(), null);
+        return texts(d.brand(), d.rom().oak());
+    }
+
+    static String[] texts(Brand b, Oak oak) {
         String[] all = new String[OAK.length + 1];
-        for (int i = 0; i < OAK.length; i++) all[i] = OAK[i].text;
+        for (int i = 0; i < OAK.length; i++) all[i] = OAK[i].in(b, oak);
         all[OAK.length] = GENDER.text;
         return all;
     }
 
     /** oak-face.png as a 7x7 trainer pic (2bpp tiles in columns), compressed as one long LZ literal. */
     private static byte[] face() {
-        BufferedImage img;
         try (InputStream in = Intro.class.getResourceAsStream("oak-face.png")) {
-            img = ImageIO.read(in);
+            return face(in);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A 56x56 PNG (pppp.rom.oak.face) as Oak's pic; IllegalArgumentException when it is not one. */
+    public static byte[] face(Path png) {
+        try (InputStream in = Files.newInputStream(png)) {
+            return face(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read Oak's face " + png, e);
+        }
+    }
+
+    private static byte[] face(InputStream in) throws IOException {
+        BufferedImage img = ImageIO.read(in);
+        if (img == null || img.getWidth() != SIDE * 8 || img.getHeight() != SIDE * 8) {
+            throw new IllegalArgumentException("Oak's face must be a 56x56 PNG");
         }
         return lzLiteral(tiles(img));
     }
@@ -267,7 +329,8 @@ public final class Intro {
         return concat(bytes(LZ_LONG_LITERAL | n >> 8, n & 0xFF), data, bytes(LZ_END));
     }
 
-    static byte[] facePic() {
+    /** The bundled face (TOM's head). */
+    public static byte[] facePic() {
         return FACE;
     }
 

@@ -2,7 +2,8 @@ package dev.pppp.service.game;
 
 import dev.pppp.config.Feature;
 import dev.pppp.config.PpppProperties;
-
+import dev.pppp.config.PpppProperties.Aaaa;
+import dev.pppp.config.PpppProperties.Brand;
 import dev.pppp.emulator.Bus;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.repository.PlayerRepository;
@@ -11,6 +12,7 @@ import dev.pppp.service.PlayerConsoles;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -119,10 +121,15 @@ public class AaaaCalls {
     private final Map<String, Optional<Built>> built = new ConcurrentHashMap<>(); // by cartridge id
 
     private final PpppProperties.Features features;
+    /** pppp.brand (the "Pib." and "PPPPv2!" in the calls) and pppp.rom.aaaa (his name and what the calls say). */
+    private final Brand brand;
+    private final Aaaa aaaa;
 
     public AaaaCalls(PlayerConsoles consoles, PlayerRepository players, PokecenterDig dig, CartridgeService cartridges,
                      PpppProperties props) {
         this.features = props.flags();
+        this.brand = props.brand();
+        this.aaaa = props.rom().aaaa();
         this.consoles = consoles;
         this.players = players;
         this.dig = dig;
@@ -210,7 +217,7 @@ public class AaaaCalls {
         String cartridge = consoles.game(userId);
         return cartridge == null ? null : built.computeIfAbsent(cartridge, c -> {
             try {
-                return Optional.ofNullable(build(Files.readAllBytes(cartridges.require(c))));
+                return Optional.ofNullable(build(Files.readAllBytes(cartridges.require(c)), brand, aaaa));
             } catch (IOException | RuntimeException e) {
                 log.warn("No AAAA calls in {}: {}", c, e.getMessage());
                 return Optional.empty();
@@ -220,7 +227,13 @@ public class AaaaCalls {
 
     /** The ROM with the calls in it, ??? or AAAA answering as stage says; untouched when not as pret has it. */
     public static byte[] patch(byte[] rom, Stage stage) {
-        Built b = build(rom);
+        PpppProperties d = PpppProperties.defaults(List.of(), null);
+        return patch(rom, stage, d.brand(), d.rom().aaaa());
+    }
+
+    /** As patch(rom, stage), in brand's and aaaa's words (the running console's ring must use the same: build). */
+    public static byte[] patch(byte[] rom, Stage stage, Brand brand, Aaaa aaaa) {
+        Built b = build(rom, brand, aaaa);
         if (b == null) return rom;
         contact(b, stage).forEach((offset, value) -> b.rom()[offset] = (byte) (int) value);
         return b.rom();
@@ -233,8 +246,16 @@ public class AaaaCalls {
                 at + 6, callee & 0xFF, at + 7, callee >> 8);
     }
 
-    /** Gold, Silver or Crystal laid out as pret has it, with the space free: a patched copy; else null. */
     static Built build(byte[] rom) {
+        PpppProperties d = PpppProperties.defaults(List.of(), null);
+        return build(rom, d.brand(), d.rom().aaaa());
+    }
+
+    /**
+     * Gold, Silver or Crystal laid out as pret has it, with the space free: a patched copy, the calls in brand's
+     * words ("Pib." and "PPPPv2!"; RomText), his name and each call's text as aaaa says; else null.
+     */
+    static Built build(byte[] rom, Brand brand, Aaaa aaaa) {
         Boolean crystal = PokemonGen2.crystal(rom);
         if (crystal == null) return null;
         Layout at = crystal ? CRYSTAL : GOLD_SILVER;
@@ -250,7 +271,7 @@ public class AaaaCalls {
         int table = offset(PHONE_BANK, NAMES), strings = NAMES + 2 * (AAAA_NAME + 1);
         for (int i = 0; i < UNKNOWN_NAME; i++) put16(out, table + 2 * i, u16(rom, offset(PHONE_BANK, at.names()) + 2 * (i < at.nameCount() ? i : 0)));
         String colon = crystal ? ":" : "";
-        for (String name : new String[] {"???" + colon, "AAAA" + colon}) {
+        for (String name : new String[] {"???" + colon, RomText.word(aaaa.name(), 7, "AAAA") + colon}) {
             byte[] s = name(name);
             put16(out, table + 2 * (name.startsWith("?") ? UNKNOWN_NAME : AAAA_NAME), strings);
             System.arraycopy(s, 0, out, offset(PHONE_BANK, strings), s.length);
@@ -275,7 +296,10 @@ public class AaaaCalls {
             }
         };
         Map<String, Integer> texts = new LinkedHashMap<>(), callers = new LinkedHashMap<>();
-        for (Call c : CALLS) texts.put(c.id(), asm.put(PokecenterDig.text(text(c.text()))));
+        for (Call c : CALLS) {
+            String own = aaaa.calls().get(c.id());
+            texts.put(c.id(), asm.put(PokecenterDig.text(text(worded(own == null ? c.text() : parts(own), brand)))));
+        }
         int dots = asm.put(PokecenterDig.text(text(DOTS))), commands = asm.put(PokecenterDig.text(text(COMMANDS)));
         for (Call c : CALLS) {
             int t = texts.get(c.id());
@@ -338,6 +362,36 @@ public class AaaaCalls {
     }
 
     /** Phone text: strings and control bytes, ended by done. */
+    /**
+     * A call's text from pppp.rom.aaaa.calls ('\n' a new line, '~' a scrolling one): what the phone's charmap has
+     * (letters, digits, space . , ? ! :), wrapped again where a line passes 18, as the text's parts.
+     */
+    static Object[] parts(String text) {
+        String t = RomText.wrap(text.replaceAll("[^A-Za-z0-9 .,?!:\n~]", ""), 18);
+        List<Object> out = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (char c : t.toCharArray()) {
+            if (c != '\n' && c != '~') {
+                line.append(c);
+                continue;
+            }
+            out.add(line.toString());
+            out.add(c == '\n' ? LINE : CONT);
+            line.setLength(0);
+        }
+        out.add(line.toString());
+        return out.toArray();
+    }
+
+    /** The call's strings with "Pib" and "PPPPv2" in brand's words. */
+    private static Object[] worded(Object[] parts, Brand brand) {
+        Object[] out = parts.clone();
+        for (int i = 0; i < out.length; i++) {
+            if (out[i] instanceof String s) out[i] = s.replace("PPPPv2", RomText.name(brand)).replace("Pib", RomText.player(brand));
+        }
+        return out;
+    }
+
     private static Object[] text(Object... parts) {
         Object[] out = java.util.Arrays.copyOf(parts, parts.length + 1);
         out[parts.length] = DONE;

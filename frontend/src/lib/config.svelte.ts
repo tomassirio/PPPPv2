@@ -17,21 +17,26 @@ export type Config = {
 	daysZone: string;
 	/** Features switched off here (the backend's pppp.features). */
 	disabled: Feature[];
-	/** The product's name and what its players are called. */
-	brand: { name: string; player: string; players: string };
+	/**
+	 * The product's name, what its players are called, its full title (alt texts) and image URLs in place of the
+	 * bundled art (empty: the bundled one).
+	 */
+	brand: { name: string; player: string; players: string; title: string; logo: string; banner: string; signInTitle: string; favicon: string };
 	/** The Fast button's speed; 1: no fast forward (no button). */
 	fast: number;
 	/** Wonder Trades a player may send a day. */
 	wonderPerDay: number;
 	/** B waves at players this many steps away or closer. */
 	waveSteps: number;
+	/** The Konami opera's diva: her name and face (an image URL; empty: the bundled one). */
+	konami: { diva: string; face: string };
 };
 
 /** What an operator may switch off (backend Feature, kebab-case). */
 export type Feature =
 	| 'chat' | 'prayers' | 'god-messages' | 'dance' | 'waves' | 'radar' | 'notes' | 'bloodstains' | 'spectating'
 	| 'feed-reactions' | 'link-cable' | 'wonder-trade' | 'daily-rewards' | 'mystery-gifts' | 'group-dex'
-	| 'weekly-report' | 'konami' | 'intro' | 'credits' | 'aaaa' | 'short-texts';
+	| 'weekly-report' | 'konami' | 'intro' | 'oak-face' | 'names' | 'helicopter' | 'credits' | 'aaaa' | 'short-texts';
 
 /** Whether a feature is on (everything is, unless the server says otherwise). */
 export const feature = (f: Feature) => !config.disabled.includes(f);
@@ -39,10 +44,11 @@ export const feature = (f: Feature) => !config.disabled.includes(f);
 export const config = $state<Config>({ challengeSeconds: 60, chatMaxLength: 300, weeklyZone: 'Europe/Amsterdam', weeklyAt: '10:00', nicknameMaxLength: 24,
 	daysZone: 'UTC',
 	disabled: [],
-	brand: { name: 'PPPPv2', player: 'Pib', players: 'Pibs' },
+	brand: { name: 'PPPPv2', player: 'Pib', players: 'Pibs', title: 'Pibs & Pibettes Play Pokémon V2', logo: '', banner: '', signInTitle: '', favicon: '' },
 	fast: 4,
 	wonderPerDay: 1,
-	waveSteps: 3
+	waveSteps: 3,
+	konami: { diva: 'PIBSIGNO.', face: '' }
 });
 
 /** "1 Pib", "3 Pibs" in this server's word for players. */

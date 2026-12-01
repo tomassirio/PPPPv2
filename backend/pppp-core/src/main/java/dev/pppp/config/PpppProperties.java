@@ -26,7 +26,8 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                              @DefaultValue Cartridges cartridges, @DefaultValue Progress progress,
                              @DefaultValue Retention retention, @DefaultValue Map<Feature, Boolean> features,
                              @DefaultValue Gifts gifts, @DefaultValue Brand brand, @DefaultValue Wonder wonder,
-                             @DefaultValue Nearby nearby, @DefaultValue Printer printer) {
+                             @DefaultValue Nearby nearby, @DefaultValue Printer printer, @DefaultValue Rom rom,
+                             @DefaultValue Konami konami) {
     @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
@@ -47,7 +48,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     public static PpppProperties defaults(List<String> admins, Path dataDir) {
         PpppProperties d = new Binder().bindOrCreate("pppp", PpppProperties.class);
         return new PpppProperties(admins, dataDir, d.consoles, d.link, d.chat, d.weekly, d.days, d.people,
-                d.cartridges, d.progress, d.retention, d.features, d.gifts, d.brand, d.wonder, d.nearby, d.printer);
+                d.cartridges, d.progress, d.retention, d.features, d.gifts, d.brand, d.wonder, d.nearby, d.printer, d.rom, d.konami);
     }
 
     /**
@@ -107,11 +108,49 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     public record Cartridges(@DefaultValue("32KB") DataSize minSize, @DefaultValue("8MB") DataSize maxSize) {}
 
     /**
-     * The product's name and what its players are called: page titles, player-facing text, and the Cable Club
-     * receptionists in the ROM ("Welcome to the <name> TRADE CENTER."; letters, digits and spaces, at most 11 there).
+     * The product's name and what its players are called: page titles, player-facing text, achievements, and the ROM
+     * patches (the Cable Club receptionists, Oak's intro, AAAA; letters, digits and spaces only there). title: the full
+     * name (image alt texts). logo, banner, signInTitle (the sign-in screen's top title line), favicon: image URLs
+     * in place of the bundled art; empty keeps it.
      */
     public record Brand(@DefaultValue("PPPPv2") String name, @DefaultValue("Pib") String player,
-                        @DefaultValue("Pibs") String players) {}
+                        @DefaultValue("Pibs") String players,
+                        @DefaultValue("Pibs & Pibettes Play Pokémon V2") String title, @DefaultValue("") String logo,
+                        @DefaultValue("") String banner, @DefaultValue("") String signInTitle,
+                        @DefaultValue("") String favicon) {}
+
+    /**
+     * The personal touches the ROM patches write, each behind its Feature. names (NAMES): the ready-made player names,
+     * at most 4 of 7 letters; rival (NAMES): the rival's name when left blank, at most 7; credits (CREDITS): the one name
+     * in the end credits (capitals, spaces and Á, at most 17).
+     */
+    public record Rom(@DefaultValue Oak oak, @DefaultValue({"TOM", "PIB", "PIBETTE", "GANGBST"}) List<String> names,
+                      @DefaultValue("LLOYD") String rival, @DefaultValue("TOMÁS SIRIO") String credits,
+                      @DefaultValue Aaaa aaaa) {}
+
+    /**
+     * Oak's speech (INTRO): greeting (its first box), name ("My name is TOM."), nickname ("People call me the EGG."),
+     * aside ("(not Riemann anymore)"); an empty one is left out. face (OAK_FACE): a 56x56 PNG file of 4 shades for his
+     * picture; empty: the bundled one (TOM's head).
+     */
+    public record Oak(@DefaultValue("QUE HACES TITAN?") String greeting, @DefaultValue("TOM") String name,
+                      @DefaultValue("EGG") String nickname, @DefaultValue("not Riemann anymore") String aside,
+                      @DefaultValue("") String face) {}
+
+    /**
+     * AAAA (Feature.AAAA): his name (the caller, Red on Mt. Silver; at most 7), what each call says (call id -> text,
+     * '\n' a new line, '~' a scrolling one, lines of 18; a call left out keeps its own) and his Mail's two lines of 16
+     * ("Pib" is pppp.brand.player).
+     */
+    public record Aaaa(@DefaultValue("AAAA") String name, Map<String, String> calls,
+                       @DefaultValue({"Thank you, Pib!", "Mt.Silver awaits"}) List<String> mail) {
+        public Aaaa {
+            calls = calls == null ? Map.of() : Map.copyOf(calls);
+        }
+    }
+
+    /** The Konami opera's diva (KONAMI): her name in the surtitles and her face (an image URL; empty: the bundled one). */
+    public record Konami(@DefaultValue("PIBSIGNO.") String diva, @DefaultValue("") String face) {}
 
     /** WonderTrade: trades a player may send a day (pppp.days.zone). */
     public record Wonder(@DefaultValue("1") int perDay) {}

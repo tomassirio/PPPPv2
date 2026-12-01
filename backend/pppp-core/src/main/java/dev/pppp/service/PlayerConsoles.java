@@ -105,7 +105,10 @@ public class PlayerConsoles {
         this.history = props.consoles().history();
         this.max = props.consoles().max();
         this.fast = props.consoles().fast();
-        this.brand = props.brand().name();
+        this.brand = props.brand();
+        this.words = props.rom();
+        String oakFace = props.rom().oak().face();
+        this.face = oakFace.isBlank() ? Intro.facePic() : Intro.face(props.dataDir().resolve(oakFace));
         this.features = props.flags();
         this.snapshotEvery = props.consoles().snapshotEvery().toMillis();
         this.nextSnapshot = System.currentTimeMillis() + snapshotEvery;
@@ -167,8 +170,11 @@ public class PlayerConsoles {
     private final int max;
     /** pppp.consoles.fast: the fastest speed a player may pick. */
     private final double fast;
-    /** pppp.brand.name, for the Cable Club receptionists. */
-    private final String brand;
+    /** pppp.brand and pppp.rom: the words the ROM patches write. */
+    private final PpppProperties.Brand brand;
+    private final PpppProperties.Rom words;
+    /** Oak's picture (pppp.rom.oak.face, read at start-up: a bad file stops it; else the bundled one). */
+    private final byte[] face;
     /** pppp.consoles.history: snapshots kept per player (36 five minutes apart: three hours back). */
     private final int history;
     /** pppp.features: which ROM patches and frame hooks a console gets. */
@@ -770,14 +776,15 @@ public class PlayerConsoles {
         String game = players.game(userId);
         if (game == null) throw new IllegalStateException("Pick a game first");
         EmulatorHost host = new EmulatorHost();
-        V1Red red = new V1Red();
-        boolean aaaa = features.on(Feature.AAAA), intro = features.on(Feature.INTRO);
+        V1Red red = new V1Red(words.aaaa().name());
+        boolean aaaa = features.on(Feature.AAAA), helicopter = features.on(Feature.HELICOPTER);
+        boolean intro = features.on(Feature.INTRO) || features.on(Feature.OAK_FACE) || features.on(Feature.NAMES) || helicopter;
         host.insert(game, cartridges.require(game), files.playerBatterySave(userId, game), rom -> {
-            if (aaaa) rom = red.patch(AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId))));
-            if (features.on(Feature.CREDITS)) rom = Credits.patch(rom);
-            rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS), brand);
+            if (aaaa) rom = red.patch(AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId)), brand, words.aaaa()));
+            if (features.on(Feature.CREDITS)) rom = Credits.patch(rom, words.credits());
+            rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS), brand.name());
             rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
-            return intro ? Intro.patch(rom) : rom;
+            return intro ? Intro.patch(rom, brand, words, features, face) : rom;
         });
         if (aaaa) {
             host.afterFrame(red::nicknames);
@@ -785,7 +792,7 @@ public class PlayerConsoles {
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
         // Crystal's "Apache Helicopter": a boy to the game, walking as the Sailor (rebuilt off the emulator's thread).
-        if (intro) host.afterFrame(Intro.helicopter(() -> Thread.ofVirtual().start(() -> {
+        if (helicopter) host.afterFrame(Intro.helicopter(() -> Thread.ofVirtual().start(() -> {
             try {
                 pickSprite(userId, "SAILOR");
             } catch (RuntimeException e) {

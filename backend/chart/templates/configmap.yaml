@@ -63,6 +63,36 @@ data:
         name: {{ .Values.application.brand.name | quote }}
         player: {{ .Values.application.brand.player | quote }}
         players: {{ .Values.application.brand.players | quote }}
+        title: {{ .Values.application.brand.title | quote }}
+        logo: {{ .Values.application.brand.logo | quote }}
+        banner: {{ .Values.application.brand.banner | quote }}
+        sign-in-title: {{ .Values.application.brand.signInTitle | quote }}
+        favicon: {{ .Values.application.brand.favicon | quote }}
+      rom:
+        oak:
+          greeting: {{ .Values.application.rom.oak.greeting | quote }}
+          name: {{ .Values.application.rom.oak.name | quote }}
+          nickname: {{ .Values.application.rom.oak.nickname | quote }}
+          aside: {{ .Values.application.rom.oak.aside | quote }}
+          face: {{ .Values.application.rom.oak.face | quote }}
+        names: {{ .Values.application.rom.names | toJson }}
+        rival: {{ .Values.application.rom.rival | quote }}
+        credits: {{ .Values.application.rom.credits | quote }}
+        aaaa:
+          name: {{ .Values.application.rom.aaaa.name | quote }}
+          calls:
+            badge: {{ .Values.application.rom.aaaa.calls.badge | quote }}
+            rocket: {{ .Values.application.rom.aaaa.calls.rocket | quote }}
+            blackout: {{ .Values.application.rom.aaaa.calls.blackout | quote }}
+            birb: {{ .Values.application.rom.aaaa.calls.birb | quote }}
+            champion: {{ .Values.application.rom.aaaa.calls.champion | quote }}
+            kanto: {{ .Values.application.rom.aaaa.calls.kanto | quote }}
+            lost: {{ .Values.application.rom.aaaa.calls.lost | quote }}
+            beaten: {{ .Values.application.rom.aaaa.calls.beaten | quote }}
+          mail: {{ .Values.application.rom.aaaa.mail | toJson }}
+      konami:
+        diva: {{ .Values.application.konami.diva | quote }}
+        face: {{ .Values.application.konami.face | quote }}
       wonder:
         per-day: {{ .Values.application.wonder.perDay }}
       nearby:
@@ -105,6 +135,9 @@ data:
         weekly-report: {{ .Values.application.features.weeklyReport }}
         konami: {{ .Values.application.features.konami }}
         intro: {{ .Values.application.features.intro }}
+        oak-face: {{ .Values.application.features.oakFace }}
+        names: {{ .Values.application.features.names }}
+        helicopter: {{ .Values.application.features.helicopter }}
         credits: {{ .Values.application.features.credits }}
         aaaa: {{ .Values.application.features.aaaa }}
         short-texts: {{ .Values.application.features.shortTexts }}

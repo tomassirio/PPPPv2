@@ -104,8 +104,8 @@
 			{#if news}<span class="news" aria-hidden="true"></span>{/if}
 		</button>
 		<a href="/play" class="home">
-			<img class="logo" src={banner} alt="Pibs&amp;PibettesPlayPokemon V2" width="940" height="113" />
-			<img class="short" src={ppppLogo} alt="PPPP V2" width="480" height="174" />
+			<img class="logo" src={config.brand.banner || banner} alt={config.brand.title} width="940" height="113" />
+			<img class="short" src={config.brand.logo || ppppLogo} alt={config.brand.name} width="480" height="174" />
 		</a>
 		<nav aria-label="Main">
 			{#each NAV as [href, label] (href)}
@@ -126,7 +126,7 @@
 <dialog class="drawer" bind:this={menu} aria-label="Menu" tabindex="-1" onclick={(e) => e.target === menu && menu.close()}>
 	<nav class="drawer-body" aria-label="Menu">
 		<div class="drawer-top">
-			<img class="drawer-logo" src={ppppLogo} alt="PPPP V2" width="480" height="174" />
+			<img class="drawer-logo" src={config.brand.logo || ppppLogo} alt={config.brand.name} width="480" height="174" />
 			<button type="button" class="drawer-close" aria-label="Close menu" onclick={() => menu?.close()}>
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"
 					><path d="M6 6l12 12M18 6L6 18" /></svg
