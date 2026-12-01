@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { feature } from '#lib/config.svelte.ts';
+	import { feature, title } from '#lib/config.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
 	import PrayerAlerts from '#lib/components/admin/PrayerAlerts.svelte';
@@ -17,7 +17,7 @@
 		rel="stylesheet"
 		href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700&display=swap"
 	/>
-	<title>PPPPv2</title>
+	<title>{title()}</title>
 </svelte:head>
 
 {@render children()}

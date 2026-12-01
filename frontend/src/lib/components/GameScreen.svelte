@@ -4,7 +4,7 @@
      Other players' ghosts (drawn into the frames by the server) get their name under them, and everyone on screen (the
      player too) gets their chat line above their head for a few seconds, fading out. Text only, never HTML. -->
 <script lang="ts">
-	import { feature } from '#lib/config.svelte.ts';
+	import { config, feature } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import GodMessage from '#lib/components/GodMessage.svelte';
 	import Prayer from '#lib/components/Prayer.svelte';
@@ -157,10 +157,10 @@
 			if (e.user === viewer) wavedBy = `${nameOf(e.from)} waved at ${watch ? nameOf(watch) : 'you'}`;
 		})
 	);
-	/** Who a B press waves at: the other Pibs within 3 steps. */
+	/** Who a B press waves at: the other Pibs within pppp.nearby.wave-steps (16 px a step). */
 	export function waveable() {
 		const [self, ...others] = ghosts;
-		return self && feature('waves') ? others.filter((g) => Math.max(Math.abs(g.x - self.x), Math.abs(g.y - self.y)) <= 48).map((g) => g.user) : [];
+		return self && feature('waves') ? others.filter((g) => Math.max(Math.abs(g.x - self.x), Math.abs(g.y - self.y)) <= config.waveSteps * 16).map((g) => g.user) : [];
 	}
 	export function nearby() {
 		return nearbyPlayers(ghosts);

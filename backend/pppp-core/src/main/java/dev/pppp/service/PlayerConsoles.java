@@ -104,6 +104,8 @@ public class PlayerConsoles {
         this.unwatched = props.consoles().unwatched();
         this.history = props.consoles().history();
         this.max = props.consoles().max();
+        this.fast = props.consoles().fast();
+        this.brand = props.brand().name();
         this.features = props.flags();
         this.snapshotEvery = props.consoles().snapshotEvery().toMillis();
         this.nextSnapshot = System.currentTimeMillis() + snapshotEvery;
@@ -163,6 +165,10 @@ public class PlayerConsoles {
 
     /** pppp.consoles.max: consoles awake at once, 0 for no cap. */
     private final int max;
+    /** pppp.consoles.fast: the fastest speed a player may pick. */
+    private final double fast;
+    /** pppp.brand.name, for the Cable Club receptionists. */
+    private final String brand;
     /** pppp.consoles.history: snapshots kept per player (36 five minutes apart: three hours back). */
     private final int history;
     /** pppp.features: which ROM patches and frame hooks a console gets. */
@@ -227,7 +233,7 @@ public class PlayerConsoles {
      * down one paused for the grace period (a day). Linked consoles are left to LinkService. Both checks are
      * repeated, so an open() in between wins.
      */
-    @Scheduled(fixedDelay = 5000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.sweep:5s}")
     public void sweep() {
         long now = System.currentTimeMillis();
         unseenSince.keySet().retainAll(consoles.keySet());
@@ -587,16 +593,17 @@ public class PlayerConsoles {
 
     private final Map<String, byte[]> roms = new ConcurrentHashMap<>();
 
-    /** Speeds a player has to pick from. Audio only plays at 1x (EmulatorHost drops it otherwise). */
-    public static final java.util.Set<Double> SPEEDS = java.util.Set.of(1.0, 2.0, 4.0);
+    /** Speeds a player has to pick from, up to pppp.consoles.fast. Audio only plays at 1x (EmulatorHost drops it otherwise). */
+    public static final Set<Double> SPEEDS = Set.of(1.0, 2.0, 4.0);
 
     /**
-     * Sets the player's own emulation speed. IllegalArgumentException for a speed not in {@link #SPEEDS};
+     * Sets the player's own emulation speed. IllegalArgumentException for a speed not in {@link #SPEEDS} or above
+     * pppp.consoles.fast;
      * IllegalStateException when their console is not running or a link cable is plugged in (linked consoles run in
      * step at 1x, see EmulatorHost.link).
      */
     public void setSpeed(String userId, double speed) {
-        if (!SPEEDS.contains(speed)) throw new IllegalArgumentException("Speed must be 1, 2 or 4");
+        if (!SPEEDS.contains(speed) || speed > fast) throw new IllegalArgumentException("Speed must be 1, 2 or 4, at most " + fast);
         synchronized (links) {
             if (links.containsKey(userId)) throw new IllegalStateException("Speed is locked to 1x while the link cable is plugged in");
             Console c = consoles.get(userId);
@@ -768,7 +775,7 @@ public class PlayerConsoles {
         host.insert(game, cartridges.require(game), files.playerBatterySave(userId, game), rom -> {
             if (aaaa) rom = red.patch(AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId))));
             if (features.on(Feature.CREDITS)) rom = Credits.patch(rom);
-            rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS));
+            rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS), brand);
             rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
             return intro ? Intro.patch(rom) : rom;
         });

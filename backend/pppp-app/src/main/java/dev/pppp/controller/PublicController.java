@@ -1,5 +1,6 @@
 package dev.pppp.controller;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.model.Cartridge;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.realtime.EventPublisher;
@@ -34,10 +35,13 @@ class PublicController {
     private final CartridgeService cartridges;
     private final AllowlistService allowlist;
     private final PlayerConsoles consoles;
+    /** pppp.brand.player: who a trainer without a name is. */
+    private final String player;
 
     PublicController(EventPublisher events, ProgressTracker tracker, CartridgeService cartridges,
-                     AllowlistService allowlist, PlayerConsoles consoles) {
+                     AllowlistService allowlist, PlayerConsoles consoles, PpppProperties props) {
         this.consoles = consoles;
+        this.player = props.brand().player();
         this.events = events;
         this.tracker = tracker;
         this.cartridges = cartridges;
@@ -99,7 +103,7 @@ class PublicController {
                 .map(t -> {
                     ScoreRow r = byId.get(t.userId());
                     String location = r == null || r.location() == null ? null : r.location().split(" · ")[0];
-                    return new Placed(t.userId(), new Trainer(firstName(names.get(t.userId())), t.game(),
+                    return new Placed(t.userId(), new Trainer(firstName(names.get(t.userId()), player), t.game(),
                             titles.getOrDefault(t.game(), "OTHER"), t.online(),
                             t.pin() == null ? null : t.pin().region(), t.pin() == null ? 0 : t.pin().x(),
                             t.pin() == null ? 0 : t.pin().y(), t.party(), t.spot(), r == null ? null : r.title(),
@@ -121,9 +125,9 @@ class PublicController {
                 .toList();
     }
 
-    /** "Tomas Sirio" -> "Tomas"; never the email. */
-    static String firstName(String name) {
-        if (name == null || name.isBlank() || name.contains("@")) return "Pib";
+    /** "Tomas Sirio" -> "Tomas"; never the email (then fallback). */
+    static String firstName(String name, String fallback) {
+        if (name == null || name.isBlank() || name.contains("@")) return fallback;
         return name.trim().split("\\s+")[0];
     }
 

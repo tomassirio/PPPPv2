@@ -3,6 +3,7 @@
      status, moves), achievements, badges, stats and their recent feed. GET /players/{id}/profile, fetched again when
      their scoreboard row changes; an older backend without it gets the scoreboard row and achievement catalogue. -->
 <script lang="ts">
+	import { players, title } from '#lib/config.svelte.ts';
 	import NicknameEditor from '#lib/components/NicknameEditor.svelte';
 	import Name from '#lib/components/Name.svelte';
 	import RunSummary from '#lib/components/RunSummary.svelte';
@@ -284,7 +285,7 @@
 		[`Lv ${m.level}`, m.status, m.shiny && 'shiny'].filter(Boolean).join(' · ');
 </script>
 
-<svelte:head><title>{you ? 'Your profile' : nameOf(id)} · PPPPv2</title></svelte:head>
+<svelte:head><title>{title(you ? 'Your profile' : nameOf(id))}</title></svelte:head>
 
 <SubPage>
 	<nav class="crumb" aria-label="Breadcrumb"><a href="/scoreboard">← Scoreboard</a><span class="muted">/ {#if you}You{:else}<Name user={id} />{/if}</span></nav>
@@ -806,7 +807,7 @@
 									<span class="tl">Linked with</span>
 									{#if partners.length}
 										<span class="pals">{#each partners as p (p)}<a href="/pib/{encodeURIComponent(p)}" title={nameOf(p)}><Avatar user={p} size={28} /></a>{/each}</span>
-										<span class="muted xs">{partners.length} {partners.length === 1 ? 'Pib' : 'Pibs'}</span>
+										<span class="muted xs">{players(partners.length)}</span>
 									{:else}
 										<span class="muted small">Nobody yet</span>
 									{/if}

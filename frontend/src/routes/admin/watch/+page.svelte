@@ -2,6 +2,7 @@
      other Pib whose Game Boy is running (the scoreboard's online), each live and read only (/ws/watch/{id}, as on the
      admin player page), with the chat beside them. -->
 <script lang="ts">
+	import { title } from '#lib/config.svelte.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { isAdmin, loadMe, session } from '#lib/session.svelte.ts';
@@ -40,7 +41,7 @@
 	const online = $derived(board.rows.filter((r) => r.online && r.userId !== session.me?.id));
 </script>
 
-<svelte:head><title>Watch everyone · PPPPv2</title></svelte:head>
+<svelte:head><title>{title('Watch everyone')}</title></svelte:head>
 
 <div class="watch-all">
 	<header>

@@ -22,6 +22,15 @@ class PpppPropertiesTest {
         assertThat(p.consoles().history()).isEqualTo(36);
         assertThat(p.consoles().max()).isZero();
         assertThat(p.gifts().waitingReminder()).isEqualTo(Duration.ofMinutes(30));
+        assertThat(p.consoles().fast()).isEqualTo(4);
+        assertThat(p.brand().name()).isEqualTo("PPPPv2");
+        assertThat(p.brand().players()).isEqualTo("Pibs");
+        assertThat(p.wonder().perDay()).isEqualTo(1);
+        assertThat(p.nearby().radarSteps()).isEqualTo(20);
+        assertThat(p.nearby().waveSteps()).isEqualTo(3);
+        assertThat(p.printer().maxWait()).isEqualTo(Duration.ofSeconds(60));
+        assertThat(p.link().talkWithin()).isEqualTo(Duration.ofSeconds(20));
+        assertThat(p.link().leaveReadings()).isEqualTo(3);
         assertThat(p.people().access()).isEqualTo(PpppProperties.Access.REQUESTS);
         assertThat(p.link().challengeTtl()).isEqualTo(Duration.ofSeconds(60));
         assertThat(p.chat().reactionEvery()).isEqualTo(Duration.ofMillis(250));

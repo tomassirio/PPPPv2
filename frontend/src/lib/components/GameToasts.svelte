@@ -4,6 +4,7 @@
      tier's ball), the line itself, the points, framed in the tier's colour (tierOf); epic and legendary ones shine and
      sparkle. A bar runs down the time it stays. Text only (never HTML). Place inside a positioned container. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import { fly } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
 	import { on } from '#lib/events.ts';
@@ -149,7 +150,7 @@
 		GIFT: 'Mystery Gift!',
 		WONDER: 'Wonder Trade',
 		STAIN: 'Bloodstain',
-		FIRST: 'First Pib to catch it!',
+		FIRST: `First ${config.brand.player} to catch it!`,
 		ANNOUNCE: 'Announcement',
 		GIFT_WAIT: 'Mystery Gift waiting'
 	};

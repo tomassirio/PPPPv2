@@ -15,8 +15,16 @@ export type Config = {
 	nicknameMaxLength: number;
 	/** Where a day starts: daily rewards, Wonder Trade's one a day, the scoreboard's moves since today. */
 	daysZone: string;
-	/** Features switched off here (the backend's pppp.features.disabled). */
+	/** Features switched off here (the backend's pppp.features). */
 	disabled: Feature[];
+	/** The product's name and what its players are called. */
+	brand: { name: string; player: string; players: string };
+	/** The Fast button's speed; 1: no fast forward (no button). */
+	fast: number;
+	/** Wonder Trades a player may send a day. */
+	wonderPerDay: number;
+	/** B waves at players this many steps away or closer. */
+	waveSteps: number;
 };
 
 /** What an operator may switch off (backend Feature, kebab-case). */
@@ -30,8 +38,18 @@ export const feature = (f: Feature) => !config.disabled.includes(f);
 
 export const config = $state<Config>({ challengeSeconds: 60, chatMaxLength: 300, weeklyZone: 'Europe/Amsterdam', weeklyAt: '10:00', nicknameMaxLength: 24,
 	daysZone: 'UTC',
-	disabled: []
+	disabled: [],
+	brand: { name: 'PPPPv2', player: 'Pib', players: 'Pibs' },
+	fast: 4,
+	wonderPerDay: 1,
+	waveSteps: 3
 });
+
+/** "1 Pib", "3 Pibs" in this server's word for players. */
+export const players = (n: number) => `${n} ${n === 1 ? config.brand.player : config.brand.players}`;
+
+/** A page title: "Scoreboard · PPPPv2". */
+export const title = (page?: string) => (page ? `${page} · ${config.brand.name}` : config.brand.name);
 
 export async function loadConfig(): Promise<void> {
 	try {

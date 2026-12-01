@@ -66,12 +66,15 @@ public class WonderTrade {
     private final ApplicationEventPublisher events;
     private final ProgressTracker tracker;
     private final LinkHistoryRepository history;
-    /** pppp.days.zone: where the day of the one trade a day starts. */
+    /** pppp.days.zone: where the day of the trades a day starts. */
     private final ZoneId zone;
+    /** pppp.wonder.per-day. */
+    private final int perDay;
 
     public WonderTrade(PlayerConsoles consoles, PokecenterDig dig, WonderRepository repo, ApplicationEventPublisher events,
                        ProgressTracker tracker, LinkHistoryRepository history, PpppProperties props) {
         this.zone = props.days().zone();
+        this.perDay = props.wonder().perDay();
         this.history = history;
         this.tracker = tracker;
         this.consoles = consoles;
@@ -84,7 +87,7 @@ public class WonderTrade {
         List<WonderMon> all = repo.pool();
         List<Waiting> mine = all.stream().filter(m -> m.user().equals(userId))
                 .map(m -> new Waiting(m.species(), m.name(), m.nickname(), m.level(), m.shiny(), m.at())).toList();
-        return new Pool(all.size() - mine.size(), mine, today().equals(repo.day(userId)), repo.incoming(userId),
+        return new Pool(all.size() - mine.size(), mine, repo.tradesOn(userId, today()) >= perDay, repo.incoming(userId),
                 tracker.cableClubOpen(userId));
     }
 
@@ -99,7 +102,9 @@ public class WonderTrade {
         if (consoles.linkedWith(userId) != null) throw new IllegalStateException("Unplug the link cable first");
         if (!tracker.cableClubOpen(userId)) throw new IllegalStateException("Wonder Trade opens with your Cable Club: bring Mr. Pokémon's Mystery Egg back to Prof. Elm first");
         String today = today();
-        if (today.equals(repo.day(userId))) throw new IllegalStateException("One Wonder Trade a day: come back tomorrow!");
+        if (repo.tradesOn(userId, today) >= perDay) {
+            throw new IllegalStateException((perDay == 1 ? "One Wonder Trade" : perDay + " Wonder Trades") + " a day: come back tomorrow!");
+        }
         PokemonGen2 rom = game.maps();
         WonderMon incoming = repo.pool().stream().filter(m -> !m.user().equals(userId)).findFirst().orElse(null);
         String[] key = {null};
@@ -155,7 +160,7 @@ public class WonderTrade {
     }
 
     /** Every 10 s: a Pokémon traded for one of theirs joins each running, free console's party once it has room. */
-    @Scheduled(fixedDelay = 10_000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.wonder-arrivals:10s}")
     public void deliver() {
         for (String id : consoles.running()) {
             try {

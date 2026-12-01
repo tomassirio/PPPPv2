@@ -58,10 +58,12 @@ public class ChatCommandController {
     private final MysteryGifts gifts;
     private final AllowlistService people;
     private final PpppProperties.Features features;
+    private final String players;
 
     public ChatCommandController(ChatService chat, GodMessages god, Dance dance, ProgressTracker tracker,
                                  MysteryGifts gifts, AllowlistService people, PpppProperties props) {
         this.features = props.flags();
+        this.players = props.brand().players();
         this.chat = chat;
         this.god = god;
         this.dance = dance;
@@ -134,7 +136,7 @@ public class ChatCommandController {
             }
         }
         int sent = gifts.send(me, g.id(), quantity, to);
-        return new Reply(quantity + "x " + g.name() + " sent to " + (to == null ? sent + " Pibs" : people.displayName(to)) + ".");
+        return new Reply(quantity + "x " + g.name() + " sent to " + (to == null ? sent + " " + players : people.displayName(to)) + ".");
     }
 
     private Reply mute(String me, String args) {

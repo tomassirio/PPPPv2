@@ -1,6 +1,7 @@
 <!-- What's new: every release in CHANGELOG (lib/changelog.svelte.ts), newest first, the one running here marked. Opened
      from the version line at the foot of the account menu. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import { CHANGELOG, changelog } from '#lib/changelog.svelte.ts';
 
 	let dialog = $state<HTMLDialogElement>();
@@ -17,7 +18,7 @@
 <dialog class="changelog" bind:this={dialog} tabindex="-1" aria-labelledby="changelog-h" onclose={() => (changelog.open = false)} onclick={(e) => e.target === dialog && dialog?.close()}>
 	<header>
 		<div>
-			<p class="kicker">PPPPv2 changelog</p>
+			<p class="kicker">{config.brand.name} changelog</p>
 			<h2 id="changelog-h" class="pixel">What's new</h2>
 		</div>
 		<button type="button" class="close" aria-label="Close" onclick={() => dialog?.close()}>

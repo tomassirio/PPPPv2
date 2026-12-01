@@ -1,6 +1,7 @@
 <!-- "Find someone to link with": the Pibs online right now, each with what they're doing, their version and link record,
      and Offer trade / Offer battle. Live via PRESENCE and the link state; the offer's countdown shows at the top. -->
 <script lang="ts">
+	import { config, players } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { api } from '#lib/api.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -79,7 +80,7 @@
 		<header>
 			<div>
 				<h2 id={headingId}>{nearby ? 'Link with a nearby player' : 'Find someone to link with'}</h2>
-				<p class="muted small">{others.length ? `${others.length} ${others.length === 1 ? 'Pib' : 'Pibs'} ${nearby ? 'nearby' : 'online'}` : nearby ? 'Nobody else is nearby right now.' : 'Nobody else is online right now.'}</p>
+				<p class="muted small">{others.length ? `${players(others.length)} ${nearby ? 'nearby' : 'online'}` : nearby ? 'Nobody else is nearby right now.' : 'Nobody else is online right now.'}</p>
 			</div>
 			<button type="button" class="close" aria-label="Close" onclick={() => dialog?.close()}>
 				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"
@@ -136,7 +137,7 @@
 				{/each}
 			</ul>
 			{#if pages > 1}
-				<nav class="pager" aria-label="Pibs online, pages">
+				<nav class="pager" aria-label="{config.brand.players} online, pages">
 					<button type="button" class="btn" disabled={pageNo === 0} onclick={() => pageNo--}>← Previous</button>
 					<span class="muted small">{pageNo * PER_PAGE + 1}–{pageNo * PER_PAGE + shown.length} of {others.length}</span>
 					<button type="button" class="btn" disabled={pageNo >= pages - 1} onclick={() => pageNo++}>Next →</button>

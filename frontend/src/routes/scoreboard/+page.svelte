@@ -3,6 +3,7 @@
      by a column, a page at a time (?page=, from 1; ?size= rows a page, 25 by default). Rows open the Pib's profile.
      Live from board.svelte.ts; paged here, since every row is already on the page for the live updates. -->
 <script lang="ts">
+	import { config, players, title } from '#lib/config.svelte.ts';
 	import Crown from '#lib/components/Crown.svelte';
 	import RankNumber from '#lib/components/RankNumber.svelte';
 	import Name from '#lib/components/Name.svelte';
@@ -64,13 +65,13 @@
 	const dexHover = new DexHover(); // the podium's party tiles
 </script>
 
-<svelte:head><title>Scoreboard · PPPPv2</title></svelte:head>
+<svelte:head><title>{title('Scoreboard')}</title></svelte:head>
 
 <SubPage>
 	<div class="head">
 		<div class="titles">
 			<h1 class="pixel">Scoreboard</h1>
-			<span class="muted small">{board.rows.length} {board.rows.length === 1 ? 'Pib has' : 'Pibs have'} started · updates live</span>
+			<span class="muted small">{players(board.rows.length)} {board.rows.length === 1 ? 'has' : 'have'} started · updates live</span>
 		</div>
 		<div class="filters">
 			<div class="seg" role="group" aria-label="Game">
@@ -155,7 +156,7 @@
 		<div class="tablewrap">
 			<div class="tbl">
 				<div class="tr th" aria-hidden="true">
-					<span>#</span><span>Pib</span><span>Party</span><span>Link</span><span class="num">Badges</span><span>Pokédex</span><span class="num">Points</span>
+					<span>#</span><span>{config.brand.player}</span><span>Party</span><span>Link</span><span class="num">Badges</span><span>Pokédex</span><span class="num">Points</span>
 				</div>
 				{#each pageRows as r, j (r.userId)}
 					{@const i = first + j}

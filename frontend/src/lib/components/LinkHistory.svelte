@@ -2,6 +2,7 @@
      as last read: the game keeps no list of who fought) and Trades (link trades and Wonder Trades: what left, what
      arrived, with whom), a page at a time. Opened from the Link cable card on the profile. -->
 <script lang="ts">
+	import { config } from '#lib/config.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Name from '#lib/components/Name.svelte';
@@ -79,7 +80,7 @@
 							{#if e.partner}
 								<span class="partner">{e.kind === 'BATTLE' ? 'vs' : 'with'} <Avatar user={e.partner} size={20} /><b><Name user={e.partner} /></b></span>
 							{:else if e.kind === 'WONDER'}
-								<span class="muted small">into the pool, waiting for a Pib</span>
+								<span class="muted small">into the pool, waiting for a {config.brand.player}</span>
 							{/if}
 							<span class="when muted xs">{when(e.at)}</span>
 						</div>

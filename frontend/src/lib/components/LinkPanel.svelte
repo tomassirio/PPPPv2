@@ -5,7 +5,7 @@
      (icon, hint, Find someone online) on every size.
      State lives in link.svelte.ts. -->
 <script lang="ts">
-	import { feature } from '#lib/config.svelte.ts';
+	import { feature, config, players } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import CableClubLocked from '#lib/components/CableClubLocked.svelte';
@@ -174,7 +174,7 @@
 				<button class="toggle {kind === 'TRADE' ? 't-trade' : 't-battle'}" class:on aria-pressed={on} title="Let others offer you a {verb(kind)}" onclick={() => act('PUT', '/link/ready', { kind: on ? null : kind })}>
 					<span class="ico">{@render kindIcon(kind, 18)}</span>
 					<b class="tl">{kind === 'TRADE' ? 'Trade' : 'Battle'}</b>
-					<span class="hint">{kind === 'TRADE' ? 'Swap Pokémon with another Pib' : 'Pit your team against theirs'}</span>
+					<span class="hint">{kind === 'TRADE' ? `Swap Pokémon with another ${config.brand.player}` : 'Pit your team against theirs'}</span>
 					{#if on}<span class="ready"><span class="live-dot" aria-hidden="true"></span>Ready</span>{/if}
 				</button>
 			{/each}
@@ -203,7 +203,7 @@
 		{#if others.length}
 			<div class="sub">
 				<span class="label">Ready now</span>
-				<span class="muted xs">{others.length === 1 ? '1 Pib' : `${others.length} Pibs`}</span>
+				<span class="muted xs">{players(others.length)}</span>
 			</div>
 			<ul>
 				{#each others.slice(0, SHOWN) as p (p.userId)}

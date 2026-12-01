@@ -93,11 +93,14 @@ public class MysteryGifts {
     private final PpppProperties.Features features;
     /** pppp.gifts.waiting-reminder, in ms. */
     private final long remindEvery;
+    /** pppp.brand.player. */
+    private final String player;
 
     public MysteryGifts(GiftRepository gifts, PlayerConsoles consoles, PlayerRepository players, ProgressRepository progress,
                         PokecenterDig dig, ChatService chat, ApplicationEventPublisher events, PpppProperties props) {
         this.features = props.flags();
         this.remindEvery = props.gifts().waitingReminder().toMillis();
+        this.player = props.brand().player();
         this.gifts = gifts;
         this.consoles = consoles;
         this.players = players;
@@ -123,7 +126,7 @@ public class MysteryGifts {
         who.forEach(id -> gifts.add(id, gift.id(), quantity));
         String what = quantity + "x " + gift.name();
         chat.postAdmin(adminId + " sent a Mystery Gift (" + what + ") to " + (to == null ? "everyone" : to));
-        if (to == null) chat.postSystem("A Mystery Gift is on its way to every Pib: " + what + "!");
+        if (to == null) chat.postSystem("A Mystery Gift is on its way to every " + player + ": " + what + "!");
         return who.size();
     }
 
@@ -145,7 +148,7 @@ public class MysteryGifts {
      * An event Pokémon waits while the party has six (MYSTERY_GIFT_WAITING tells them, every 30 minutes) and the gifts
      * behind it go on arriving.
      */
-    @Scheduled(fixedDelay = 10_000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.gifts:10s}")
     public void deliver() {
         for (String id : consoles.running()) {
             if (!consoles.isAwake(id) || consoles.linkedWith(id) != null) continue;

@@ -28,16 +28,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class LinkService {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LinkService.class);
-    /** How often a running session is logged (rooms, dialogs, speed, cable traffic): what a stuck link needs. */
-    private static final long DIAGNOSE_MS = 10_000;
+    /** pppp.link.diagnose-every: how often a running session is logged (rooms, dialogs, speed, cable traffic). */
+    private final long diagnoseMs;
     private final Map<String, Long> bits = new HashMap<>();
     private long diagnosed;
     private static final Set<String> KINDS = Set.of("TRADE", "BATTLE");
 
     /** pppp.link (PpppProperties.Link); non-final so tests need not wait a minute. */
     private Duration challengeTtl, awayLimit, strandedLimit;
-    /** How long after accepting the dig may take before A is no longer pressed for the player. */
-    private static final Duration TALK_WITHIN = Duration.ofSeconds(20);
+    /** pppp.link.talk-within: how long after accepting the dig may take before A is no longer pressed for the player. */
+    private final Duration talkWithin;
     /** Whether the player has a page open; the app plugs in the events socket's presence. */
     private Predicate<String> online = id -> true;
 
@@ -51,13 +51,13 @@ public class LinkService {
     private final Map<String, String> wrongRoom = new HashMap<>();
     /** Linked players who have been in the link room that fits their session: leaving it ends the session. */
     private final Set<String> visited = new java.util.HashSet<>();
-    /** Visited players read outside every link room: userId -> readings in a row. LEAVE_READINGS of them end it. */
+    /** Visited players read outside every link room: userId -> readings in a row. leaveReadings of them end it. */
     private final Map<String, Integer> outside = new HashMap<>();
     /**
-     * One stray reading must not pull the cable mid-trade (the game would hang before saving it): leaving takes
-     * this many sweeps in a row, about 3 s.
+     * pppp.link.leave-readings: one stray reading must not pull the cable mid-trade (the game would hang before saving
+     * it): leaving takes this many sweeps in a row, about 3 s.
      */
-    private static final int LEAVE_READINGS = 3;
+    private final int leaveReadings;
     /** Linked players about to talk to their receptionist: userId -> give up after (epoch ms). */
     private final Map<String, Long> talk = new HashMap<>();
     /** Players in a link room with no cable plugged in (it came out mid-battle): userId -> since when. */
@@ -78,6 +78,9 @@ public class LinkService {
         this.challengeTtl = props.link().challengeTtl();
         this.awayLimit = props.link().awayLimit();
         this.strandedLimit = props.link().strandedLimit();
+        this.talkWithin = props.link().talkWithin();
+        this.leaveReadings = props.link().leaveReadings();
+        this.diagnoseMs = props.link().diagnoseEvery().toMillis();
         this.names = names;
         this.lobby = lobby;
         this.consoles = consoles;
@@ -183,7 +186,7 @@ public class LinkService {
         // Arrows locked until they are in the link room; A pressed for them once the dig has them facing her.
         for (String id : List.of(c.from(), userId)) {
             consoles.pin(id, true);
-            talk.put(id, System.currentTimeMillis() + TALK_WITHIN.toMillis());
+            talk.put(id, System.currentTimeMillis() + talkWithin.toMillis());
         }
         close(c, "ACCEPTED");
         for (String id : List.of(c.from(), userId)) { // both are busy now: out of the lobby, other challenges off
@@ -217,10 +220,10 @@ public class LinkService {
      * Drops challenges nobody answered in time, ends the session of a player who has had no page open for awayLimit
      * (sessions have no time cap: a battle must not be cut off), and tells a pair when one of them walks into the
      * wrong link room (LINK_SESSION status ROOM): the trade room for a battle, the Colosseum for a trade. A player who
-     * was in the right room and is read back upstairs LEAVE_READINGS sweeps in a row is done: the cable comes out
+     * was in the right room and is read back upstairs leaveReadings sweeps in a row is done: the cable comes out
      * (ENDED, FINISHED). A wrong room, left as the warning says, does not count.
      */
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.link:1s}")
     public synchronized void sweep() {
         long now = System.currentTimeMillis();
         List.copyOf(challenges.values()).stream().filter(c -> c.expiresAt() <= now).forEach(c -> close(c, "EXPIRED"));
@@ -261,7 +264,7 @@ public class LinkService {
                 }
             }
         }
-        if (now - diagnosed >= DIAGNOSE_MS) {
+        if (now - diagnosed >= diagnoseMs) {
             diagnosed = now;
             for (SessionEvent s : sessions.values().stream().distinct().toList()) {
                 try {
@@ -279,7 +282,7 @@ public class LinkService {
                 if (map == null) continue; // cannot tell this second
                 String room = PokecenterDig.LINK_ROOMS.contains(map) ? map : null;
                 if (room != null && fits(s.kind(), room) && visited.add(id)) consoles.pin(id, false);
-                else if (room == null && visited.contains(id) && outside.merge(id, 1, Integer::sum) >= LEAVE_READINGS) {
+                else if (room == null && visited.contains(id) && outside.merge(id, 1, Integer::sum) >= leaveReadings) {
                     finished = id + " in " + map;
                 }
                 if (room != null) outside.remove(id);
@@ -289,7 +292,7 @@ public class LinkService {
                 changed = true;
             }
             if (finished != null) {
-                log.info("Link {} {} and {}: left the link room ({}, {} readings in a row)", s.kind(), s.a(), s.b(), finished, LEAVE_READINGS);
+                log.info("Link {} {} and {}: left the link room ({}, {} readings in a row)", s.kind(), s.a(), s.b(), finished, leaveReadings);
                 end(s.a(), "FINISHED");
             } else if (changed) {
                 events.publishEvent(new LiveEvent("LINK_SESSION", new SessionEvent(s.a(), s.b(), s.kind(), s.since(), "ROOM", null)));

@@ -82,6 +82,8 @@ public class DailyRewards {
                     List.of("revive", 3), List.of("max-repel", 4), List.of("gold-berry", 3)));
     /** The plan, drawn once with a fixed seed: the same calendar for everyone, every run. 30 weeks. */
     private static final List<Reward> PLAN = plan(30 * 7, new Random(2026));
+    /** Day 1's title; "Pib" becomes pppp.brand.player where it is served. */
+    static final String WELCOME = "Welcome, Pib!";
 
     private final DaysRepository days;
     private final GiftRepository gifts;
@@ -92,11 +94,13 @@ public class DailyRewards {
     /** pppp.days.zone: where a day starts. */
     private final ZoneId zone;
     private final PpppProperties.Features features;
+    private final String player;
 
     public DailyRewards(PlayerConsoles consoles, DaysRepository days, GiftRepository gifts, ApplicationEventPublisher events,
                         PpppProperties props) {
         this.zone = props.days().zone();
         this.features = props.flags();
+        this.player = props.brand().player();
         this.days = days;
         this.gifts = gifts;
         this.events = events;
@@ -127,7 +131,7 @@ public class DailyRewards {
             }
             Reward r;
             if (day == 1) {
-                r = new Reward(1, "Welcome, Pib!", "common", List.of());
+                r = new Reward(1, WELCOME, "common", List.of());
             } else if (weekday == 7) {
                 List<Object> g = WEEKLY.get(week <= WEEKLY.size() ? week - 1 : 4 + (week - WEEKLY.size() - 1) % 8);
                 List<Grant> grants = new ArrayList<>();
@@ -159,7 +163,7 @@ public class DailyRewards {
     }
 
     public Days days(String userId) {
-        return new Days(days.count(userId), days.played(userId, today()), calendar());
+        return new Days(days.count(userId), days.played(userId, today()), calendar().stream().map(this::named).toList());
     }
 
     /** The player's first activity today counts the day and queues its reward; later ones do nothing. */
@@ -177,8 +181,13 @@ public class DailyRewards {
             sent.add(grant(gift, g.quantity()));
         }
         events.publishEvent(new LiveEvent("DAY_PLAYED", Map.of("user", userId, "day", day,
-                "reward", new Reward(day, reward.title(), reward.tier(), sent))));
+                "reward", named(new Reward(day, reward.title(), reward.tier(), sent)))));
         log.info("{} played day {}: {}", userId, day, sent);
+    }
+
+    /** The welcome in pppp.brand.player's word. */
+    private Reward named(Reward r) {
+        return WELCOME.equals(r.title()) ? new Reward(r.day(), "Welcome, " + player + "!", r.tier(), r.grants()) : r;
     }
 
     private LocalDate today() {

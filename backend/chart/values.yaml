@@ -41,10 +41,14 @@ application:
     snapshotEvery: 5m     # each awake, unlinked console parked and copied into its save history
     history: 36           # save history copies kept per player (36 x 5 min = 3 h)
     max: 0                # consoles running at once; another player waits for one ("all in use"); 0 = no cap
+    fast: 4               # the Fast button's speed: 1, 2 or 4 (4 = as fast as the server manages); 1 hides the button
   link:
     challengeTtl: 60s     # a challenge waits this long for an answer
     awayLimit: 60s        # a linked player with no tab open this long leaves the session
     strandedLimit: 60s    # a console in a link room without a cable this long is reset
+    talkWithin: 20s       # after accepting, A is pressed at the receptionist for at most this long
+    leaveReadings: 3      # sweeps in a row (one a second) outside the link rooms that end a session
+    diagnoseEvery: 10s    # how often a running session is logged
   chat:
     maxLength: 300
     messageEvery: 1s
@@ -67,6 +71,28 @@ application:
   cartridges:             # ROM uploads; spring.servlet.multipart in the jar caps the request at 9MB
     minSize: 32KB
     maxSize: 8MB
+  brand:
+    name: PPPPv2          # page titles and the Cable Club receptionists (in the ROM: letters, digits, spaces, at most 11)
+    player: Pib           # what a player is called
+    players: Pibs
+  wonder:
+    perDay: 1             # Wonder Trades a player may send a day
+  nearby:
+    radarSteps: 20        # the radar shows players on your map within this many steps
+    waveSteps: 3          # B waves at players this close
+  printer:
+    quiet: 3s             # a print job ends once the game sends nothing for this long
+    maxWait: 60s          # or this long after its last image, whatever
+  jobs:                   # how often each background job runs (CPU on the Pi)
+    sweep: 5s             # consoles paused or shut down
+    progress: 1s          # progress read from every running console
+    link: 1s              # link sessions checked
+    gifts: 10s            # Mystery Gifts delivered
+    wonderArrivals: 10s   # Wonder Trade arrivals delivered
+    aaaaMail: 10s
+    aaaaCalls: 5s
+    bloodstains: 500ms    # battles watched for a blackout
+    printouts: 1s         # Game Boy Printer paper collected
   gifts:
     waitingReminder: 30m  # a gift Pokémon waiting for room in a full party reminds its player this often
   progress:

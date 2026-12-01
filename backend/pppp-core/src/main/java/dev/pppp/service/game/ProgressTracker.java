@@ -110,7 +110,7 @@ public class ProgressTracker {
         this.events = events;
     }
 
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelayString = "${pppp.jobs.progress:1s}")
     public void poll() {
         Set<String> running = consoles.running();
         samples.keySet().retainAll(running);

@@ -29,10 +29,14 @@ data:
         snapshot-every: {{ .Values.application.consoles.snapshotEvery | quote }}
         history: {{ .Values.application.consoles.history }}
         max: {{ .Values.application.consoles.max }}
+        fast: {{ .Values.application.consoles.fast }}
       link:
         challenge-ttl: {{ .Values.application.link.challengeTtl | quote }}
         away-limit: {{ .Values.application.link.awayLimit | quote }}
         stranded-limit: {{ .Values.application.link.strandedLimit | quote }}
+        talk-within: {{ .Values.application.link.talkWithin | quote }}
+        leave-readings: {{ .Values.application.link.leaveReadings }}
+        diagnose-every: {{ .Values.application.link.diagnoseEvery | quote }}
       chat:
         max-length: {{ .Values.application.chat.maxLength }}
         message-every: {{ .Values.application.chat.messageEvery | quote }}
@@ -55,6 +59,28 @@ data:
       cartridges:
         min-size: {{ .Values.application.cartridges.minSize | quote }}
         max-size: {{ .Values.application.cartridges.maxSize | quote }}
+      brand:
+        name: {{ .Values.application.brand.name | quote }}
+        player: {{ .Values.application.brand.player | quote }}
+        players: {{ .Values.application.brand.players | quote }}
+      wonder:
+        per-day: {{ .Values.application.wonder.perDay }}
+      nearby:
+        radar-steps: {{ .Values.application.nearby.radarSteps }}
+        wave-steps: {{ .Values.application.nearby.waveSteps }}
+      printer:
+        quiet: {{ .Values.application.printer.quiet | quote }}
+        max-wait: {{ .Values.application.printer.maxWait | quote }}
+      jobs:
+        sweep: {{ .Values.application.jobs.sweep | quote }}
+        progress: {{ .Values.application.jobs.progress | quote }}
+        link: {{ .Values.application.jobs.link | quote }}
+        gifts: {{ .Values.application.jobs.gifts | quote }}
+        wonder-arrivals: {{ .Values.application.jobs.wonderArrivals | quote }}
+        aaaa-mail: {{ .Values.application.jobs.aaaaMail | quote }}
+        aaaa-calls: {{ .Values.application.jobs.aaaaCalls | quote }}
+        bloodstains: {{ .Values.application.jobs.bloodstains | quote }}
+        printouts: {{ .Values.application.jobs.printouts | quote }}
       gifts:
         waiting-reminder: {{ .Values.application.gifts.waitingReminder | quote }}
       progress:

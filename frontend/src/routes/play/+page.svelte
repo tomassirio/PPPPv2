@@ -4,7 +4,7 @@
      Activity, Chat: picked from the header's burger menu, the same on every page), a challenge comes up as a bottom sheet and a linked session
      as a banner over the screen. Held sideways, Link / Scores / Chat are sheets opened from an icon rail. -->
 <script lang="ts">
-	import { feature } from '#lib/config.svelte.ts';
+	import { config, feature } from '#lib/config.svelte.ts';
 	import LocationMap from '#lib/components/LocationMap.svelte';
 	import Name from '#lib/components/Name.svelte';
 	import { goto } from '$app/navigation';
@@ -474,7 +474,7 @@
 				{/if}
 				<div class="screen-slot" bind:this={screenSlot}>
 					<GameScreen bind:this={screen}>
-						{#snippet leading()}<SpeedControl speed={myGame?.speed} /><ResetControl />{/snippet}
+						{#snippet leading()}{#if config.fast > 1}<SpeedControl speed={myGame?.speed} />{/if}<ResetControl />{/snippet}
 						{#snippet controls()}<span class="bezel-controls"><ChatOverlayToggle /><SoundControl /><FullscreenToggle /></span>{/snippet}
 					</GameScreen>
 					<GameToasts />

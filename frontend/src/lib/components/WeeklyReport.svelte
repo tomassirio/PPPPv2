@@ -6,7 +6,7 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
 	import { session } from '#lib/session.svelte.ts';
-	import { config } from '#lib/config.svelte.ts';
+	import { config, players } from '#lib/config.svelte.ts';
 	import { daily, weekly } from '#lib/daily.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Name from '#lib/components/Name.svelte';
@@ -105,8 +105,8 @@
 		<header class="hero">
 			<div>
 				<p class="kicker">Weekly report</p>
-				<h2 id="weekly-h" class="pixel">Pibs of the week</h2>
-				<p class="range">{day(report.from)} – {day(report.to)} · {plural(report.players, 'Pib')} played</p>
+				<h2 id="weekly-h" class="pixel">{config.brand.players} of the week</h2>
+				<p class="range">{day(report.from)} – {day(report.to)} · {players(report.players)} played</p>
 			</div>
 			<button type="button" class="close" aria-label="Close" onclick={() => dialog?.close()}>
 				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"
