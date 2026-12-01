@@ -227,12 +227,12 @@ class AuthApiTest {
     @Test
     void seedsConfiguredAdminsOnlyWhenAllowlistIsEmpty() {
         // An empty PPPP_ADMINS binds to [""].
-        var props = new PpppProperties(List.of("", "Boss@X.com"), null);
+        var props = PpppProperties.defaults(List.of("", "Boss@X.com"), null);
         new AllowlistService(repo, null, events, chat, props).seedAdmins();
         assertThat(redis.opsForHash().entries("allowlist")).isEqualTo(Map.of("boss@x.com", "ADMIN"));
 
         new AllowlistService(repo, null, events, chat,
-                new PpppProperties(List.of("other@x.com"), null)).seedAdmins();
+                PpppProperties.defaults(List.of("other@x.com"), null)).seedAdmins();
         assertThat(redis.opsForHash().size("allowlist")).isEqualTo(1);
     }
 

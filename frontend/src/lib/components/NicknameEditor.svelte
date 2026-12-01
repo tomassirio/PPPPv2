@@ -4,10 +4,11 @@
 <script lang="ts">
 	import { api, ApiError } from '#lib/api.ts';
 	import { nameOf, needPicture, pictures, usernameOf } from '#lib/pictures.svelte.ts';
+	import { config } from '#lib/config.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	let { user, editable = false, headingId }: { user: string; editable?: boolean; headingId?: string } = $props();
-	const MAX = 24;
+	const MAX = $derived(config.nicknameMaxLength);
 
 	$effect(() => {
 		needPicture(user);

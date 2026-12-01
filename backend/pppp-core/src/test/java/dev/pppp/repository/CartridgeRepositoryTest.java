@@ -15,7 +15,7 @@ class CartridgeRepositoryTest {
 
     @Test
     void historyKeepsTheNewestCopiesOfBoth() throws Exception {
-        var files = new CartridgeRepository(new PpppProperties(List.of(), dir));
+        var files = new CartridgeRepository(PpppProperties.defaults(List.of(), dir));
         Path sav = files.playerBatterySave("a@b.c", "gold"), state = files.playerState("a@b.c", "gold");
         Files.createDirectories(sav.getParent());
         for (int i = 0; i < 5; i++) {

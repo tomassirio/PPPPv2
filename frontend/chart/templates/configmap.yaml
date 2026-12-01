@@ -16,8 +16,8 @@ data:
         ""      "";
     }
 
-    # k3s cluster DNS; resolving per request means nginx starts even before the backend Service exists.
-    resolver 10.43.0.10 valid=10s ipv6=off;
+    # The cluster DNS (k3s: 10.43.0.10); resolving per request means nginx starts even before the backend Service exists.
+    resolver {{ .Values.resolver }} valid=10s ipv6=off;
 
     server {
         listen 80;

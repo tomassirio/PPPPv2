@@ -1,5 +1,7 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.model.Achievement;
 import dev.pppp.model.GameSummary;
@@ -61,7 +63,7 @@ public class ProgressTracker {
     /** The party's highest level scores each time it passes a multiple of this. */
     static final int LEVEL_STEP = 10;
     /** How often the battery save is flushed and read (ms); in the Battle Tower, whose win lasts a short while. */
-    static final long SRAM_EVERY = 60_000, SRAM_EVERY_IN_TOWER = 5_000, LINK_AFTERGLOW = 120_000;
+    static final long LINK_AFTERGLOW = 120_000;
     /** Linked players, and the ones whose cable came out less than LINK_AFTERGLOW ago: userId -> until when (MAX_VALUE while linked). */
     private final Map<String, Long> linkFast = new ConcurrentHashMap<>();
     private static final Logger log = LoggerFactory.getLogger(ProgressTracker.class);
@@ -87,7 +89,8 @@ public class ProgressTracker {
     private final Map<String, Gen2Save.Sram> srams = new ConcurrentHashMap<>(); // the last confirmed battery save read
     private final Map<String, Gen2Save.Sram> sramSamples = new ConcurrentHashMap<>(); // the previous one per player
     private final Map<String, String> lastPartner = new ConcurrentHashMap<>(); // who was last on their link cable
-    long sramEvery = SRAM_EVERY; // tests read the battery save on every poll
+    long sramEvery; // pppp.progress.battery-every; tests read the battery save on every poll
+    private final long sramEveryInTower; // pppp.progress.battery-every-in-tower
     private final Map<String, Long> sramReadAt = new ConcurrentHashMap<>(); // poll thread only
     private Set<String> online = Set.of(); // poll thread only
 
@@ -95,7 +98,9 @@ public class ProgressTracker {
 
     public ProgressTracker(PlayerConsoles consoles, CartridgeService cartridges, ProgressRepository repo,
                            ApplicationEventPublisher events, dev.pppp.repository.PlayerRepository players,
-                           dev.pppp.repository.LinkHistoryRepository history) {
+                           dev.pppp.repository.LinkHistoryRepository history, PpppProperties props) {
+        this.sramEvery = props.progress().batteryEvery().toMillis();
+        this.sramEveryInTower = props.progress().batteryEveryInTower().toMillis();
         this.history = history;
         this.players = players;
         this.consoles = consoles;
@@ -150,7 +155,7 @@ public class ProgressTracker {
     private void readSram(String userId, Gen2Save save) {
         long now = System.currentTimeMillis();
         boolean fast = save.map() != null && save.map().startsWith("BATTLE_TOWER") || linkFast.getOrDefault(userId, 0L) > now;
-        long due = fast ? Math.min(SRAM_EVERY_IN_TOWER, sramEvery) : sramEvery;
+        long due = fast ? Math.min(sramEveryInTower, sramEvery) : sramEvery;
         if (now - sramReadAt.getOrDefault(userId, 0L) < due) return;
         sramReadAt.put(userId, now);
         Gen2Save.Sram read = PokemonGen2.sram(save.crystal(), consoles.batterySave(userId), save.curBox());

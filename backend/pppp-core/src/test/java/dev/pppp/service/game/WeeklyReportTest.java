@@ -34,12 +34,13 @@ class WeeklyReportTest {
 
     @Test
     void theSnapshotIsSundayAtTen() {
-        var z = WeeklyReport.AMSTERDAM;
+        var z = java.time.ZoneId.of("Europe/Amsterdam");
+        var ten = java.time.LocalTime.of(10, 0);
         assertEquals(java.time.LocalDate.of(2026, 11, 22),
-                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 9, 59, 0, 0, z)));
+                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 9, 59, 0, 0, z), ten));
         assertEquals(java.time.LocalDate.of(2026, 11, 29),
-                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 10, 0, 0, 0, z)));
+                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 11, 29, 10, 0, 0, 0, z), ten));
         assertEquals(java.time.LocalDate.of(2026, 11, 29),
-                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 12, 5, 23, 0, 0, 0, z)));
+                WeeklyReport.lastSunday(java.time.ZonedDateTime.of(2026, 12, 5, 23, 0, 0, 0, z), ten));
     }
 }

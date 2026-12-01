@@ -6,6 +6,9 @@ image:
 service:
   port: 80
 
+# The cluster's DNS service, for nginx to find the backend (k3s: 10.43.0.10; kube-dns: kubectl -n kube-system get svc).
+resolver: 10.43.0.10
+
 backend:
   service: ppppv2-backend
   port: 8080

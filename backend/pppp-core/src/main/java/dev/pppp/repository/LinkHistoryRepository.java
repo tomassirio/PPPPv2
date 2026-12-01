@@ -1,5 +1,7 @@
 package dev.pppp.repository;
 
+import dev.pppp.config.PpppProperties;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.model.LinkEvent;
@@ -9,24 +11,27 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * A player's link history: the Redis list "pibs:linklog:{userId}" of LinkEvent JSON, newest first, the latest KEEP;
+ * A player's link history: the Redis list "pibs:linklog:{userId}" of LinkEvent JSON, newest first, the latest pppp.retention.link-history;
  * "pibs:linklog:filled:{userId}" marks that the battles from before the history were filled in (ProgressTracker).
  */
 @Repository
 public class LinkHistoryRepository {
-    static final int KEEP = 200;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final StringRedisTemplate redis;
 
-    public LinkHistoryRepository(StringRedisTemplate redis) {
+    /** pppp.retention.link-history. */
+    private final int keep;
+
+    public LinkHistoryRepository(StringRedisTemplate redis, PpppProperties props) {
         this.redis = redis;
+        this.keep = props.retention().linkHistory();
     }
 
     public void add(String userId, LinkEvent event) {
         try {
             redis.opsForList().leftPush(key(userId), JSON.writeValueAsString(event));
-            redis.opsForList().trim(key(userId), 0, KEEP - 1);
+            redis.opsForList().trim(key(userId), 0, keep - 1);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
@@ -55,7 +60,7 @@ public class LinkHistoryRepository {
                 throw new IllegalStateException(ex);
             }
         }
-        redis.opsForList().trim(key(userId), 0, KEEP - 1);
+        redis.opsForList().trim(key(userId), 0, keep - 1);
         return true;
     }
 

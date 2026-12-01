@@ -28,7 +28,7 @@ class ReplaysTest {
 
     @Test
     void keepsTheLastFiveSecondsAndWritesAGif() throws Exception {
-        Replays replays = new Replays(mock(PlayerConsoles.class), new PpppProperties(List.of(), data));
+        Replays replays = new Replays(mock(PlayerConsoles.class), PpppProperties.defaults(List.of(), data));
         for (int i = 0; i < 600; i++) replays.frame("a", picture(i)); // 20 s of changing pictures
         for (int i = 0; i < 300; i++) replays.frame("a", picture(-1)); // 10 s waiting on one picture: counts 1 s
         String id = UUID.randomUUID().toString();
@@ -37,7 +37,7 @@ class ReplaysTest {
         for (int i = 0; i < 100 && !Files.exists(gif); i++) Thread.sleep(50);
         assertThat(replays.find(id)).isEqualTo(gif);
         assertThat(replays.millis(id)).isBetween(4900, 5100);
-        assertThat(new Replays(mock(PlayerConsoles.class), new PpppProperties(List.of(), data)).millis(id))
+        assertThat(new Replays(mock(PlayerConsoles.class), PpppProperties.defaults(List.of(), data)).millis(id))
                 .isEqualTo(replays.millis(id)); // read back from the file after a restart
 
         var reader = ImageIO.getImageReadersByFormatName("gif").next();

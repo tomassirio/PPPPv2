@@ -1,5 +1,6 @@
 package dev.pppp.service;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.model.LinkState;
 import dev.pppp.model.LinkState.Challenge;
 import dev.pppp.model.LinkState.Ready;
@@ -33,12 +34,8 @@ public class LinkService {
     private long diagnosed;
     private static final Set<String> KINDS = Set.of("TRADE", "BATTLE");
 
-    /** Non-final so tests need not wait a minute. */
-    private Duration challengeTtl = Duration.ofSeconds(60);
-    /** How long a linked player may have no page open (a closed browser) before their session ends. */
-    private Duration awayLimit = Duration.ofSeconds(60);
-    /** How long a player may stand in a link room with no cable before their Game Boy is reset. */
-    private Duration strandedLimit = Duration.ofSeconds(60);
+    /** pppp.link (PpppProperties.Link); non-final so tests need not wait a minute. */
+    private Duration challengeTtl, awayLimit, strandedLimit;
     /** How long after accepting the dig may take before A is no longer pressed for the player. */
     private static final Duration TALK_WITHIN = Duration.ofSeconds(20);
     /** Whether the player has a page open; the app plugs in the events socket's presence. */
@@ -77,7 +74,10 @@ public class LinkService {
     private final ApplicationEventPublisher events;
 
     public LinkService(LobbyRepository lobby, PlayerConsoles consoles, PokecenterDig dig, ProgressTracker tracker,
-                       AllowlistService names, ChatService chat, ApplicationEventPublisher events) {
+                       AllowlistService names, ChatService chat, ApplicationEventPublisher events, PpppProperties props) {
+        this.challengeTtl = props.link().challengeTtl();
+        this.awayLimit = props.link().awayLimit();
+        this.strandedLimit = props.link().strandedLimit();
         this.names = names;
         this.lobby = lobby;
         this.consoles = consoles;

@@ -1,5 +1,6 @@
 package dev.pppp.service;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.emulator.Button;
 import dev.pppp.emulator.Bus;
 import dev.pppp.emulator.EmulatorHost;
@@ -71,11 +72,11 @@ public class PlayerConsoles {
     /** Consoles parked since: userId -> epoch ms; set and cleared inside the consoles map's compute for that key. */
     private final Map<String, Long> idleSince = new ConcurrentHashMap<>();
     /** How long a parked console waits for its player before it is shut down. */
-    private volatile Duration grace = Duration.ofDays(1);
+    private volatile Duration grace;
     /** How long a running console may go untouched before it is parked and shut down. */
-    private volatile Duration inactivity = Duration.ofHours(1);
+    private volatile Duration inactivity;
     /** How long a running console may go with no screen open (its player's /play tab) before it is parked. */
-    private volatile Duration unwatched = Duration.ofMinutes(2);
+    private volatile Duration unwatched;
     /** Whether the player has their screen open; the app plugs in /ws/screen. Until then every console counts as seen. */
     private volatile Predicate<String> watching = id -> true;
     /** Running consoles first found with no screen open: userId -> epoch ms. Only the sweep touches it. */
@@ -94,7 +95,14 @@ public class PlayerConsoles {
     private final CartridgeRepository files;
     private final Ghosts ghosts;
 
-    public PlayerConsoles(PlayerRepository players, CartridgeService cartridges, CartridgeRepository files, Ghosts ghosts) {
+    public PlayerConsoles(PlayerRepository players, CartridgeService cartridges, CartridgeRepository files, Ghosts ghosts,
+                          PpppProperties props) {
+        this.grace = props.consoles().grace();
+        this.inactivity = props.consoles().inactivity();
+        this.unwatched = props.consoles().unwatched();
+        this.history = props.consoles().history();
+        this.snapshotEvery = props.consoles().snapshotEvery().toMillis();
+        this.nextSnapshot = System.currentTimeMillis() + snapshotEvery;
         this.players = players;
         this.cartridges = cartridges;
         this.files = files;
@@ -144,23 +152,33 @@ public class PlayerConsoles {
         ghosts.leave(userId);
     }
 
-    /** Snapshots kept per player: every {@link #snapshot} run, five minutes apart, so three hours back. */
-    public static final int HISTORY = 36;
+    /** pppp.consoles.history: snapshots kept per player (36 five minutes apart: three hours back). */
+    private final int history;
+    /** pppp.consoles.snapshot-every, in ms, and when the next snapshot is due (epoch ms). */
+    private final long snapshotEvery;
+    private volatile long nextSnapshot;
+
+    public int history() {
+        return history;
+    }
 
     /**
-     * Every five minutes each awake, unlinked console is parked as it is (its .sav flushed first, so the two agree),
-     * and a copy of both goes to saves/{user}/history/ ({@link #HISTORY} kept). The parked state is otherwise written
+     * Every pppp.consoles.snapshot-every (five minutes) each awake, unlinked console is parked as it is (its .sav
+     * flushed first, so the two agree), and a copy of both goes to saves/{user}/history/ ({@link #history} kept). The parked state is otherwise written
      * only on pause or a clean shutdown: a crash (2026-11-30, the JVM died) lost every running console's play since.
      */
-    @Scheduled(fixedDelay = 300_000, initialDelay = 300_000)
+    @Scheduled(fixedDelay = 5_000)
     public void snapshot() {
+        long now = System.currentTimeMillis();
+        if (now < nextSnapshot) return;
+        nextSnapshot = now + snapshotEvery;
         for (String id : List.copyOf(consoles.keySet())) {
             if (idleSince.containsKey(id) || linkedWith(id) != null) continue;
             try {
                 consoles.computeIfPresent(id, (k, c) -> {
                     if (c.host().status().paused()) return c;
                     c.host().flushBattery();
-                    if (park(k, c)) files.keepHistory(k, c.cartridgeId(), HISTORY);
+                    if (park(k, c)) files.keepHistory(k, c.cartridgeId(), history);
                     return c;
                 });
             } catch (RuntimeException e) {

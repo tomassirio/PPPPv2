@@ -24,12 +24,65 @@ javaOpts: "-XX:MaxRAMPercentage=75"
 nodeSelector:
   kubernetes.io/hostname: turing-02
 
+# The backend's settings: templates/configmap.yaml writes each one into the application.yml it mounts (a change
+# restarts the pod, which parks every running console). Durations: 250ms, 5s, 2m, 1h, 1d; sizes: 32KB, 8MB.
 application:
   # Comma-separated emails seeded as admins while the allowlist is empty.
   admins: ""
   google:
     clientId: ""
     clientSecret: ""
+  # How long a sign-in lasts without a visit (the session and its cookie).
+  session: 30d
+  consoles:
+    inactivity: 1h        # no button or activity ping this long pauses a console
+    grace: 1d             # paused this long shuts it down
+    unwatched: 2m         # no /play screen open this long pauses it
+    snapshotEvery: 5m     # each awake, unlinked console parked and copied into its save history
+    history: 36           # save history copies kept per player (36 x 5 min = 3 h)
+  link:
+    challengeTtl: 60s     # a challenge waits this long for an answer
+    awayLimit: 60s        # a linked player with no tab open this long leaves the session
+    strandedLimit: 60s    # a console in a link room without a cable this long is reset
+  chat:
+    maxLength: 300
+    messageEvery: 1s
+    waveEvery: 5s         # per pair
+    prayEvery: 10m
+    reactionEvery: 250ms
+    prayerMaxLength: 200
+    prayersKept: 20
+    prayersFor: 7d
+  weekly:                 # the weekly report: Sunday at this time in this zone
+    zone: Europe/Amsterdam
+    at: "10:00"
+  days:                   # where a day starts: daily rewards, Wonder Trade's one a day, active players, rank moves
+    zone: UTC
+  people:
+    nicknameMax: 24
+    accessRequests: 200   # pending access requests kept at most
+    presenceTimeout: 90s  # a silent /ws/events socket is dropped after this
+  cartridges:             # ROM uploads; spring.servlet.multipart in the jar caps the request at 9MB
+    minSize: 32KB
+    maxSize: 8MB
+  progress:
+    batteryEvery: 60s     # battery save read back
+    batteryEveryInTower: 5s
+  retention:
+    bloodstains: 48h
+    bloodstainsPerPlayer: 5
+    blackouts: 40d        # the weekly report's blackout log
+    notesPerPlayer: 10
+    printouts: 20
+    replay: 5s            # the clip kept for a bloodstain
+    linkHistory: 200
+    feedReactions: 30d
+    chatReactions: 30d
+    chatLines: 5000       # about
+    events: 10000         # the activity stream, about
+    ranks: 3d
+    activeDays: 40d
+    weeklyReports: 60d
 
 # NAS-backed PVC created by turing-pi-server's storage chart.
 # ROMs, battery saves and save states live under data/, Redis AOF under redis/.

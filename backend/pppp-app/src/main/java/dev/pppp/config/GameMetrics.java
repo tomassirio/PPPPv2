@@ -57,13 +57,19 @@ public class GameMetrics implements MeterBinder {
     private final dev.pppp.repository.WonderRepository wonder;
     private final dev.pppp.repository.PlayerRepository players;
     private MeterRegistry registry;
+    /** pppp.days.zone (active players by day) and pppp.retention.bloodstains (the stains gauge). */
+    private final java.time.ZoneId dayZone;
+    private final java.time.Duration stainsFor;
 
     public GameMetrics(PlayerConsoles consoles, LinkService link, EventPublisher events, ScreenWebSocketHandler screens,
                        AudioWebSocketHandler audio, WatchWebSocketHandler watch, ProgressRepository progress,
                        NoteRepository notes, ProgressTracker tracker, dev.pppp.repository.StatsRepository stats,
                        dev.pppp.repository.GiftRepository gifts, dev.pppp.repository.AccessRequestRepository requests,
                        dev.pppp.repository.BloodstainRepository stains, dev.pppp.repository.GroupDexRepository dex,
-                       dev.pppp.repository.WonderRepository wonder, dev.pppp.repository.PlayerRepository players) {
+                       dev.pppp.repository.WonderRepository wonder, dev.pppp.repository.PlayerRepository players,
+                       PpppProperties props) {
+        this.dayZone = props.days().zone();
+        this.stainsFor = props.retention().bloodstains();
         this.stains = stains;
         this.dex = dex;
         this.wonder = wonder;
@@ -207,7 +213,7 @@ public class GameMetrics implements MeterBinder {
     }
 
     private Slow buildSlow() {
-        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        java.time.LocalDate today = java.time.LocalDate.now(dayZone);
         Set<String> todays = stats.active(List.of(today)), yesterdays = stats.active(List.of(today.minusDays(1)));
         Set<String> week = stats.active(days(today, 0, 7)), previous = stats.active(days(today, 7, 14));
         java.util.Map<String, double[]> hoursTo = new java.util.HashMap<>();
@@ -224,7 +230,7 @@ public class GameMetrics implements MeterBinder {
             goods += g;
         }
         var waiting = requests.findAll();
-        long since = System.currentTimeMillis() - java.time.Duration.ofHours(48).toMillis();
+        long since = System.currentTimeMillis() - stainsFor.toMillis();
         java.util.Map<String, Long> calls = new java.util.HashMap<>();
         long konami = 0;
         for (String user : progress.ranking()) {

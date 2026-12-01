@@ -30,8 +30,6 @@ export const link = $state<{ state: LinkState | null; parting: Parting | null; l
 	error: ''
 });
 
-/** Challenges last 60 s (LinkService). */
-export const CHALLENGE_MS = 60_000;
 export const verb = (k: LinkKind) => (k === 'TRADE' ? 'trade' : 'battle');
 /** Upstairs in every Pokémon Center: which receptionist runs which link, and her room. */
 export const desk = (k: LinkKind) => (k === 'TRADE' ? { side: 'left', room: 'Trade Center' } : { side: 'middle', room: 'Colosseum' });

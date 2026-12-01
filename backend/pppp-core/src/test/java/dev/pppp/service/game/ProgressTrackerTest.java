@@ -88,7 +88,7 @@ class ProgressTrackerTest {
 
     ProgressTracker tracker() {
         return new ProgressTracker(consoles, cartridges, repo, published::add, mock(dev.pppp.repository.PlayerRepository.class),
-                history);
+                history, dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
     }
 
     List<String> scored() {

@@ -17,6 +17,7 @@ spec:
         app: {{ .Chart.Name }}
       annotations:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -30,14 +31,10 @@ spec:
         - containerPort: 8080
           name: http
         env:
-        - name: REDIS_HOST
-          value: {{ .Chart.Name }}-redis
-        - name: PPPP_DATA_DIR
-          value: /data
         - name: JAVA_TOOL_OPTIONS
           value: {{ .Values.javaOpts | quote }}
-        - name: PPPP_ADMINS
-          value: {{ .Values.application.admins | quote }}
+        - name: SPRING_CONFIG_ADDITIONAL_LOCATION
+          value: file:/config/
         envFrom:
         - secretRef:
             name: {{ .Chart.Name }}
@@ -45,6 +42,9 @@ spec:
         - name: data
           mountPath: /data
           subPath: data
+        - name: config
+          mountPath: /config
+          readOnly: true
         startupProbe:
           httpGet:
             path: /actuator/health
@@ -64,6 +64,9 @@ spec:
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
       volumes:
+      - name: config
+        configMap:
+          name: {{ .Chart.Name }}-config
       - name: data
         persistentVolumeClaim:
           claimName: {{ .Values.persistence.existingClaim }}

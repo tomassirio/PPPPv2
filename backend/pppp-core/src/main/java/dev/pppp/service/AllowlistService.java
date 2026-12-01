@@ -27,8 +27,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class AllowlistService {
-    /** ponytail: hard cap on pending requests, so strangers can't fill Redis; raise it if a real crowd shows up. */
-    static final int MAX_REQUESTS = 200;
 
     private final AllowlistRepository repo;
     private final AccessRequestRepository requests;
@@ -97,18 +95,15 @@ public class AllowlistService {
         return "@" + id.split("@")[0];
     }
 
-    /** The longest nickname. */
-    public static final int NICKNAME_MAX = 24;
-
     /**
      * Sets the name the player is shown as: trimmed, inner spaces collapsed, control characters dropped; blank goes
      * back to their Google name. Tells every browser (NAMES_CHANGED {user, name}). IllegalArgumentException when
-     * longer than NICKNAME_MAX.
+     * longer than pppp.people.nickname-max.
      */
     public String setNickname(String id, String nickname) {
         String n = nickname == null ? "" : nickname.replaceAll("\\p{Cntrl}", "").strip().replaceAll("\\s+", " ");
-        if (n.codePointCount(0, n.length()) > NICKNAME_MAX) {
-            throw new IllegalArgumentException("A nickname is at most " + NICKNAME_MAX + " characters");
+        if (n.codePointCount(0, n.length()) > props.people().nicknameMax()) {
+            throw new IllegalArgumentException("A nickname is at most " + props.people().nicknameMax() + " characters");
         }
         if (n.isEmpty()) repo.removeNickname(id);
         else repo.saveNickname(id, n);
@@ -156,7 +151,7 @@ public class AllowlistService {
         String id = normalize(email);
         if (requests.isRejected(id)) return false;
         boolean known = requests.exists(id);
-        if (!known && requests.count() >= MAX_REQUESTS) return false;
+        if (!known && requests.count() >= props.people().accessRequests()) return false;
         requests.save(new AccessRequest(id, name, picture != null && picture.startsWith("https://") ? picture : null,
                 System.currentTimeMillis()));
         if (!known) requestsChanged();

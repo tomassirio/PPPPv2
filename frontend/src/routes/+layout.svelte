@@ -2,9 +2,11 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
 	import PrayerAlerts from '#lib/components/admin/PrayerAlerts.svelte';
+	import { loadConfig } from '#lib/config.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+	loadConfig();
 </script>
 
 <svelte:head>

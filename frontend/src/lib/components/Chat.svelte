@@ -9,6 +9,7 @@
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError } from '../api';
 	import { on } from '../events';
+	import { config } from '#lib/config.svelte.ts';
 	import { session, isAdmin } from '../session.svelte';
 	import {
 		merge,
@@ -24,7 +25,7 @@
 	let { onminimize }: { onminimize?: () => void } = $props();
 
 	const PAGE = 50;
-	const MAX = 300;
+	const MAX = $derived(config.chatMaxLength);
 
 	let messages = $state<ChatMessage[]>([]);
 	let hasMore = $state(true);

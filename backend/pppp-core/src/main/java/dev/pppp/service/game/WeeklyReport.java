@@ -1,5 +1,6 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.model.Bloodstain;
 import dev.pppp.model.ScoreEvent;
 import dev.pppp.repository.BloodstainRepository;
@@ -7,6 +8,7 @@ import dev.pppp.repository.ProgressRepository;
 import dev.pppp.repository.StatsRepository;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
@@ -24,7 +26,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class WeeklyReport {
-    static final ZoneId AMSTERDAM = ZoneId.of("Europe/Amsterdam");
 
     public record Top(String user, int points, int caught, int badges, int achievements) {}
 
@@ -40,7 +41,13 @@ public class WeeklyReport {
     private final StatsRepository stats;
     private final BloodstainRepository stains;
 
-    public WeeklyReport(ProgressRepository repo, StatsRepository stats, BloodstainRepository stains) {
+    /** pppp.weekly: the snapshot is Sunday at this time in this zone. */
+    private final ZoneId zone;
+    private final LocalTime at;
+
+    public WeeklyReport(ProgressRepository repo, StatsRepository stats, BloodstainRepository stains, PpppProperties props) {
+        this.zone = props.weekly().zone();
+        this.at = props.weekly().at();
         this.repo = repo;
         this.stats = stats;
         this.stains = stains;
@@ -49,7 +56,7 @@ public class WeeklyReport {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     public Report report() {
-        LocalDate sunday = lastSunday(java.time.ZonedDateTime.now(AMSTERDAM));
+        LocalDate sunday = lastSunday(java.time.ZonedDateTime.now(zone), at);
         String kept = stats.weekly(sunday);
         try {
             if (kept != null) return JSON.readValue(kept, Report.class);
@@ -61,16 +68,16 @@ public class WeeklyReport {
         }
     }
 
-    /** The Sunday whose 10:00 is the latest one at or before now. */
-    static LocalDate lastSunday(java.time.ZonedDateTime now) {
+    /** The Sunday whose {@code at} (in now's zone) is the latest one at or before now. */
+    static LocalDate lastSunday(java.time.ZonedDateTime now, LocalTime at) {
         LocalDate sunday = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
-        return now.isBefore(sunday.atTime(10, 0).atZone(AMSTERDAM)) ? sunday.minusWeeks(1) : sunday;
+        return now.isBefore(sunday.atTime(at).atZone(now.getZone())) ? sunday.minusWeeks(1) : sunday;
     }
 
     private Report report(LocalDate sunday) {
         LocalDate monday = sunday.minusDays(6);
-        long to = sunday.atTime(10, 0).atZone(AMSTERDAM).toInstant().toEpochMilli(),
-                from = monday.atStartOfDay(AMSTERDAM).toInstant().toEpochMilli();
+        long to = sunday.atTime(at).atZone(zone).toInstant().toEpochMilli(),
+                from = monday.atStartOfDay(zone).toInstant().toEpochMilli();
         // ponytail: scans the whole stream (capped at ~10,000) once a week; a late first request may miss old events.
         List<ScoreEvent> week = repo.oldestFirst().stream().filter(e -> e.at() >= from && e.at() < to).toList();
         int players = stats.active(monday.datesUntil(sunday.plusDays(1)).toList()).size(); // UTC days, near enough

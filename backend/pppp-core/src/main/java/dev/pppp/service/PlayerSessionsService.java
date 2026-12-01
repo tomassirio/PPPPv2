@@ -73,7 +73,7 @@ public class PlayerSessionsService {
         if (consoles.running().contains(userId) && !consoles.close(userId))
             throw new IllegalStateException("Could not close their Game Boy: its state could not be saved, or they just came back");
         // ponytail: a player opening /play between the close and the copy boots the old files; reopen fixes it.
-        if (!files.restore(userId, game, stamp, PlayerConsoles.HISTORY)) throw new NotFoundException("No such copy: " + stamp);
+        if (!files.restore(userId, game, stamp, consoles.history())) throw new NotFoundException("No such copy: " + stamp);
         chat.postAdmin(adminId + " restored the Game Boy of " + userId + " to " + stamp + " UTC");
     }
 
