@@ -2,6 +2,7 @@ package dev.pppp.realtime;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.pppp.exception.ConsolesFullException;
 import dev.pppp.model.LinkState.SessionEvent;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.UserRevokedEvent;
@@ -39,6 +40,8 @@ import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
     /** Closing code for a player who has not picked a game yet. */
     static final CloseStatus NO_GAME = new CloseStatus(4409, "Pick a game first");
+    /** pppp.consoles.max are running: the page says so and keeps trying. */
+    static final CloseStatus FULL = new CloseStatus(4429, "All Game Boys are in use");
     /** Closing code when the console stopped under an open tab (nobody touched it, an admin closed it or reset the
      * run; PlayerConsoles.onAway): the page says so and waits for Continue instead of reconnecting. */
     static final CloseStatus AWAY = new CloseStatus(4408, "Paused while you were away");
@@ -107,6 +110,9 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
         });
         try {
             consoles.open(userId);
+        } catch (ConsolesFullException e) {
+            close(session, FULL);
+            return;
         } catch (RuntimeException e) { // no game picked, or its ROM is gone
             close(session, NO_GAME);
             return;

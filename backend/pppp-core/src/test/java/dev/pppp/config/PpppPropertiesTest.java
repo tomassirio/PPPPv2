@@ -20,6 +20,8 @@ class PpppPropertiesTest {
         var p = PpppProperties.defaults(List.of(), null);
         assertThat(p.consoles().inactivity()).isEqualTo(Duration.ofHours(1));
         assertThat(p.consoles().history()).isEqualTo(36);
+        assertThat(p.consoles().max()).isZero();
+        assertThat(p.people().access()).isEqualTo(PpppProperties.Access.REQUESTS);
         assertThat(p.link().challengeTtl()).isEqualTo(Duration.ofSeconds(60));
         assertThat(p.chat().reactionEvery()).isEqualTo(Duration.ofMillis(250));
         assertThat(p.weekly().zone()).isEqualTo(ZoneId.of("Europe/Amsterdam"));
