@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
 	import PrayerAlerts from '#lib/components/admin/PrayerAlerts.svelte';
@@ -20,4 +21,4 @@
 </svelte:head>
 
 {@render children()}
-<PrayerAlerts />
+{#if feature('prayers')}<PrayerAlerts />{/if}

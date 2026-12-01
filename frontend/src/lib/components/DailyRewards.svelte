@@ -2,6 +2,7 @@
      and the whole 90-day calendar folded under it. Opens by itself the first time each day (lib/daily.svelte.ts:
      maybeShow), when a day counts while they play (DAY_PLAYED), or from Your run's "Day N" button. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import { on } from '#lib/events.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { daily, weekly, giftArt, grantShort, loadDays, maybeShow, rewardText, type Grant, type Reward } from '#lib/daily.svelte.ts';
@@ -131,14 +132,14 @@
 				</section>
 			{/if}
 
-			<button
+			{#if feature('weekly-report')}<button
 				type="button"
 				class="weekly"
 				onclick={() => {
 					dialog?.close();
 					weekly.open = true;
 				}}><span aria-hidden="true">🏆</span> This week's report: Pibs of the week, blackouts and more <span aria-hidden="true">→</span></button
-			>
+			>{/if}
 
 			<button type="button" class="more" aria-expanded={all} onclick={() => (all = !all)}>{all ? 'Hide' : 'Show'} the whole calendar</button>
 			{#if all}

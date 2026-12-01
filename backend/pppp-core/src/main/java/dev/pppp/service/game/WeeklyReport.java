@@ -10,6 +10,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -56,7 +57,7 @@ public class WeeklyReport {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     public Report report() {
-        LocalDate sunday = lastSunday(java.time.ZonedDateTime.now(zone), at);
+        LocalDate sunday = lastSunday(ZonedDateTime.now(zone), at);
         String kept = stats.weekly(sunday);
         try {
             if (kept != null) return JSON.readValue(kept, Report.class);
@@ -69,7 +70,7 @@ public class WeeklyReport {
     }
 
     /** The Sunday whose {@code at} (in now's zone) is the latest one at or before now. */
-    static LocalDate lastSunday(java.time.ZonedDateTime now, LocalTime at) {
+    static LocalDate lastSunday(ZonedDateTime now, LocalTime at) {
         LocalDate sunday = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         return now.isBefore(sunday.atTime(at).atZone(now.getZone())) ? sunday.minusWeeks(1) : sunday;
     }

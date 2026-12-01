@@ -1,5 +1,6 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
 import dev.pppp.config.PpppProperties;
 
 import dev.pppp.exception.NotFoundException;
@@ -40,6 +41,7 @@ public class Bloodstains {
     /** pppp.retention.bloodstains / bloodstains-per-player. */
     private final Duration keep;
     private final int perPlayer;
+    private final PpppProperties.Features features;
     private static final int LOSE = 1, RESULT = 0x3F, CLASS_NAME = 13, STEP = 16, SCREEN_W = 160, SCREEN_H = 144;
 
     /**
@@ -85,6 +87,7 @@ public class Bloodstains {
     public Bloodstains(PlayerConsoles consoles, PokecenterDig dig, Ghosts ghosts, BloodstainRepository repo,
                        Replays replays, ApplicationEventPublisher events, PpppProperties props) {
         this.keep = props.retention().bloodstains();
+        this.features = props.features();
         this.perPlayer = props.retention().bloodstainsPerPlayer();
         this.events = events;
         this.replays = replays;
@@ -96,6 +99,7 @@ public class Bloodstains {
 
     @Scheduled(fixedDelay = 500)
     public void watch() {
+        if (!features.on(Feature.BLOODSTAINS)) return;
         Set<String> running = consoles.running();
         fights.keySet().retainAll(running);
         replays.retain(running);
@@ -170,6 +174,7 @@ public class Bloodstains {
 
     /** The stains in view on the player's screen this frame (none in a menu, a battle, a link room). */
     public List<Shown> visible(String userId) {
+        if (!features.on(Feature.BLOODSTAINS)) return List.of();
         Ghosts.Where w = ghosts.where(userId);
         if (w == null) return List.of();
         load();

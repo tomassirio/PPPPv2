@@ -56,6 +56,8 @@ data:
       progress:
         battery-every: {{ .Values.application.progress.batteryEvery | quote }}
         battery-every-in-tower: {{ .Values.application.progress.batteryEveryInTower | quote }}
+      features:
+        disabled: {{ .Values.application.features.disabled | toJson }}
       retention:
         bloodstains: {{ .Values.application.retention.bloodstains | quote }}
         bloodstains-per-player: {{ .Values.application.retention.bloodstainsPerPlayer }}

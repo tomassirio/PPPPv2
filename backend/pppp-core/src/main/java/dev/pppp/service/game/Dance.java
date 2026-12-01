@@ -1,5 +1,8 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.emulator.Bus;
 import dev.pppp.service.PlayerConsoles;
 import java.util.Set;
@@ -27,13 +30,17 @@ public class Dance {
     private final PokecenterDig dig;
     private final Set<String> dancing = ConcurrentHashMap.newKeySet();
 
-    public Dance(PlayerConsoles consoles, PokecenterDig dig) {
+    private final PpppProperties.Features features;
+
+    public Dance(PlayerConsoles consoles, PokecenterDig dig, PpppProperties props) {
+        this.features = props.features();
         this.consoles = consoles;
         this.dig = dig;
     }
 
     /** IllegalStateException (409) when their Game Boy is off, the game has no dance, or they are not free to. */
     public void dance(String userId) {
+        features.require(Feature.DANCE);
         if (!consoles.running().contains(userId)) throw new IllegalStateException("Your Game Boy is off");
         PokecenterDig.Game game = dig.game(userId);
         if (game == null) throw new IllegalStateException("Dancing needs Gold, Silver or Crystal");

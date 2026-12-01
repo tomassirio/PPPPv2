@@ -2,6 +2,7 @@ package dev.pppp.repository;
 
 import dev.pppp.config.PpppProperties;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ public class StatsRepository {
     static final String STATS = "pibs:stats";
     private static final String ACTIVE = "pibs:active:";
     /** pppp.retention.active-days and weekly-reports. */
-    private final java.time.Duration keepActive, keepWeekly;
+    private final Duration keepActive, keepWeekly;
 
     private final StringRedisTemplate redis;
 

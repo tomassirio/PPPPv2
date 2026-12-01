@@ -1,5 +1,8 @@
 package dev.pppp.controller;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.exception.ForbiddenException;
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.realtime.GodMessages;
@@ -30,19 +33,20 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class ChatCommandController {
-    public record Command(String usage, String about, boolean admin) {}
+    /** feature: the one it needs (null: none), hidden from the list while that is switched off. */
+    public record Command(String usage, String about, boolean admin, Feature feature) {}
     public record Run(String text) {}
     /** reply: a line only the caller sees (null: nothing to say). */
     public record Reply(String reply) {}
 
     static final List<Command> COMMANDS = List.of(
-            new Command("/dance", "Your trainer spins in place", false),
-            new Command("/pray <text>", "Pray to god. God may answer", false),
-            new Command("/help", "These commands", false),
-            new Command("/god @name <text>", "A god message on their screen", true),
-            new Command("/gift @name|everyone <gift> [n]", "A Mystery Gift (ids as in the gift picker)", true),
-            new Command("/mute @name [10m|1h|1d]", "Mute them in chat (1 hour unless you say); /unmute @name", true),
-            new Command("/announce <text>", "A highlighted line everyone sees", true));
+            new Command("/dance", "Your trainer spins in place", false, Feature.DANCE),
+            new Command("/pray <text>", "Pray to god. God may answer", false, Feature.PRAYERS),
+            new Command("/help", "These commands", false, null),
+            new Command("/god @name <text>", "A god message on their screen", true, Feature.GOD_MESSAGES),
+            new Command("/gift @name|everyone <gift> [n]", "A Mystery Gift (ids as in the gift picker)", true, Feature.MYSTERY_GIFTS),
+            new Command("/mute @name [10m|1h|1d]", "Mute them in chat (1 hour unless you say); /unmute @name", true, null),
+            new Command("/announce <text>", "A highlighted line everyone sees", true, null));
 
     private static final Set<String> ADMIN_ONLY = Set.of("god", "gift", "mute", "unmute", "announce");
     private static final Pattern DURATION = Pattern.compile("(\\d{1,6})([mhd]?)", Pattern.CASE_INSENSITIVE);
@@ -53,9 +57,11 @@ public class ChatCommandController {
     private final ProgressTracker tracker;
     private final MysteryGifts gifts;
     private final AllowlistService people;
+    private final PpppProperties.Features features;
 
     public ChatCommandController(ChatService chat, GodMessages god, Dance dance, ProgressTracker tracker,
-                                 MysteryGifts gifts, AllowlistService people) {
+                                 MysteryGifts gifts, AllowlistService people, PpppProperties props) {
+        this.features = props.features();
         this.chat = chat;
         this.god = god;
         this.dance = dance;
@@ -68,7 +74,7 @@ public class ChatCommandController {
     @GetMapping("/api/v1/chat/commands")
     public List<Command> list(Authentication auth) {
         boolean admin = CurrentUser.isAdmin(auth);
-        return COMMANDS.stream().filter(c -> admin || !c.admin()).toList();
+        return COMMANDS.stream().filter(c -> (admin || !c.admin()) && (c.feature() == null || features.on(c.feature()))).toList();
     }
 
     /** 400 for an unknown command or a bad argument, 403 for an admin command, 404 for nobody by that @name. */

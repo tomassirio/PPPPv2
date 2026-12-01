@@ -1,5 +1,8 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.emulator.Bus;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.repository.PlayerRepository;
@@ -115,7 +118,11 @@ public class AaaaCalls {
     private final CartridgeService cartridges;
     private final Map<String, Optional<Built>> built = new ConcurrentHashMap<>(); // by cartridge id
 
-    public AaaaCalls(PlayerConsoles consoles, PlayerRepository players, PokecenterDig dig, CartridgeService cartridges) {
+    private final PpppProperties.Features features;
+
+    public AaaaCalls(PlayerConsoles consoles, PlayerRepository players, PokecenterDig dig, CartridgeService cartridges,
+                     PpppProperties props) {
+        this.features = props.features();
         this.consoles = consoles;
         this.players = players;
         this.dig = dig;
@@ -125,13 +132,14 @@ public class AaaaCalls {
 
     @EventListener
     public void onAchievement(LiveEvent event) {
-        if (!"ACHIEVEMENT_UNLOCKED".equals(event.type()) || !(event.payload() instanceof Map<?, ?> m)) return;
+        if (!features.on(Feature.AAAA) || !"ACHIEVEMENT_UNLOCKED".equals(event.type()) || !(event.payload() instanceof Map<?, ?> m)) return;
         String call = ACHIEVEMENTS.get(m.get("id"));
         if (call != null) queue((String) m.get("user"), call);
     }
 
     /** A battle ended (see {@link #battles}): AAAA laughs at a loss to him, until he is beaten. */
     void battle(String userId, String outcome) {
+        if (!features.on(Feature.AAAA)) return;
         if ("lost".equals(outcome) && players.aaaaCalls(userId).containsKey("beaten")) return;
         queue(userId, outcome);
     }
@@ -155,6 +163,7 @@ public class AaaaCalls {
     /** Every 5 s: each awake Gen 2 console with a call waiting, free in the overworld, rings with the oldest. */
     @Scheduled(fixedDelay = 5_000)
     public void deliver() {
+        if (!features.on(Feature.AAAA)) return;
         for (String id : consoles.running()) {
             if (!consoles.isAwake(id) || consoles.linkedWith(id) != null) continue;
             Map<String, String> calls = players.aaaaCalls(id);

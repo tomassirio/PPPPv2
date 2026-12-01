@@ -1,5 +1,6 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
 import dev.pppp.config.PpppProperties;
 import dev.pppp.service.PlayerConsoles;
 import java.awt.image.BufferedImage;
@@ -41,6 +42,8 @@ public class Replays {
     private static final int STEP = 2, MAX_HOLD = 30, W = 160, H = 144;
     /** The clip's length (pppp.retention.replay), in ms and in 1/30 s. */
     private final int clipMs, clip;
+    /** Replays are only kept for bloodstains. */
+    private final PpppProperties.Features features;
 
     /** One picture: palette indexes, its colours (RGB), and how long it stays on screen in 1/30 s. */
     record Shot(byte[] index, int[] palette, int ticks) {}
@@ -60,11 +63,13 @@ public class Replays {
         this.dir = props.dataDir().resolve("replays");
         this.clipMs = (int) props.retention().replay().toMillis();
         this.clip = clipMs * 30 / 1000;
+        this.features = props.features();
         consoles.onFrame(this::frame);
     }
 
     /** On the emulator thread: keeps every second picture, or makes the last one last longer when nothing changed. */
     void frame(String userId, int[] pixels) {
+        if (!features.on(Feature.BLOODSTAINS)) return;
         Buffer b = buffers.computeIfAbsent(userId, k -> new Buffer());
         synchronized (b) {
             if (b.frames++ % STEP != 0) return;

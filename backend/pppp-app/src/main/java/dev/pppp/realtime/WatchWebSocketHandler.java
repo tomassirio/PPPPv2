@@ -1,5 +1,8 @@
 package dev.pppp.realtime;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.model.LinkState.SessionEvent;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.UserRevokedEvent;
@@ -52,7 +55,11 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
     private final Map<String, Watched> watched = new ConcurrentHashMap<>();
     private final PlayerConsoles consoles;
 
-    WatchWebSocketHandler(PlayerConsoles consoles, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json) {
+    private final PpppProperties.Features features;
+
+    WatchWebSocketHandler(PlayerConsoles consoles, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
+                          PpppProperties props) {
+        this.features = props.features();
         this.consoles = consoles;
         consoles.onFrame((userId, pixels) -> {
             Watched w = watched.get(userId);
@@ -88,6 +95,10 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
     public synchronized void afterConnectionEstablished(WebSocketSession session) {
         String target = target(session);
         if (target == null) {
+            ScreenWebSocketHandler.close(session, NOT_LINKED);
+            return;
+        }
+        if (!admin(session) && !features.on(Feature.SPECTATING)) { // admins can always watch
             ScreenWebSocketHandler.close(session, NOT_LINKED);
             return;
         }

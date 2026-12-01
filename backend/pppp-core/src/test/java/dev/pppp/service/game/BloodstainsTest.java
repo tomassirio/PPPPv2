@@ -7,10 +7,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.repository.BloodstainRepository;
 import dev.pppp.service.PlayerConsoles;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -23,7 +25,7 @@ class BloodstainsTest {
     final int[] ram = new int[0x10000];
     final PlayerConsoles consoles = mock(PlayerConsoles.class);
     final Ghosts ghosts = mock(Ghosts.class);
-    final java.util.List<Object> published = new java.util.ArrayList<>();
+    final List<Object> published = new ArrayList<>();
     final org.springframework.context.ApplicationEventPublisher events = published::add;
     Bloodstains stains;
 
@@ -41,7 +43,7 @@ class BloodstainsTest {
         });
         BloodstainRepository repo = mock(BloodstainRepository.class);
         when(repo.all()).thenReturn(List.of());
-        stains = new Bloodstains(consoles, dig, ghosts, repo, mock(Replays.class), events, dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
+        stains = new Bloodstains(consoles, dig, ghosts, repo, mock(Replays.class), events, PpppProperties.defaults(List.of(), null));
         when(ghosts.lastStood("a")).thenReturn(new Ghosts.Where("ROUTE_34", 10 * 16, 7 * 16));
     }
 

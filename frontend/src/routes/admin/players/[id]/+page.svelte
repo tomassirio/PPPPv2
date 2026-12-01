@@ -2,6 +2,7 @@
      running console; a powered-off screen otherwise), its state, last action, when it shuts down, the game save
      (downloadable) and resume point, and Close. Their stats from the profile (GET /players/{id}/profile), and Reset. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -239,7 +240,7 @@
 			</div>
 			<div class="actions">
 				<a class="tool" href="/pib/{encodeURIComponent(id)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>Profile</a>
-				<button type="button" class="tool" onclick={() => giftDialog?.showModal()}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg>Gift</button>
+				{#if feature('mystery-gifts')}<button type="button" class="tool" onclick={() => giftDialog?.showModal()}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg>Gift</button>{/if}
 				{#if gb?.save}<a class="tool" href="/api/v1/admin/sessions/{encodeURIComponent(id)}/save" download><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>Download save</a>{/if}
 				{#if gb && gb.state !== 'CLOSED'}<button type="button" class="tool" onclick={closeGb}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0" /></svg>Close Game Boy</button>{/if}
 				<details class="more" bind:this={more}>
@@ -280,7 +281,7 @@
 				{/if}
 			</div>
 			<div class="side">
-				<section class="panel god" aria-labelledby="god-h">
+				{#if feature('god-messages')}<section class="panel god" aria-labelledby="god-h">
 					<h2 id="god-h" class="pixel">God message</h2>
 					{#if prayers.length}
 						<ul class="prayers" aria-label="{nameOf(id)}'s prayers">
@@ -317,10 +318,10 @@
 							<button class="send" disabled={!godText.trim() || !isOnline}>Send from above</button>
 						</div>
 					</form>
-				</section>
+				</section>{/if}
 				<section class="panel card">
 					<div class="tablist" role="tablist" aria-label="About {nameOf(id)}">
-						{#each TABS as t (t.id)}
+						{#each TABS.filter((t) => t.id !== 'link' || feature('link-cable')) as t (t.id)}
 							<button type="button" role="tab" id="tab-{t.id}" aria-selected={tab === t.id} aria-controls="pane-{t.id}" onclick={() => (tab = t.id)}>{t.label}</button>
 						{/each}
 					</div>

@@ -7,6 +7,7 @@
      (POST /activity/reactions, FEED_REACTION; not on your own). A link battle is one entry, the winner's, told the
      same to everyone ("Ash beat Misty in a link battle", never "You"); older LINK_LOSS entries are left out. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import FeedIcon from '#lib/components/FeedIcon.svelte';
@@ -66,7 +67,7 @@
 	let reactions = $state<Record<string, Record<string, string[]>>>({});
 	let picking = $state<string | null>(null);
 	$effect(() => {
-		if (!full) return;
+		if (!full || !feature('feed-reactions')) return;
 		const load = () =>
 			api<Record<string, Record<string, string[]>>>('GET', '/activity/reactions?limit=100').then(
 				(r) => (reactions = r),
@@ -114,7 +115,7 @@
 							<a class="ach" href="/pib/{encodeURIComponent(e.user)}?ach={encodeURIComponent(e.detail)}">{e.detail}</a>{:else}{activityText(e, '', (u) => (u === me && e.type !== 'LINK_WIN' ? 'you' : nameOf(u))).trim()}{/if}
 						<span class="muted">· {ago(now - e.at)}</span></span
 					>
-					{#if full && (Object.keys(reactions[id] ?? {}).length || picking === id)}
+					{#if full && feature('feed-reactions') && (Object.keys(reactions[id] ?? {}).length || picking === id)}
 						<span class="faces" role="group" aria-label="Reactions">
 							{#each REACTIONS.filter((r) => reactions[id]?.[r.id]?.length) as r (r.id)}
 								{@const mine = reactions[id][r.id].includes(me ?? '')}
@@ -133,7 +134,7 @@
 				<span class="end">
 					{#if points}<span class="pts">+{points}</span>{/if}
 					{#if rarity === 'legendary'}<span class="sparkle" aria-hidden="true">✦</span>{/if}
-					{#if full && !own}
+					{#if full && !own && feature('feed-reactions')}
 						<button
 							type="button"
 							class="react"

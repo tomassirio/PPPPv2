@@ -1,5 +1,6 @@
 package dev.pppp.service;
 
+import dev.pppp.config.Feature;
 import dev.pppp.config.PpppProperties;
 import dev.pppp.emulator.Button;
 import dev.pppp.emulator.Bus;
@@ -101,6 +102,7 @@ public class PlayerConsoles {
         this.inactivity = props.consoles().inactivity();
         this.unwatched = props.consoles().unwatched();
         this.history = props.consoles().history();
+        this.features = props.features();
         this.snapshotEvery = props.consoles().snapshotEvery().toMillis();
         this.nextSnapshot = System.currentTimeMillis() + snapshotEvery;
         this.players = players;
@@ -154,6 +156,8 @@ public class PlayerConsoles {
 
     /** pppp.consoles.history: snapshots kept per player (36 five minutes apart: three hours back). */
     private final int history;
+    /** pppp.features: which ROM patches and frame hooks a console gets. */
+    private final PpppProperties.Features features;
     /** pppp.consoles.snapshot-every, in ms, and when the next snapshot is due (epoch ms). */
     private final long snapshotEvery;
     private volatile long nextSnapshot;
@@ -751,15 +755,21 @@ public class PlayerConsoles {
         if (game == null) throw new IllegalStateException("Pick a game first");
         EmulatorHost host = new EmulatorHost();
         V1Red red = new V1Red();
-        host.insert(game, cartridges.require(game), files.playerBatterySave(userId, game),
-                rom -> Intro.patch(PlayerPic.patch(PlayerSprites.patch(PokecenterDig.patch(Credits.patch(red.patch(
-                        AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId)))))), players.sprite(userId),
-                        players.spriteColor(userId)), players.sprite(userId))));
-        host.afterFrame(red::nicknames);
-        host.afterFrame(AaaaCalls.battles(outcome -> battleListeners.forEach(l -> l.accept(userId, outcome))));
+        boolean aaaa = features.on(Feature.AAAA), intro = features.on(Feature.INTRO);
+        host.insert(game, cartridges.require(game), files.playerBatterySave(userId, game), rom -> {
+            if (aaaa) rom = red.patch(AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId))));
+            if (features.on(Feature.CREDITS)) rom = Credits.patch(rom);
+            rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS));
+            rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
+            return intro ? Intro.patch(rom) : rom;
+        });
+        if (aaaa) {
+            host.afterFrame(red::nicknames);
+            host.afterFrame(AaaaCalls.battles(outcome -> battleListeners.forEach(l -> l.accept(userId, outcome))));
+        }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
         // Crystal's "Apache Helicopter": a boy to the game, walking as the Sailor (rebuilt off the emulator's thread).
-        host.afterFrame(Intro.helicopter(() -> Thread.ofVirtual().start(() -> {
+        if (intro) host.afterFrame(Intro.helicopter(() -> Thread.ofVirtual().start(() -> {
             try {
                 pickSprite(userId, "SAILOR");
             } catch (RuntimeException e) {

@@ -1,5 +1,6 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
 import dev.pppp.config.PpppProperties;
 
 import dev.pppp.model.Note;
@@ -35,6 +36,7 @@ public class NoteService {
             "patience", "running away", "grinding", "fishing", "a trade", "a link battle", "Mt. Silver", "AAAA",
             "friendship", "despair", "victory", "good luck");
     final int perPlayer;
+    private final PpppProperties.Features features;
     private static final int STEP = 16, SCREEN_W = 160, SCREEN_H = 144;
 
     /** The composer's lists: phrases ("____" is the word) and the words by category. */
@@ -53,6 +55,7 @@ public class NoteService {
 
     public NoteService(NoteRepository repo, Ghosts ghosts, CartridgeService cartridges, PpppProperties props) {
         this.perPlayer = props.retention().notesPerPlayer();
+        this.features = props.features();
         this.repo = repo;
         this.ghosts = ghosts;
         this.cartridges = cartridges;
@@ -135,6 +138,7 @@ public class NoteService {
 
     /** The notes in view on the player's screen this frame (none in a menu, a battle, a link room). */
     public List<Shown> visible(String userId) {
+        if (!features.on(Feature.NOTES)) return List.of();
         Ghosts.Where w = ghosts.where(userId);
         if (w == null) return List.of();
         load();

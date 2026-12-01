@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.Progress;
 import dev.pppp.model.ScoreEvent;
@@ -88,7 +89,7 @@ class ProgressTrackerTest {
 
     ProgressTracker tracker() {
         return new ProgressTracker(consoles, cartridges, repo, published::add, mock(dev.pppp.repository.PlayerRepository.class),
-                history, dev.pppp.config.PpppProperties.defaults(java.util.List.of(), null));
+                history, PpppProperties.defaults(List.of(), null));
     }
 
     List<String> scored() {

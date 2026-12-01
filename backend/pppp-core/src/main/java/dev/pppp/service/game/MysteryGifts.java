@@ -1,5 +1,8 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.emulator.Bus;
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.model.LiveEvent;
@@ -87,9 +90,11 @@ public class MysteryGifts {
     private final PokecenterDig dig;
     private final ChatService chat;
     private final ApplicationEventPublisher events;
+    private final PpppProperties.Features features;
 
     public MysteryGifts(GiftRepository gifts, PlayerConsoles consoles, PlayerRepository players, ProgressRepository progress,
-                        PokecenterDig dig, ChatService chat, ApplicationEventPublisher events) {
+                        PokecenterDig dig, ChatService chat, ApplicationEventPublisher events, PpppProperties props) {
+        this.features = props.features();
         this.gifts = gifts;
         this.consoles = consoles;
         this.players = players;
@@ -104,6 +109,7 @@ public class MysteryGifts {
      * (400) for a quantity outside 1..max; NotFoundException for an unknown gift or player. Returns how many got it.
      */
     public int send(String adminId, String giftId, int quantity, String to) {
+        features.require(Feature.MYSTERY_GIFTS);
         Gift gift = CATALOG.stream().filter(g -> g.id().equals(giftId)).findFirst()
                 .orElseThrow(() -> new NotFoundException("No such gift"));
         if (quantity < 1 || quantity > gift.max()) {

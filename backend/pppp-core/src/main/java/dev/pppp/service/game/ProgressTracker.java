@@ -6,6 +6,7 @@ import dev.pppp.exception.NotFoundException;
 import dev.pppp.model.Achievement;
 import dev.pppp.model.GameSummary;
 import dev.pppp.model.LiveEvent;
+import dev.pppp.repository.LinkHistoryRepository;
 import org.springframework.context.event.EventListener;
 import java.util.HashSet;
 import dev.pppp.model.LinkState;
@@ -94,11 +95,11 @@ public class ProgressTracker {
     private final Map<String, Long> sramReadAt = new ConcurrentHashMap<>(); // poll thread only
     private Set<String> online = Set.of(); // poll thread only
 
-    private final dev.pppp.repository.LinkHistoryRepository history;
+    private final LinkHistoryRepository history;
 
     public ProgressTracker(PlayerConsoles consoles, CartridgeService cartridges, ProgressRepository repo,
                            ApplicationEventPublisher events, dev.pppp.repository.PlayerRepository players,
-                           dev.pppp.repository.LinkHistoryRepository history, PpppProperties props) {
+                           LinkHistoryRepository history, PpppProperties props) {
         this.sramEvery = props.progress().batteryEvery().toMillis();
         this.sramEveryInTower = props.progress().batteryEveryInTower().toMillis();
         this.history = history;

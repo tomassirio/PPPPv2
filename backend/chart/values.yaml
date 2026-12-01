@@ -68,6 +68,12 @@ application:
   progress:
     batteryEvery: 60s     # battery save read back
     batteryEveryInTower: 5s
+  features:
+    # Switched off (404 on the backend, hidden in the browser); everything else is on. Any of: chat, prayers,
+    # god-messages, dance, waves, radar, notes, bloodstains, spectating, feed-reactions, link-cable, wonder-trade,
+    # daily-rewards, mystery-gifts, group-dex, weekly-report, konami, intro, credits, aaaa, short-texts.
+    # A misspelt one stops the backend starting. ROM patches (intro, credits, aaaa, short-texts) apply on the next boot.
+    disabled: []
   retention:
     bloodstains: 48h
     bloodstainsPerPlayer: 5

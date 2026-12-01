@@ -15,10 +15,22 @@ export type Config = {
 	nicknameMaxLength: number;
 	/** Where a day starts: daily rewards, Wonder Trade's one a day, the scoreboard's moves since today. */
 	daysZone: string;
+	/** Features switched off here (the backend's pppp.features.disabled). */
+	disabled: Feature[];
 };
 
+/** What an operator may switch off (backend Feature, kebab-case). */
+export type Feature =
+	| 'chat' | 'prayers' | 'god-messages' | 'dance' | 'waves' | 'radar' | 'notes' | 'bloodstains' | 'spectating'
+	| 'feed-reactions' | 'link-cable' | 'wonder-trade' | 'daily-rewards' | 'mystery-gifts' | 'group-dex'
+	| 'weekly-report' | 'konami' | 'intro' | 'credits' | 'aaaa' | 'short-texts';
+
+/** Whether a feature is on (everything is, unless the server says otherwise). */
+export const feature = (f: Feature) => !config.disabled.includes(f);
+
 export const config = $state<Config>({ challengeSeconds: 60, chatMaxLength: 300, weeklyZone: 'Europe/Amsterdam', weeklyAt: '10:00', nicknameMaxLength: 24,
-	daysZone: 'UTC'
+	daysZone: 'UTC',
+	disabled: []
 });
 
 export async function loadConfig(): Promise<void> {

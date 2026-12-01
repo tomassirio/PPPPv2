@@ -6,12 +6,13 @@
      page, comes after a divider. The drawer opens with the logo and the player's trainer card (game, rank, Trainer
      Score, link status), which leads to their profile; Sign out sits at its bottom. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import { page } from '$app/state';
 	import Presence from '#lib/components/Presence.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
 	import { link, watchLink } from '#lib/link.svelte.ts';
-	import { logout } from '#lib/session.svelte.ts';
+	import { isAdmin, logout } from '#lib/session.svelte.ts';
 	import { nameOf, needPicture, usernameOf } from '#lib/pictures.svelte.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import GradeChip from '#lib/components/GradeChip.svelte';
@@ -43,7 +44,12 @@
 	const rank = $derived(board.rows.findIndex((r) => r.userId === me.id));
 	const row = $derived(rank < 0 ? null : board.rows[rank]);
 	const version = $derived(row ? versionOf(row.game, board.names) : null);
-	const NAV = $derived([['/play', 'Play'], ['/scoreboard', 'Scoreboard'], ['/dex', 'Pokédex'], ['/watch', 'Live'], [mine, 'My profile']]);
+	const NAV = $derived(
+		([['/play', 'Play'], ['/scoreboard', 'Scoreboard'], ['/dex', 'Pokédex'], ['/watch', 'Live'], [mine, 'My profile']] as [string, string][]).filter(([href]) => shown(href))
+	);
+	// Pages and panels of switched-off features stay out of the menus (admins can still watch everyone).
+	const shown = (to: string) =>
+		(to !== '/dex' || feature('group-dex')) && (to !== '/watch' || feature('spectating') || isAdmin(me)) && (to !== 'chat' || feature('chat')) && (to !== 'link' || feature('link-cable'));
 	// The burger menu: a panel of /play, or a page. Icons are static SVG path data (24x24, stroked).
 	// panel: shown under the game screen (page: its full-screen page, lit while on it); href: a page of its own.
 	type Item = { label: string; d: string; panel?: string; page?: string; href?: string };
@@ -145,7 +151,7 @@
 			>
 			<span class="sr">, your profile</span>
 		</a>
-		{#each ITEMS as it, i (it.label)}
+		{#each ITEMS.filter((it) => shown(it.href ?? it.panel ?? '')) as it, i (it.label)}
 			{@const badge = it.panel ? badges[it.panel] : false}
 			{@const here = it.panel ? (onpanel ? panel === it.panel : current === it.page) : current === it.href}
 			{#if it.href && !ITEMS[i - 1]?.href}<hr />{/if}

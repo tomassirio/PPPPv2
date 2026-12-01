@@ -1,5 +1,8 @@
 package dev.pppp.service.game;
 
+import dev.pppp.config.Feature;
+import dev.pppp.config.PpppProperties;
+
 import dev.pppp.emulator.EmulatorHost;
 import dev.pppp.service.CartridgeService;
 import java.io.IOException;
@@ -83,8 +86,11 @@ public class Ghosts {
     /** The ghosts each player's last readable frame showed, for the frames whose RAM cannot be read. */
     private final Map<String, List<Drawn>> drawn = new ConcurrentHashMap<>();
 
-    public Ghosts(CartridgeService cartridges) {
+    private final PpppProperties.Features features;
+
+    public Ghosts(CartridgeService cartridges, PpppProperties props) {
         this.cartridges = cartridges;
+        this.features = props.features();
     }
 
     /**
@@ -157,6 +163,7 @@ public class Ghosts {
      * sprite's top left would be (off the edge). Empty whenever onScreen is (a menu, a battle, a link room).
      */
     public List<OnScreen> radar(String userId) {
+        if (!features.on(Feature.RADAR)) return List.of();
         Spot me = spots.get(userId);
         if (me == null || onScreen(userId).isEmpty()) return List.of();
         List<OnScreen> near = new ArrayList<>();

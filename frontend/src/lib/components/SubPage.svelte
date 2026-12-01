@@ -1,6 +1,7 @@
 <!-- The frame for pages besides /play (the scoreboard, Pib profiles): signs in (or back to /), the top bar, then the
      page's content. An incoming trade or battle offer pops up here too; once linked, it goes to /play. -->
 <script lang="ts">
+	import { feature } from '#lib/config.svelte.ts';
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import AppHeader from '#lib/components/AppHeader.svelte';
@@ -29,7 +30,7 @@
 {#if session.me}
 	<AppHeader me={session.me} />
 	<main>{@render children()}</main>
-	<LinkChallenge sheet floating />
+	{#if feature('link-cable')}<LinkChallenge sheet floating />{/if}
 {:else if failed}
 	<p class="error" role="alert">Couldn't load your session. The server may be restarting. <a href="/play">Try again</a></p>
 {/if}
