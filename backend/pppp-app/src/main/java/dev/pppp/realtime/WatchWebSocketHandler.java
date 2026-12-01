@@ -59,7 +59,7 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
 
     WatchWebSocketHandler(PlayerConsoles consoles, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
                           PpppProperties props) {
-        this.features = props.features();
+        this.features = props.flags();
         this.consoles = consoles;
         consoles.onFrame((userId, pixels) -> {
             Watched w = watched.get(userId);

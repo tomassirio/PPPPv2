@@ -424,8 +424,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   booting or waking one would pass it, /ws/screen closes 4429 and GameScreen says "All Game Boys are in use" and keeps
   retrying. `pppp.people.access`: who may sign in off the allowlist: `allowlist` (turned away), `requests` (default:
   an access request), `open` (`AllowlistService.letIn` adds them as a player).
-- Done: feature flags. `pppp.features.disabled` (values.yaml `application.features.disabled`, kebab-case `Feature`
-  names; empty by default: every feature stays on while the friends play; a misspelt one stops start-up). Off means:
+- Done: feature flags. `pppp.features.<kebab-case Feature>: true|false`, all 21 spelled out in the ConfigMap
+  (values.yaml `application.features.<camelCase>`, all true: every feature stays on while the friends play; one left
+  out is on; a misspelt name stops start-up). `PpppProperties.flags()` gives the `Features` (on, require, disabled). Off means:
   `FeatureGate` (pppp-app config) answers 404 for that feature's endpoints (one path table; only registered when
   something is off); services refuse what comes another way (`Features.require`: /dance, /god, /gift) or go quiet
   (radar, notes and stains in /ws/screen and /ws/watch come back empty, jobs return: Bloodstains, Replays, AaaaCalls,

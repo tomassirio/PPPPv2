@@ -3,7 +3,7 @@ package dev.pppp.config;
 import java.util.Locale;
 
 /**
- * What an operator may switch off (pppp.features.disabled, kebab-case: "wonder-trade"). Everything is on unless listed.
+ * What an operator may switch off (pppp.features.<kebab-case name>: false, e.g. wonder-trade). Everything left out is on.
  * The backend refuses a disabled feature's calls with 404 (FeatureGate, or the service itself) and stops its jobs;
  * the browser hides it (GET /api/v1/public/config "disabled"). ROM patches (intro, credits, aaaa, short-texts) take
  * effect when a console next boots.

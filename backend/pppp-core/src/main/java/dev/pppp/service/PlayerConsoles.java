@@ -104,7 +104,7 @@ public class PlayerConsoles {
         this.unwatched = props.consoles().unwatched();
         this.history = props.consoles().history();
         this.max = props.consoles().max();
-        this.features = props.features();
+        this.features = props.flags();
         this.snapshotEvery = props.consoles().snapshotEvery().toMillis();
         this.nextSnapshot = System.currentTimeMillis() + snapshotEvery;
         this.players = players;

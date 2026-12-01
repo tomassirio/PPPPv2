@@ -96,7 +96,7 @@ public class MysteryGifts {
 
     public MysteryGifts(GiftRepository gifts, PlayerConsoles consoles, PlayerRepository players, ProgressRepository progress,
                         PokecenterDig dig, ChatService chat, ApplicationEventPublisher events, PpppProperties props) {
-        this.features = props.features();
+        this.features = props.flags();
         this.remindEvery = props.gifts().waitingReminder().toMillis();
         this.gifts = gifts;
         this.consoles = consoles;

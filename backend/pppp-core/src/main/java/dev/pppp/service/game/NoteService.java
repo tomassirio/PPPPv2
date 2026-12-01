@@ -55,7 +55,7 @@ public class NoteService {
 
     public NoteService(NoteRepository repo, Ghosts ghosts, CartridgeService cartridges, PpppProperties props) {
         this.perPlayer = props.retention().notesPerPlayer();
-        this.features = props.features();
+        this.features = props.flags();
         this.repo = repo;
         this.ghosts = ghosts;
         this.cartridges = cartridges;

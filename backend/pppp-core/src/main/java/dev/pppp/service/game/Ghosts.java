@@ -90,7 +90,7 @@ public class Ghosts {
 
     public Ghosts(CartridgeService cartridges, PpppProperties props) {
         this.cartridges = cartridges;
-        this.features = props.features();
+        this.features = props.flags();
     }
 
     /**

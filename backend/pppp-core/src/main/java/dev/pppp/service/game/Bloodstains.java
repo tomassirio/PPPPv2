@@ -87,7 +87,7 @@ public class Bloodstains {
     public Bloodstains(PlayerConsoles consoles, PokecenterDig dig, Ghosts ghosts, BloodstainRepository repo,
                        Replays replays, ApplicationEventPublisher events, PpppProperties props) {
         this.keep = props.retention().bloodstains();
-        this.features = props.features();
+        this.features = props.flags();
         this.perPlayer = props.retention().bloodstainsPerPlayer();
         this.events = events;
         this.replays = replays;

@@ -20,7 +20,7 @@ public class GodMessages {
     private final PpppProperties.Features features;
 
     public GodMessages(EventPublisher events, ChatService chat, PpppProperties props) {
-        this.features = props.features();
+        this.features = props.flags();
         this.events = events;
         this.chat = chat;
     }

@@ -63,7 +63,7 @@ public class Replays {
         this.dir = props.dataDir().resolve("replays");
         this.clipMs = (int) props.retention().replay().toMillis();
         this.clip = clipMs * 30 / 1000;
-        this.features = props.features();
+        this.features = props.flags();
         consoles.onFrame(this::frame);
     }
 

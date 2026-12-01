@@ -42,10 +42,11 @@ class PpppPropertiesTest {
     }
 
     @Test
-    void everyFeatureIsOnUnlessListed() {
-        assertThat(PpppProperties.defaults(List.of(), null).features().disabled()).isEmpty();
-        var source = new MapConfigurationPropertySource(Map.of("pppp.features.disabled", "wonder-trade, aaaa"));
-        var f = new Binder(source).bindOrCreate("pppp", PpppProperties.class).features();
+    void everyFeatureIsOnUnlessSwitchedOff() {
+        assertThat(PpppProperties.defaults(List.of(), null).flags().disabled()).isEmpty();
+        var source = new MapConfigurationPropertySource(Map.of("pppp.features.wonder-trade", "false",
+                "pppp.features.aaaa", "false", "pppp.features.chat", "true"));
+        var f = new Binder(source).bindOrCreate("pppp", PpppProperties.class).flags();
         assertThat(f.disabled()).containsExactlyInAnyOrder(Feature.WONDER_TRADE, Feature.AAAA);
         assertThat(f.on(Feature.CHAT)).isTrue();
         assertThatThrownBy(() -> f.require(Feature.AAAA)).isInstanceOf(NotFoundException.class);
@@ -53,7 +54,7 @@ class PpppPropertiesTest {
 
     @Test
     void aMistypedFeatureStopsStartUp() {
-        var source = new MapConfigurationPropertySource(Map.of("pppp.features.disabled", "wondertrades"));
+        var source = new MapConfigurationPropertySource(Map.of("pppp.features.wondertrades", "false"));
         assertThatThrownBy(() -> new Binder(source).bindOrCreate("pppp", PpppProperties.class))
                 .isInstanceOf(BindException.class);
     }

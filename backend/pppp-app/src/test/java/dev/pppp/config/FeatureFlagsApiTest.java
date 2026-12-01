@@ -19,7 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Switched-off features answer 404 and are listed for the browser; everything else carries on. */
-@SpringBootTest(properties = "pppp.features.disabled=wonder-trade,weekly-report,konami,dance")
+@SpringBootTest(properties = {"pppp.features.wonder-trade=false", "pppp.features.weekly-report=false",
+        "pppp.features.konami=false", "pppp.features.dance=false", "pppp.features.chat=true"})
 @DirtiesContext
 @AutoConfigureMockMvc
 @Import(TestRedis.class)
