@@ -299,9 +299,10 @@ button {
 	--tier-edge: linear-gradient(135deg, #b8860b, #f7d774 45%, #d9a520 60%, #fff0b3);
 	box-shadow: 0 2px 10px -4px rgb(247 200 80 / 0.55);
 }
+/* S (box legends): phoenix colours, red through orange into gold, so it never reads as A's plain gold. */
 .tier-card.tier-S {
-	--tier-edge: linear-gradient(135deg, #b8860b, #f7d774 30%, #fff6c9 50%, #f7d774 70%, #b8860b);
-	box-shadow: 0 0 0 1px rgb(247 200 80 / 0.25), 0 4px 18px -4px rgb(247 200 80 / 0.7);
+	--tier-edge: linear-gradient(135deg, #9e1c12, #e0452a 30%, #f7a531 55%, #ffe08a 75%, #c8281e);
+	box-shadow: 0 0 0 1px rgb(224 69 42 / 0.3), 0 4px 20px -4px rgb(240 100 40 / 0.75);
 }
 .tier-card.tier-M {
 	--tier-edge: conic-gradient(from var(--tier-turn), #ff6fb5, #ffd36f, #7dffb0, #6fd8ff, #b58cff, #ff6fb5);
@@ -332,6 +333,16 @@ button {
 	box-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
 	pointer-events: none;
 }
+/* This one's quality stars after the letter ("A ★★☆"): the stars' own font, centred on the letter's line. */
+.tier-tag .tstars {
+	display: inline-flex;
+	align-items: center;
+	height: 100%;
+	margin-left: 3px;
+	font: 400 9px / 1 var(--body-font);
+	letter-spacing: 0;
+	transform: translateY(-0.5px);
+}
 .tier-tag.tier-F {
 	color: var(--muted);
 	background: var(--sunk);
@@ -353,8 +364,10 @@ button {
 	background: linear-gradient(135deg, #d9a520, #fff0b3);
 }
 .tier-tag.tier-S {
-	background: linear-gradient(135deg, #f7d774, #fff6c9 50%, #e0a923);
-	box-shadow: 0 0 8px rgb(247 200 80 / 0.8);
+	color: #fff;
+	background: linear-gradient(135deg, #b3261e, #e0452a 45%, #f7a531);
+	box-shadow: 0 0 8px rgb(240 100 40 / 0.8);
+	text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
 }
 .tier-tag.tier-M {
 	background: linear-gradient(135deg, #ff9ccc, #ffe39c, #9cffc8, #9ce4ff, #cbb0ff);

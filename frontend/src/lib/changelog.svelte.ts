@@ -6,6 +6,17 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.24',
+		date: '2026-12-02',
+		items: [
+			'Saving asks once: Save? Yes and it saves, no more "There is already a save file. Is it OK to overwrite?".',
+			'New Pokémon tiers, by base stats: A is now every Pokémon with 525 or more (Gyarados, Snorlax, the final starters, the Eeveelutions...), plus Steelix, Scizor and Heracross. Golbat and Quagsire are C, Bayleef D.',
+			'Every Pokémon in your party gets stars next to its tier: how good this one is, from its DVs (its genes) and the Stat Exp it earned battling.',
+			'Profiles: click a party Pokémon for its stats sheet (stats, DVs, Stat Exp, friendship). Shiny ones carry a ✦, Pokérus shows as PKRS (☺ once cured), and a heart shows its friendship out of 255, warming up from 💔 to 💖.',
+			'Hover a move on a profile (or tab to it) for its power, accuracy, PP left and what it does.'
+		]
+	},
+	{
 		version: '2.2.22',
 		date: '2026-11-30',
 		items: ['Mystery Gift Pokémon (like the Konami code prima donna) wait for a free spot in your party: if yours is full you now get told, and your other gifts keep arriving meanwhile.']
