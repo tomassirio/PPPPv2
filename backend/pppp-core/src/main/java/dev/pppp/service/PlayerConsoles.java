@@ -64,6 +64,7 @@ public class PlayerConsoles {
     private final List<BiConsumer<String, int[]>> frameListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, short[]>> audioListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> idleListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> cutListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> awayListeners = new CopyOnWriteArrayList<>();
     /** Told whenever the player does something on their console or page (ActivityService: daily active players). */
     private final List<Consumer<String>> activeListeners = new CopyOnWriteArrayList<>();
@@ -480,11 +481,9 @@ public class PlayerConsoles {
             if (!isAwake(userA) || !isAwake(userB)) throw new IllegalStateException("Both consoles must be open to link");
             Console a = consoles.get(userA), b = consoles.get(userB);
             // Each side's link room friend walks as the other's trainer, and its battle opponent (CAL) is drawn as them.
-            String spriteA = cableSprite(userA, a), spriteB = cableSprite(userB, b);
-            var friendA = new java.util.HashMap<>(PlayerSprites.cableFriend(rom(a.cartridgeId()), spriteB, players.spriteColor(userB)));
-            friendA.putAll(PlayerPic.linkOpponent(rom(a.cartridgeId()), spriteB, spriteA));
-            var friendB = new java.util.HashMap<>(PlayerSprites.cableFriend(rom(b.cartridgeId()), spriteA, players.spriteColor(userA)));
-            friendB.putAll(PlayerPic.linkOpponent(rom(b.cartridgeId()), spriteA, spriteB));
+            CableEnd endA = new CableEnd(cableSprite(userA, a), players.spriteColor(userA)),
+                    endB = new CableEnd(cableSprite(userB, b), players.spriteColor(userB));
+            Map<Integer, Integer> friendA = friend(a, endA, endB), friendB = friend(b, endB, endA);
             EmulatorHost.link(a.host(), b.host());
             a.host().patchRom(friendA);
             b.host().patchRom(friendB);
@@ -494,6 +493,55 @@ public class PlayerConsoles {
             speeds.remove(userB);
         }
         log.info("Link cable plugged: {} and {}", userA, userB);
+    }
+
+    /** What the other end of a cable needs to draw this player: their trainer and colour. */
+    public record CableEnd(String sprite, String color) {}
+
+    /** The ROM patch for this console's link room friend and battle opponent (CAL): drawn as the peer. */
+    private Map<Integer, Integer> friend(Console c, CableEnd own, CableEnd peer) {
+        Map<Integer, Integer> patch = new HashMap<>(PlayerSprites.cableFriend(rom(c.cartridgeId()), peer.sprite(), peer.color()));
+        patch.putAll(PlayerPic.linkOpponent(rom(c.cartridgeId()), peer.sprite(), own.sprite()));
+        return patch;
+    }
+
+    /** This end of a cable to a console on another worker (ConsoleRouter.link). */
+    public CableEnd cableEnd(String userId) {
+        Console c = consoles.get(userId);
+        if (c == null || !isAwake(userId)) throw new IllegalStateException("Both consoles must be open to link");
+        return new CableEnd(cableSprite(userId, c), players.spriteColor(userId));
+    }
+
+    /**
+     * Plugs a network cable into the player's console, to peer's on another worker: out gets the messages for it (on
+     * the emulator thread), {@link #cableReceive} takes theirs. If they go silent the cable comes out and onCut is told.
+     */
+    public void plugNetwork(String userId, String peer, CableEnd peerEnd, Consumer<byte[]> out) {
+        synchronized (links) {
+            Console c = consoles.get(userId);
+            if (c == null || !isAwake(userId)) throw new IllegalStateException("Both consoles must be open to link");
+            if (links.containsKey(userId)) throw new IllegalStateException("Console is already linked");
+            Map<Integer, Integer> patch = friend(c, new CableEnd(cableSprite(userId, c), players.spriteColor(userId)), peerEnd);
+            // Cut runs on the emulator thread: unlinking (and parking) waits for it, so not there.
+            c.host().plugNetwork(out, () -> Thread.ofVirtual().start(() -> {
+                if (unlink(userId) != null) cutListeners.forEach(l -> l.accept(userId));
+            }));
+            c.host().patchRom(patch);
+            links.put(userId, peer);
+            speeds.remove(userId);
+        }
+        log.info("Network cable plugged: {} to {}", userId, peer);
+    }
+
+    /** Messages from the other end of the player's network cable. */
+    public void cableReceive(String userId, byte[] messages) {
+        Console c = consoles.get(userId);
+        if (c != null) c.host().cableReceive(messages);
+    }
+
+    /** The other end of a network cable went silent: the cable is out and the console parked. */
+    public void onCut(Consumer<String> listener) {
+        cutListeners.add(listener);
     }
 
     /**

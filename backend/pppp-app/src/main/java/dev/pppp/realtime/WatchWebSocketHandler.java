@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import org.springframework.context.event.EventListener;
 import dev.pppp.model.UserSessionsEndedEvent;
 import dev.pppp.security.CurrentUser;
@@ -74,12 +75,14 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
         });
         // The console stopped (paused and parked, see PlayerConsoles.onAway): admins watching it are told (they
         // retry). Closed on a virtual thread: this runs inside idle(), sometimes under LinkService's lock.
-        router.onAway(userId -> {
+        Consumer<String> stopped = userId -> {
             Watched w = watched.get(userId);
             if (w == null) return;
             List<WebSocketSession> admins = w.sockets().keySet().stream().filter(WatchWebSocketHandler::admin).toList();
             if (!admins.isEmpty()) Thread.ofVirtual().start(() -> admins.forEach(ws -> ScreenWebSocketHandler.close(ws, NOT_PLAYING)));
-        });
+        };
+        router.onAway(stopped);
+        router.onLost(stopped); // its worker went away
     }
 
     private static boolean admin(WebSocketSession session) {

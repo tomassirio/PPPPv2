@@ -466,9 +466,21 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   side): JSON calls/replies/notes (`Wire`), binary FRAME/AUDIO only for consoles someone watches (`Screens`, "play" /
   "watch" / "audio" wants). Worker notes: event (republished as LiveEvent; one naming a user makes the brain and other
   workers re-read their stored progress, GAME_STATE fills the brain's summary), away, idle, awake (scoreboard
-  "online"), spots (`Ghosts.Mark`, forwarded to the other workers). LinkService is brain-only. Cross-worker links are
-  phase 2 (the byte cable); until then a link needs both consoles on one worker. Chart `workers.enabled` (off) adds
-  StatefulSet `ppppv2-backend-worker` and makes the backend pod the brain; needs `application.workers.secret`.
+  "online"), spots (`Ghosts.Mark`, forwarded to the other workers), cut. LinkService is brain-only. Placement
+  (`ConsoleRouter.choose`): workers with fewer awake than their cap (their `pppp.consoles.max`), fewest awake first;
+  all full -> ConsolesFullException (4429). A worker back still running someone placed elsewhere discards that copy.
+  A worker going away: its players' screens close 4503 ("Game Boy restarting…", GameScreen retries and the console
+  boots elsewhere from its parked files), their link sessions end (`ConsoleRouter.onLost`).
+  Links: consoles on one worker get the lockstep cable; on two, a network cable each (sameboy_jni.c "Network cable",
+  BGB's model: the sender stalls until the REPLY; the receiver answers from its serial history at t0; a listener
+  never runs past the sender's last TIME), `EmulatorHost.plugNetwork/cableReceive` (1x; 5 s of silence while waiting
+  cuts it), `PlayerConsoles.cableEnd/plugNetwork` (the friend sprite as the lockstep cable patches it), bytes as binary
+  CABLE frames relayed by the brain (`ConsoleRouter.peerOf`; the worker sends them before anything queued). A cut
+  ends the link session ("CUT"). `NetworkCableTest` (data/'s games, real threads): trades Crystal x Crystal 0/5 ms,
+  x Silver and Gold x Silver 2 ms, battles; `CrossWorkerLinkTest`: brain + two workers to the Trade Center.
+  Chart `workers.enabled` (off) adds StatefulSet `ppppv2-backend-worker` (5 replicas, one per node by required
+  anti-affinity, `workers.consolesEach` 6 as their PPPP_CONSOLES_MAX) and makes the backend pod the brain; needs
+  `application.workers.secret`. Metric `pppp_workers`.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
@@ -490,6 +502,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   keys apart from v1's db 0 on the same local Redis).
 - Frontend: `PPPP_BACKEND=http://127.0.0.1:8082 npm run dev -- --host 127.0.0.1 --port 5174`. Open it as
   `http://127.0.0.1:5174`, not `localhost`: cookies are per host, and `localhost` belongs to v1's session.
+- Brain and worker locally (no Docker Redis on 6379 here? any Redis with REDIS_PORT): the same jar twice, both with
+  PPPP_WORKERS_SECRET=s, brain `SERVER_PORT=8092 PPPP_WORKERS_ROLE=brain`, worker `SERVER_PORT=8093
+  PPPP_WORKERS_ROLE=worker PPPP_WORKERS_BRAIN=ws://127.0.0.1:8092/internal/worker HOSTNAME=w1` (a second worker:
+  another port and HOSTNAME). Export the env in bash: zsh does not split `env $vars`.
 - Sign in without Google: `http://127.0.0.1:5174/dev/login?email=someone@example.com` (only with `PPPP_DEV_LOGIN=true`;
   an e-mail listed in `PPPP_ADMINS` gets the admin role; no `email` = the first admin). In `npm run dev` the sign-in
   page's Google button goes to `/dev/login` (`SIGN_IN`), as a local backend has no Google client. Use two browsers or

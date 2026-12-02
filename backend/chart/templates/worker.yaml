@@ -22,10 +22,14 @@ spec:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
-      {{- with .Values.workers.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+      # One worker per node: each gets a Pi's cores to itself.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app: {{ .Chart.Name }}-worker
+            topologyKey: kubernetes.io/hostname
       containers:
       - name: worker
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -40,6 +44,8 @@ spec:
           value: file:/config/
         - name: PPPP_WORKERS_ROLE   # dials the brain at pppp.workers.brain; HOSTNAME (the pod) is its name
           value: worker
+        - name: PPPP_CONSOLES_MAX   # this worker's share: the brain places on workers with room
+          value: {{ .Values.workers.consolesEach | quote }}
         envFrom:
         - secretRef:
             name: {{ .Chart.Name }}

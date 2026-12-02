@@ -57,6 +57,12 @@ public class EmulatorHost {
     private volatile EmulatorHost peer;
     private volatile EmulatorHost driver;
     private EmulatorHost follower; // emulator thread of the driver
+    // Network cable: a peer on another worker, only messages cross (sameboy_jni.c "Network cable"). cableOut is set
+    // while plugged (volatile: other threads read isLinked); cableCut runs once if the peer goes silent.
+    private static final long CABLE_TIMEOUT = 5_000_000_000L;
+    private volatile Consumer<byte[]> cableOut;
+    private Runnable cableCut;
+    private final BlockingQueue<byte[]> cableIn = new LinkedBlockingQueue<>();
 
     private final BlockingQueue<Runnable> tasks = new LinkedBlockingQueue<>();
     private final List<Consumer<int[]>> frameListeners = new CopyOnWriteArrayList<>();
@@ -176,8 +182,42 @@ public class EmulatorHost {
         b.peer = a;
     }
 
+    /**
+     * Plugs a network cable into this powered-on console: out gets each batch of messages for the peer (on the
+     * emulator thread: must not block); cut runs once if the peer stays silent for 5 s while this console waits on it
+     * (the cable is out by then). The peer's messages come in through {@link #cableReceive}. Runs at 1x until unlink.
+     */
+    public void plugNetwork(Consumer<byte[]> out, Runnable cut) {
+        synchronized (EmulatorHost.class) {
+            if (peer != null || cableOut != null) throw new IllegalStateException("Console is already linked");
+            call(() -> {
+                speed = 1.0;
+                cableIn.clear();
+                SameBoy.cablePlug(h);
+                cableCut = cut;
+                cableOut = out;
+                return null;
+            });
+        }
+    }
+
+    /** Messages from the peer's end, from any thread. Dropped while no network cable is in. */
+    public void cableReceive(byte[] messages) {
+        if (cableOut != null) cableIn.add(messages);
+    }
+
     /** Pulls the cable, from either end. No-op when the console is not linked. */
     public static synchronized void unlink(EmulatorHost host) {
+        if (host.cableOut != null) { // a network cable: only this end (the peer's worker pulls the other)
+            host.call(() -> {
+                if (host.cableOut == null) return null; // cut meanwhile
+                SameBoy.unlink(host.h);
+                host.cableOut = null;
+                host.cableCut = null;
+                return null;
+            });
+            return;
+        }
         EmulatorHost other = host.peer;
         if (other == null) return;
         EmulatorHost d = host.driver == null ? host : other;
@@ -193,7 +233,7 @@ public class EmulatorHost {
     }
 
     public boolean isLinked() {
-        return peer != null;
+        return peer != null || cableOut != null;
     }
 
     /** Link cable bits this console has clocked since power-on (a diagnostic), read on its emulator thread. */
@@ -491,10 +531,45 @@ public class EmulatorHost {
         }
     }
 
-    private void step() {
+    /**
+     * One frame on the network cable: when the console blocks (a byte on its way, or listening and caught up with the
+     * sender), waits for the peer's messages, running queued tasks meanwhile.
+     */
+    private void cabledFrame() throws InterruptedException {
+        long waitingSince = 0;
+        for (;;) {
+            for (byte[] m; (m = cableIn.poll()) != null; waitingSince = 0) SameBoy.cablePut(h, m);
+            boolean done = SameBoy.cableRunFrame(h);
+            byte[] out = SameBoy.cableTake(h);
+            if (out != null) cableOut.accept(out);
+            if (done) return;
+            if (waitingSince == 0) waitingSince = System.nanoTime();
+            else if (System.nanoTime() - waitingSince > CABLE_TIMEOUT) {
+                log.warn("Network cable: the peer went silent, unplugging");
+                SameBoy.cableCut(h);
+                cableOut = null;
+                Runnable cut = cableCut;
+                cableCut = null;
+                if (cut != null) cut.run();
+                return;
+            }
+            byte[] m = cableIn.poll(2, TimeUnit.MILLISECONDS);
+            if (m != null) {
+                SameBoy.cablePut(h, m);
+                waitingSince = 0;
+            }
+            for (Runnable task; running && (task = tasks.poll()) != null; ) task.run();
+            if (!running || cableOut == null) return; // powered off or unplugged by a task
+        }
+    }
+
+    private void step() throws InterruptedException {
         EmulatorHost f = follower;
         long w0 = System.nanoTime(), c0 = CPU.getCurrentThreadCpuTime();
-        if (f == null) {
+        if (cableOut != null) {
+            beginFrame();
+            cabledFrame();
+        } else if (f == null) {
             beginFrame();
             SameBoy.runFrame(h);
         } else { // linked: both machines in lockstep, the cable between them (sameboy_jni.c)

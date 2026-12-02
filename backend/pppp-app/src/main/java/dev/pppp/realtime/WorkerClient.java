@@ -22,10 +22,12 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
@@ -41,12 +43,14 @@ public class WorkerClient {
     private static final Logger log = LoggerFactory.getLogger(WorkerClient.class);
     /** java.net.http's WebSocket takes one send at a time: everything goes through this queue, in order. */
     private final BlockingQueue<Object> out = new LinkedBlockingQueue<>(10_000);
+    /** Network cable bytes go before everything else: a byte on its way stalls a game. */
+    private final BlockingQueue<ByteBuffer> urgent = new LinkedBlockingQueue<>();
     private final List<Consumer<Wire.Binary>> binaries = new CopyOnWriteArrayList<>();
     private final PpppProperties.Workers settings;
     private final PlayerConsoles consoles;
     private final WorkerOps ops;
     private final Wire wire;
-    private final String name = System.getenv().getOrDefault("HOSTNAME", "local");
+    private final String name;
     private final int cap;
     private volatile WebSocket socket;
     private volatile boolean stopping;
@@ -54,7 +58,10 @@ public class WorkerClient {
     private final Ghosts ghosts;
     private volatile Set<String> lastAwake;
 
-    WorkerClient(PpppProperties props, PlayerConsoles consoles, WorkerOps ops, Screens screens, Ghosts ghosts, ObjectMapper json) {
+    /** name: the pod's (HOSTNAME, a StatefulSet's stable one), how the brain tells workers apart. */
+    WorkerClient(PpppProperties props, PlayerConsoles consoles, WorkerOps ops, Screens screens, Ghosts ghosts, ObjectMapper json,
+                 @Value("${HOSTNAME:local}") String name) {
+        this.name = name;
         this.ghosts = ghosts;
         this.settings = props.workers();
         this.consoles = consoles;
@@ -70,6 +77,13 @@ public class WorkerClient {
             b.asShortBuffer().put(samples);
             sendBinary(Wire.binary(Wire.AUDIO, user, b.array()));
         });
+        ops.cableOut((user, m) -> {
+            if (socket != null) urgent.add(ByteBuffer.wrap(Wire.binary(Wire.CABLE, user, m)));
+        });
+        binaries.add(b -> {
+            if (b.kind() == Wire.CABLE) consoles.cableReceive(b.user(), b.payload());
+        });
+        consoles.onCut(user -> note("cut", user, null));
         consoles.onAway(user -> note("away", user, null));
         consoles.onIdle(user -> note("idle", user, null));
         Thread.ofVirtual().name("worker-out").start(this::drain);
@@ -131,8 +145,10 @@ public class WorkerClient {
                         .connectTimeout(Duration.ofSeconds(5))
                         .buildAsync(settings.brain(), new Listener()).join();
                 out.clear(); // what was queued while away is stale; the hello says what runs now
-                ghosts.reconnected();
-                lastAwake = null; // the brain sends the others again, ours go out again
+                urgent.clear();
+                ghosts.reconnected(); // the brain sends the others again, ours go out again
+                lastAwake = null;
+                ops.forgetWants(); // and who watches what (its hello answer)
                 send(new Wire.Note("hello", null, Map.of("name", name, "cap", cap, "running", List.copyOf(consoles.running()))));
                 log.info("Worker {} connected to {}", name, settings.brain());
                 return; // Listener.onClose / onError dials again
@@ -155,8 +171,9 @@ public class WorkerClient {
     private void drain() {
         while (!stopping) {
             try {
-                Object m = out.take();
-                send(m);
+                Object m = urgent.poll();
+                if (m == null) m = out.poll(1, TimeUnit.MILLISECONDS);
+                if (m != null) send(m);
             } catch (InterruptedException e) {
                 return;
             } catch (RuntimeException e) {

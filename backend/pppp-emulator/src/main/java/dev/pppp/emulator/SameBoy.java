@@ -62,6 +62,24 @@ final class SameBoy {
 
     static native void unlink(long h);
 
+    /**
+     * Network link cable to a console on another worker (sameboy_jni.c "Network cable"): only bytes cross, as 10-byte
+     * messages (type, byte, t0 big-endian). Console thread only. unlink also pulls it.
+     */
+    static native void cablePlug(long h);
+
+    /** Messages from the peer. */
+    static native void cablePut(long h, byte[] messages);
+
+    /** Runs the current frame on; false when blocked waiting for the peer (call again, after cablePut). */
+    static native boolean cableRunFrame(long h);
+
+    /** Messages to send to the peer since the last call, or null. */
+    static native byte[] cableTake(long h);
+
+    /** The peer is gone: a transfer waiting on it reads 0xFF, the printer goes back in. */
+    static native void cableCut(long h);
+
     /** Whether the frames from now on are drawn (off: emulated the same, no pixels). */
     static native void render(long h, boolean on);
 
