@@ -1,0 +1,246 @@
+diff --git a/backend/pppp-emulator/native/sameboy_jni.c b/backend/pppp-emulator/native/sameboy_jni.c
+index 4968ca3..1d77c82 100644
+--- a/backend/pppp-emulator/native/sameboy_jni.c
++++ b/backend/pppp-emulator/native/sameboy_jni.c
+@@ -30,6 +30,19 @@ typedef struct Console {
+     int paperRows;
+     bool printing;        /* a print command came and the printer has not finished it yet */
+     long long transfers;  /* serial transfers the game started (SC written with bit 7) while the printer is in */
++    /* EXPERIMENT: the byte cable (see "byte cable" below) */
++    struct Msg { int type; uint8_t byte; long long t0, arrive; } inbox[4096];
++    int inHead, inCount;
++    struct Serial { long long t; uint8_t sc, sb; } hist[64];
++    int histHead, histCount;
++    bool starting, stalled, awaiting;
++    int bitsIn;
++    uint8_t reply;
++    long long applied, missed, early, sent;
++    long long whyOff, whyWritten, whyLate, lateBy;
++    bool follows;        /* it listens (got the last TRANSFER): it never runs past the sender's last known time */
++    long long peerTime;  /* the peer's time in its last message (scaled) */
++    long long timeSent;  /* when this console last told its time */
+ } Console;
+ 
+ static Console *of(jlong handle) { return (Console *) (intptr_t) handle; }
+@@ -163,15 +176,167 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_runFrame(JNIEnv *env, jcla
+  * the phase walks through it instead of jumping over it (worst case a full turn, ~17 s at 1000 ppm).
+  */
+ #define DRIFT_PPM 1000
++static long long linkSkew = -1;
++#include <stdio.h>
++static long long fastWrites, scWrites;
++static bool cableWrite(GB_gameboy_t *gb, uint16_t addr, uint8_t data) {
++    if (addr == 0xFF02) { scWrites++; if (data & 2) fastWrites++; }
++    return true;
++}
++
++/*
++ * EXPERIMENT: the byte cable. Each console runs on its own (as on two workers); only messages cross, after a one-way
++ * latency (PPPP_LINK_LATENCY ticks, simulated here on a shared wall clock W). A console starting a transfer (SC
++ * written with bit 7 and the internal clock) sends TRANSFER{its SB, t0} and stops until the REPLY comes; its 8 bit
++ * ends then read the reply's bits. The receiver handles a TRANSFER once its own time reaches t0: it answers what its
++ * cable end showed at t0 (SB while listening, 0xFF while sending itself, 0x00 while off, as SameBoy's
++ * GB_serial_get_data_bit) and, if it was listening then and still is, untouched, takes the 8 bits. Times are scaled
++ * as the lockstep's: a's ticks x 1000000, b's x (1000000 + DRIFT_PPM), from the plug.
++ */
++static int linkMode = -1;      /* 0 lockstep, 1 byte cable (PPPP_LINK_MODE=bytes) */
++static long long linkLatency;  /* one way, ticks */
++static long long wall;         /* the simulated wall clock, scaled */
++static Console *pairA;
++
++static long long nowOf(Console *c) {
++    return (c->ticks - c->linkedAt) * (c == pairA ? 1000000 : 1000000 + DRIFT_PPM);
++}
++
++static void remember(Console *c, uint8_t sc, uint8_t sb) {
++    int i = (c->histHead + c->histCount) % 64;
++    if (c->histCount == 64) c->histHead = (c->histHead + 1) % 64; else c->histCount++;
++    c->hist[i] = (struct Serial) {nowOf(c), sc, sb};
++}
++
++/** SC and SB at time t (the newest change at or before it). */
++static struct Serial serialAt(Console *c, long long t) {
++    struct Serial s = c->hist[c->histHead];
++    for (int k = 0; k < c->histCount; k++) {
++        struct Serial h = c->hist[(c->histHead + k) % 64];
++        if (h.t <= t) s = h;
++    }
++    return s;
++}
++
++static void post(Console *to, int type, uint8_t byte, long long t0) {
++    if (type == 3 && to->inCount) { /* a newer TIME replaces one still on its way: only the latest matters */
++        struct Msg *last = &to->inbox[(to->inHead + to->inCount - 1) % 4096];
++        if (last->type == 3) { last->t0 = t0; return; } /* keeps its arrival: the peer really is at t0 already */
++    }
++    if (to->inCount == 4096) { if (!to->early) fprintf(stderr, "byte cable: inbox full\n"); to->early++; return; }
++    to->inbox[(to->inHead + to->inCount++) % 4096] = (struct Msg) {type, byte, t0, wall + linkLatency * 1000000};
++}
++
++static bool byteWrite(GB_gameboy_t *gb, uint16_t addr, uint8_t data) {
++    Console *c = GB_get_user_data(gb);
++    if (addr == 0xFF02) {
++        if ((data & 0x81) == 0x81) c->starting = true;
++        remember(c, data & 0x83, GB_safe_read_memory(gb, 0xFF01));
++    } else if (addr == 0xFF01) {
++        remember(c, GB_safe_read_memory(gb, 0xFF02) & 0x83, data);
++    }
++    return true;
++}
++
++static void byteBitStart(GB_gameboy_t *gb, bool bit) {
++    Console *c = GB_get_user_data(gb);
++    if (!c->starting || !c->peer) return;
++    c->starting = false;
++    c->follows = false;
++    c->bitsIn = 0;
++    c->stalled = c->awaiting = true;
++    c->sent++;
++    post(c->peer, 1, GB_safe_read_memory(gb, 0xFF01), nowOf(c));
++}
++
++static bool byteBitEnd(GB_gameboy_t *gb) {
++    Console *c = GB_get_user_data(gb);
++    if (c->awaiting) { c->early++; return true; } /* a bit ended before the reply: should not happen */
++    bool bit = c->reply >> (7 - c->bitsIn) & 1;
++    if (++c->bitsIn == 8) remember(c, GB_safe_read_memory(gb, 0xFF02) & 0x83, GB_safe_read_memory(gb, 0xFF01));
++    return bit;
++}
++
++/** Handles the messages that have arrived; a TRANSFER waits until c's time reaches t0 (unless c is stopped). */
++static void deliver(Console *c) {
++    while (c->inCount) {
++        struct Msg *m = &c->inbox[c->inHead];
++        if (m->arrive > wall) return;
++        if (m->t0 > c->peerTime) c->peerTime = m->t0;
++        if (m->type == 3) {
++            /* the peer's time only */
++        } else if (m->type == 2) {
++            c->reply = m->byte;
++            c->awaiting = c->stalled = false;
++        } else {
++            if (!c->stalled) c->follows = true; /* sending itself (both sent at once): it does not listen */
++            if (!c->stalled && nowOf(c) < m->t0) return;
++            long long t = m->t0 < nowOf(c) ? m->t0 : nowOf(c);
++            struct Serial then = serialAt(c, t);
++            uint8_t sc = GB_safe_read_memory(c->gb, 0xFF02) & 0x83;
++            bool listened = (then.sc & 0x81) == 0x80, listening = (sc & 0x81) == 0x80;
++            uint8_t answer = !(then.sc & 0x80) ? 0x00 : (then.sc & 1) ? 0xFF : then.sb;
++            struct Serial last = c->hist[(c->histHead + c->histCount - 1) % 64];
++            if (listened) {
++                if (!listening) c->whyOff++;
++                else if (last.t > m->t0) { c->whyWritten++; c->lateBy += last.t - m->t0; }
++                if (nowOf(c) > m->t0) c->whyLate++;
++            }
++            if (listened && listening && last.t <= m->t0) {
++                for (int i = 0; i < 8; i++) GB_serial_set_data_bit(c->gb, m->byte >> (7 - i) & 1);
++                remember(c, GB_safe_read_memory(c->gb, 0xFF02) & 0x83, m->byte);
++                c->applied++;
++            } else if (listened) {
++                c->missed++;
++            }
++            post(c->peer, 2, answer, nowOf(c));
++        }
++        c->inHead = (c->inHead + 1) % 4096;
++        c->inCount--;
++    }
++}
++
++/** One frame of wall time for a pair on the byte cable, in steps of 256 ticks. */
++static void runBytesFrame(Console *a, Console *b) {
++    a->vblank = b->vblank = false;
++    long long end = wall + (long long) TICKS_PER_FRAME * 1000000;
++    while (wall < end) {
++        wall += 256LL * 1000000;
++        Console *both[2] = {a, b};
++        for (int k = 0; k < 2; k++) {
++            Console *c = both[k];
++            deliver(c);
++            for (;;) {
++                long long limit = c->follows && c->peerTime < wall ? c->peerTime : wall;
++                if (c->stalled || nowOf(c) >= limit) break;
++                c->ticks += GB_run(c->gb);
++                if (c->inCount) deliver(c);
++                if (nowOf(c) - c->timeSent >= 4096LL * 1000000) { /* the listener's bound: a TIME now and then */
++                    c->timeSent = nowOf(c);
++                    post(c->peer, 3, 0, c->timeSent);
++                }
++            }
++        }
++    }
++}
+ 
+ /** Runs a linked pair in lockstep (whoever is behind runs next, b a little slower) until both have reached a vblank. */
+ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_runLinkedFrame(JNIEnv *env, jclass cls, jlong ha, jlong hb) {
+     Console *a = of(ha), *b = of(hb);
++    if (linkMode == 1) { runBytesFrame(a, b); return; }
+     a->vblank = b->vblank = false;
+     long long startA = a->ticks, startB = b->ticks;
+     while (!(a->vblank || a->ticks - startA >= TICKS_PER_FRAME) || !(b->vblank || b->ticks - startB >= TICKS_PER_FRAME)) {
+-        if ((a->ticks - a->linkedAt) * 1000000 <= (b->ticks - b->linkedAt) * (1000000 + DRIFT_PPM)) a->ticks += GB_run(a->gb);
+-        else b->ticks += GB_run(b->gb);
++        /* EXPERIMENT: the one behind runs until it is PPPP_LINK_SKEW ticks ahead of the other (0 = per instruction),
++           in the drifted time the pick uses: a's ticks x 1000000, b's x (1000000 + DRIFT_PPM), from the plug. */
++        long long ta = (a->ticks - a->linkedAt) * 1000000, tb = (b->ticks - b->linkedAt) * (1000000 + DRIFT_PPM);
++        if (ta <= tb) {
++            do a->ticks += GB_run(a->gb);
++            while ((a->ticks - a->linkedAt) * 1000000 - tb < linkSkew * 1000000 && !(a->vblank || a->ticks - startA >= TICKS_PER_FRAME));
++        } else {
++            do b->ticks += GB_run(b->gb);
++            while ((b->ticks - b->linkedAt) * (1000000 + DRIFT_PPM) - ta < linkSkew * 1000000 && !(b->vblank || b->ticks - startB >= TICKS_PER_FRAME));
++        }
+     }
+ }
+ 
+@@ -179,14 +344,51 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_link(JNIEnv *env, jclass c
+     Console *a = of(ha), *b = of(hb);
+     cableIn(a);
+     cableIn(b);
++    if (linkSkew < 0) { const char *e = getenv("PPPP_LINK_SKEW"); linkSkew = e ? atoll(e) : 0; fprintf(stderr, "link skew %lld ticks\n", linkSkew); }
++    if (linkMode < 0) {
++        const char *m = getenv("PPPP_LINK_MODE"), *l = getenv("PPPP_LINK_LATENCY");
++        linkMode = m && !strcmp(m, "bytes");
++        linkLatency = l ? atoll(l) : 0;
++        fprintf(stderr, "link mode %s, latency %lld ticks\n", linkMode ? "bytes" : "lockstep", linkLatency);
++    }
++    if (linkMode == 1) {
++        Console *both[2] = {a, b};
++        for (int k = 0; k < 2; k++) {
++            Console *c = both[k];
++            GB_set_write_memory_callback(c->gb, byteWrite);
++            GB_set_serial_transfer_bit_start_callback(c->gb, byteBitStart);
++            GB_set_serial_transfer_bit_end_callback(c->gb, byteBitEnd);
++            c->inCount = c->histCount = 0;
++            c->starting = c->stalled = c->awaiting = false;
++            c->applied = c->missed = c->early = c->sent = 0;
++            c->follows = false;
++            c->peerTime = c->timeSent = 0;
++            c->whyOff = c->whyWritten = c->whyLate = c->lateBy = 0;
++        }
++        pairA = a;
++        wall = 0;
++    }
++
+     a->peer = b;
+     b->peer = a;
+     a->linkedAt = a->ticks; /* lockstep starts level, counted from now */
+     b->linkedAt = b->ticks;
++    if (linkMode == 1) {
++        remember(a, GB_safe_read_memory(a->gb, 0xFF02) & 0x83, GB_safe_read_memory(a->gb, 0xFF01));
++        remember(b, GB_safe_read_memory(b->gb, 0xFF02) & 0x83, GB_safe_read_memory(b->gb, 0xFF01));
++    }
+ }
+ 
+ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_unlink(JNIEnv *env, jclass cls, jlong h) {
+     Console *c = of(h);
++    if (linkMode == 1 && c->peer) {
++        Console *x = c, *y = c->peer;
++        fprintf(stderr, "byte cable: sent %lld/%lld applied %lld/%lld missed %lld/%lld early %lld/%lld\n", x->sent, y->sent,
++                x->applied, y->applied, x->missed, y->missed, x->early, y->early);
++        fprintf(stderr, "misses: off %lld/%lld written-after-t0 %lld/%lld (avg %lld ticks) handled-late %lld/%lld\n", x->whyOff, y->whyOff,
++                x->whyWritten, y->whyWritten, (x->whyWritten + y->whyWritten) ? (x->lateBy + y->lateBy) / (x->whyWritten + y->whyWritten) / 1000000 : 0,
++                x->whyLate, y->whyLate);
++    }
+     if (c->peer) {
+         c->peer->peer = NULL;
+         printerIn(c->peer);

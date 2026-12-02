@@ -35,6 +35,10 @@ spec:
           value: {{ .Values.javaOpts | quote }}
         - name: SPRING_CONFIG_ADDITIONAL_LOCATION
           value: file:/config/
+        {{- if .Values.workers.enabled }}
+        - name: PPPP_WORKERS_ROLE   # the web side; the consoles run on the workers (worker.yaml)
+          value: brain
+        {{- end }}
         envFrom:
         - secretRef:
             name: {{ .Chart.Name }}

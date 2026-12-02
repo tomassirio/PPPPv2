@@ -448,4 +448,21 @@ class ProgressTrackerTest {
                 List.of(), Set.of(), 0, 0, 0, 0, 0, 0, null, List.of(), null, true, null, 0, Set.of(), List.of(), 0, 0, 0, 0,
                 Set.of(flags), null, null);
     }
+
+    /** The brain's tracker keeps a worker's confirmed reading from its GAME_STATE, which came over JSON. */
+    @Test
+    void theBrainKeepsAWorkersReadingAndRereadsStoredProgress() {
+        var worker = tracker();
+        ram.addMon(0, PokemonRedTest.BULBASAUR, "BULBASAUR", 5, 20);
+        worker.poll();
+        worker.poll();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        Map<?, ?> wire = json.convertValue(worker.summary(ASH), Map.class); // as WorkerHub gets it
+        var brain = tracker();
+        brain.confirmed(ASH, json.convertValue(wire, dev.pppp.model.GameSummary.class));
+        assertThat(brain.summary(ASH)).isEqualTo(worker.summary(ASH));
+
+        brain.setCableClubMode(ASH, ProgressTracker.LOCKED);
+        assertThat(published).contains(new ProgressTracker.Forgotten(ASH, false)); // workers drop their setting too
+    }
 }

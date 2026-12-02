@@ -1,6 +1,7 @@
 package dev.pppp.controller;
 
 import dev.pppp.exception.NotFoundException;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.model.Cartridge;
 import dev.pppp.model.KeyBindings;
 import dev.pppp.realtime.EventPublisher;
@@ -39,7 +40,8 @@ public class PlayerController {
     public record InputRequest(String command, Integer repeat) {}
     public record Konami(boolean gift) {}
 
-    private final PlayerConsoles consoles;
+    private final PlayerConsoles consoles; // the player's picks (Redis, ROM files): no console needed
+    private final ConsoleRouter router;
     private final CartridgeService cartridges;
     private final PlayerResetService resets;
     private final KeyBindingService keys;
@@ -51,7 +53,7 @@ public class PlayerController {
     private final dev.pppp.service.game.MysteryGifts gifts;
     private final dev.pppp.realtime.GodMessages god;
 
-    public PlayerController(PlayerConsoles consoles, CartridgeService cartridges, PlayerResetService resets, KeyBindingService keys,
+    public PlayerController(ConsoleRouter router, PlayerConsoles consoles, CartridgeService cartridges, PlayerResetService resets, KeyBindingService keys,
                             EventPublisher events, ChatService chat, dev.pppp.service.game.PokecenterDig dig,
                             ProgressTracker tracker, dev.pppp.service.LinkService link, dev.pppp.service.game.MysteryGifts gifts,
                             dev.pppp.realtime.GodMessages god) {
@@ -64,6 +66,7 @@ public class PlayerController {
         this.events = events;
         this.chat = chat;
         this.consoles = consoles;
+        this.router = router;
         this.cartridges = cartridges;
         this.resets = resets;
     }
@@ -71,7 +74,7 @@ public class PlayerController {
     @GetMapping("/api/v1/me/game")
     public MyGame game(Authentication auth) {
         String id = CurrentUser.id(auth);
-        return new MyGame(consoles.game(id), cartridges.list(), consoles.speed(id));
+        return new MyGame(consoles.game(id), cartridges.list(), router.speed(id));
     }
 
     /** 409 when the player already picked another game. */
@@ -91,12 +94,12 @@ public class PlayerController {
     @GetMapping("/api/v1/me/speed")
     public SpeedNow speedNow(Authentication auth) {
         String id = CurrentUser.id(auth);
-        return new SpeedNow(consoles.speed(id), consoles.measuredSpeed(id), consoles.timing(id));
+        return new SpeedNow(router.speed(id), router.measuredSpeed(id), router.timing(id));
     }
 
     @PutMapping("/api/v1/me/speed")
     public Speed speed(@RequestBody Speed req, Authentication auth) {
-        consoles.setSpeed(CurrentUser.id(auth), req.speed());
+        router.setSpeed(CurrentUser.id(auth), req.speed());
         return new Speed(req.speed());
     }
 
@@ -114,7 +117,7 @@ public class PlayerController {
 
     @PostMapping("/api/v1/me/inputs")
     public ResponseEntity<Void> press(@RequestBody InputRequest req, Authentication auth) {
-        consoles.press(CurrentUser.id(auth), req.command(), req.repeat() == null ? 1 : req.repeat());
+        router.press(CurrentUser.id(auth), req.command(), req.repeat() == null ? 1 : req.repeat());
         return ResponseEntity.accepted().build();
     }
 
@@ -139,7 +142,7 @@ public class PlayerController {
     @PutMapping("/api/v1/me/sprite")
     public SpriteState pickSprite(@RequestBody SpriteRequest req, Authentication auth) {
         String me = CurrentUser.id(auth);
-        consoles.pickSprite(me, req == null ? null : req.key(), req == null ? null : req.color());
+        router.pickSprite(me, req == null ? null : req.key(), req == null ? null : req.color());
         return state(me);
     }
 
@@ -156,7 +159,7 @@ public class PlayerController {
     /** The reset button on the player's own Game Boy: boots it again from the game's own save (unplugs a link). */
     @PostMapping("/api/v1/me/reset")
     public ResponseEntity<Void> reset(Authentication auth) {
-        consoles.reset(CurrentUser.id(auth));
+        router.reset(CurrentUser.id(auth));
         return ResponseEntity.accepted().build();
     }
 
@@ -188,7 +191,7 @@ public class PlayerController {
         tracker.setCableClubMode(id, mode.equals("AUTO") ? null : mode);
         String note = null;
         if (mode.equals(ProgressTracker.OPEN) && tracker.gameCableClub(id) >= 0 && tracker.gameCableClub(id) < 3) {
-            note = consoles.isAwake(id) ? dig.openCableClub(id) : "their Game Boy is not running";
+            note = router.isAwake(id) ? (String) router.call(id, "dig.openCableClub", null) : "their Game Boy is not running";
             if (note != null) note = "Their game's own Cable Club flag is not set yet (" + note + "): set Open again later";
         }
         chat.postAdmin(CurrentUser.id(auth) + " set " + id + "'s Cable Club to " + mode.toLowerCase(java.util.Locale.ROOT));
@@ -198,7 +201,7 @@ public class PlayerController {
     private CableClub cableClubOf(String id, String note) {
         String mode = tracker.cableClubMode(id);
         return new CableClub(mode == null ? "AUTO" : mode, tracker.gameCableClub(id), tracker.cableClubOpen(id),
-                consoles.linkedWith(id), link.state(id).ready(), note);
+                router.linkedWith(id), link.state(id).ready(), note);
     }
 
     public record GodMessage(String text) {}

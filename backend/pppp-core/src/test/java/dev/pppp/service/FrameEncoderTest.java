@@ -1,4 +1,4 @@
-package dev.pppp.realtime;
+package dev.pppp.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

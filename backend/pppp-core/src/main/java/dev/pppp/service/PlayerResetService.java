@@ -1,6 +1,7 @@
 package dev.pppp.service;
 
 import dev.pppp.exception.NotFoundException;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.repository.CartridgeRepository;
 import dev.pppp.repository.PlayerRepository;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PlayerResetService {
-    private final PlayerConsoles consoles;
+    private final ConsoleRouter consoles;
     private final PlayerRepository players;
     private final CartridgeRepository files;
     private final ProgressRepository progress;
@@ -30,7 +31,7 @@ public class PlayerResetService {
     private final dev.pppp.repository.WonderRepository wonder;
     private final dev.pppp.repository.LinkHistoryRepository history;
 
-    public PlayerResetService(PlayerConsoles consoles, PlayerRepository players, CartridgeRepository files,
+    public PlayerResetService(ConsoleRouter consoles, PlayerRepository players, CartridgeRepository files,
                               ProgressRepository progress, ProgressTracker tracker, ChatService chat,
                               ApplicationEventPublisher events, dev.pppp.repository.DaysRepository days,
                               dev.pppp.repository.GiftRepository gifts, dev.pppp.repository.WonderRepository wonder,

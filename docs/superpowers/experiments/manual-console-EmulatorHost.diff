@@ -1,0 +1,41 @@
+diff --git a/backend/pppp-emulator/src/main/java/dev/pppp/emulator/EmulatorHost.java b/backend/pppp-emulator/src/main/java/dev/pppp/emulator/EmulatorHost.java
+index fffb4df..268b7ce 100644
+--- a/backend/pppp-emulator/src/main/java/dev/pppp/emulator/EmulatorHost.java
++++ b/backend/pppp-emulator/src/main/java/dev/pppp/emulator/EmulatorHost.java
+@@ -148,6 +148,27 @@ public class EmulatorHost {
+         thread = Thread.ofPlatform().name("emulator").daemon().start(this::loop);
+     }
+ 
++    /**
++     * Powers on with no thread of its own: the calling thread is the console's, and frames run only when it calls
++     * {@link #advance}. For tests that must not depend on wall time (a busy machine makes paced consoles late).
++     * Button presses go through {@link #hold}; {@link #press} would wait forever.
++     */
++    public synchronized void powerOnManual() {
++        requireOff("power on");
++        if (rom == null) throw new IllegalStateException("No cartridge inserted");
++        paused = false;
++        frame = 0;
++        startMachine();
++        running = true;
++        thread = Thread.currentThread();
++    }
++
++    /** A {@link #powerOnManual} console: runs frames on this thread, both machines while it drives a cable. */
++    public void advance(int frames) {
++        if (thread != Thread.currentThread()) throw new IllegalStateException("Not a manual console of this thread");
++        for (int i = 0; i < frames; i++) step();
++    }
++
+     /**
+      * Plugs a link cable between two powered-on consoles. Until {@link #unlink}, both run in lockstep at
+      * 1x on a's thread (a's pause state applies to both). Each console keeps its own buttons, frames and audio.
+@@ -229,7 +250,7 @@ public class EmulatorHost {
+                 running = false;
+                 return null;
+             });
+-            thread.join();
++            if (thread != Thread.currentThread()) thread.join(); // a manual console has no thread of its own
+         } catch (InterruptedException e) {
+             Thread.currentThread().interrupt();
+         } finally {

@@ -4,6 +4,8 @@ import dev.pppp.security.CurrentUser;
 import dev.pppp.service.game.DailyRewards;
 import dev.pppp.service.game.GroupDex;
 import dev.pppp.service.game.WonderTrade;
+import dev.pppp.service.worker.ConsoleRouter;
+import java.util.Map;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,11 +21,13 @@ public class CommunityController {
     private final DailyRewards rewards;
     private final GroupDex dex;
     private final WonderTrade wonder;
+    private final ConsoleRouter consoles;
 
-    public CommunityController(DailyRewards rewards, GroupDex dex, WonderTrade wonder) {
+    public CommunityController(DailyRewards rewards, GroupDex dex, WonderTrade wonder, ConsoleRouter consoles) {
         this.rewards = rewards;
         this.dex = dex;
         this.wonder = wonder;
+        this.consoles = consoles;
     }
 
     @GetMapping("/api/v1/me/days")
@@ -44,6 +48,7 @@ public class CommunityController {
     /** 409 when it cannot happen now (busy, linked, an egg, the last fighter, party changed, traded before). */
     @PostMapping("/api/v1/wonder-trade")
     public WonderTrade.Traded trade(@RequestBody Send req, Authentication auth) {
-        return wonder.trade(CurrentUser.id(auth), req.slot(), req.species());
+        // The swap runs where the console does.
+        return consoles.call(CurrentUser.id(auth), "wonderTrade", Map.of("slot", req.slot(), "species", req.species()), WonderTrade.Traded.class);
     }
 }

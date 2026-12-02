@@ -1,0 +1,73 @@
+{{- if .Values.workers.enabled }}
+{{- if not .Values.application.workers.secret }}
+{{- fail "workers.enabled needs application.workers.secret (the brain turns workers away without one)" }}
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Chart.Name }}-worker
+  labels:
+    app: {{ .Chart.Name }}-worker
+spec:
+  serviceName: {{ .Chart.Name }}-worker
+  replicas: {{ .Values.workers.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Chart.Name }}-worker
+  template:
+    metadata:
+      labels:
+        app: {{ .Chart.Name }}-worker
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      {{- with .Values.workers.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: worker
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: JAVA_TOOL_OPTIONS
+          value: {{ .Values.javaOpts | quote }}
+        - name: SPRING_CONFIG_ADDITIONAL_LOCATION
+          value: file:/config/
+        - name: PPPP_WORKERS_ROLE   # dials the brain at pppp.workers.brain; HOSTNAME (the pod) is its name
+          value: worker
+        envFrom:
+        - secretRef:
+            name: {{ .Chart.Name }}
+        volumeMounts:
+        - name: data
+          mountPath: /data
+          subPath: data
+        - name: config
+          mountPath: /config
+          readOnly: true
+        startupProbe:
+          httpGet:
+            path: /actuator/health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 36
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: http
+          periodSeconds: 10
+        resources:
+          {{- toYaml .Values.workers.resources | nindent 10 }}
+      volumes:
+      - name: config
+        configMap:
+          name: {{ .Chart.Name }}-config
+      - name: data
+        persistentVolumeClaim:
+          claimName: {{ .Values.persistence.existingClaim }}
+{{- end }}

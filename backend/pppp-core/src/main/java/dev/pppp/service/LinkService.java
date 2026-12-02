@@ -8,6 +8,8 @@ import dev.pppp.model.LinkState.SessionEvent;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.repository.LobbyRepository;
 import dev.pppp.service.game.PokecenterDig;
+import dev.pppp.service.worker.ConsoleRouter;
+import java.util.Objects;
 import dev.pppp.service.game.ProgressTracker;
 import java.time.Duration;
 import java.util.HashMap;
@@ -65,15 +67,16 @@ public class LinkService {
     /** Linked players with no page open: userId -> since when. */
     private final Map<String, Long> away = new HashMap<>();
 
+    private final boolean brain;
     private final LobbyRepository lobby;
-    private final PlayerConsoles consoles;
-    private final PokecenterDig dig;
+    private final PlayerConsoles players; // picks (Redis): game()
+    private final ConsoleRouter consoles;
     private final ProgressTracker tracker;
     private final AllowlistService names;
     private final ChatService chat;
     private final ApplicationEventPublisher events;
 
-    public LinkService(LobbyRepository lobby, PlayerConsoles consoles, PokecenterDig dig, ProgressTracker tracker,
+    public LinkService(LobbyRepository lobby, PlayerConsoles players, ConsoleRouter consoles, ProgressTracker tracker,
                        AllowlistService names, ChatService chat, ApplicationEventPublisher events, PpppProperties props) {
         this.challengeTtl = props.link().challengeTtl();
         this.awayLimit = props.link().awayLimit();
@@ -83,11 +86,13 @@ public class LinkService {
         this.diagnoseMs = props.link().diagnoseEvery().toMillis();
         this.names = names;
         this.lobby = lobby;
+        this.players = players;
         this.consoles = consoles;
-        this.dig = dig;
         this.tracker = tracker;
         this.chat = chat;
         this.events = events;
+        this.brain = props.workers().role().servesWeb();
+        if (!brain) return; // a console worker: links are the brain's (its consoles are reached through ConsoleRouter)
         lobby.clear(); // no console survives a restart, so nobody is ready
         consoles.onIdle(this::left);
     }
@@ -143,7 +148,7 @@ public class LinkService {
         if (kind == null) kind = lobby.kind(to);
         if (kind == null) throw new IllegalArgumentException("Pick a trade or a battle");
         if (!KINDS.contains(kind)) throw new IllegalArgumentException("kind must be TRADE or BATTLE");
-        if (consoles.game(to) == null) throw new IllegalStateException(name(to) + " has not picked a game yet");
+        if (players.game(to) == null) throw new IllegalStateException(name(to) + " has not picked a game yet");
         requireCableClub(from, from);
         requireCableClub(from, to);
         if (sessions.containsKey(from)) throw new IllegalStateException("You are already linked");
@@ -174,14 +179,14 @@ public class LinkService {
         consoles.open(c.from());
         consoles.open(userId);
         for (String id : List.of(userId, c.from())) {
-            String why = dig.blocker(id);
+            String why = blocker(id);
             if (why != null) {
                 throw new IllegalStateException((id.equals(userId) ? "You can't" : name(id) + " can't")
                         + " leave right now: " + why + ". Try again in a moment.");
             }
         }
-        dig.dig(c.from(), c.kind());
-        dig.dig(userId, c.kind());
+        dig(c.from(), c.kind());
+        dig(userId, c.kind());
         consoles.link(c.from(), userId);
         // Arrows locked until they are in the link room; A pressed for them once the dig has them facing her.
         for (String id : List.of(c.from(), userId)) {
@@ -225,6 +230,7 @@ public class LinkService {
      */
     @Scheduled(fixedDelayString = "${pppp.jobs.link:1s}")
     public synchronized void sweep() {
+        if (!brain) return;
         long now = System.currentTimeMillis();
         List.copyOf(challenges.values()).stream().filter(c -> c.expiresAt() <= now).forEach(c -> close(c, "EXPIRED"));
         for (String id : List.copyOf(sessions.keySet())) {
@@ -238,7 +244,7 @@ public class LinkService {
                 stranded.remove(id);
                 continue;
             }
-            String map = dig.map(id);
+            String map = map(id);
             if (map == null) continue; // cannot tell this second (another WRAM bank is in)
             if (!PokecenterDig.LINK_ROOMS.contains(map)) {
                 stranded.remove(id);
@@ -255,7 +261,7 @@ public class LinkService {
         for (var t : List.copyOf(talk.entrySet())) {
             SessionEvent s = sessions.get(t.getKey());
             if (s == null || t.getValue() < now) talk.remove(t.getKey());
-            else if (dig.atReceptionist(t.getKey(), s.kind())) {
+            else if (atReceptionist(t.getKey(), s.kind())) {
                 talk.remove(t.getKey());
                 try {
                     consoles.press(t.getKey(), "a", 1);
@@ -278,7 +284,7 @@ public class LinkService {
             boolean changed = false;
             String finished = null;
             for (String id : List.of(s.a(), s.b())) {
-                String map = dig.map(id);
+                String map = map(id);
                 if (map == null) continue; // cannot tell this second
                 String room = PokecenterDig.LINK_ROOMS.contains(map) ? map : null;
                 if (room != null && fits(s.kind(), room) && visited.add(id)) consoles.pin(id, false);
@@ -287,7 +293,7 @@ public class LinkService {
                 }
                 if (room != null) outside.remove(id);
                 String wrong = room == null || fits(s.kind(), room) ? null : room;
-                if (java.util.Objects.equals(wrong, wrongRoom.get(id))) continue;
+                if (Objects.equals(wrong, wrongRoom.get(id))) continue;
                 if (wrong == null) wrongRoom.remove(id); else wrongRoom.put(id, wrong);
                 changed = true;
             }
@@ -307,7 +313,7 @@ public class LinkService {
             long b = consoles.serialBits(id), before = bits.getOrDefault(id, b);
             bits.put(id, b);
             Double speed = consoles.measuredSpeed(id);
-            line.append(String.format(" %s in %s (%s, %.2fx, +%d bits);", id, dig.map(id), java.util.Objects.requireNonNullElse(dig.blocker(id), "free"),
+            line.append(String.format(" %s in %s (%s, %.2fx, +%d bits);", id, map(id), Objects.requireNonNullElse(blocker(id), "free"),
                     speed == null ? 0 : speed, b - before));
         }
         log.info(line.toString());
@@ -385,5 +391,22 @@ public class LinkService {
     /** How others see the player (their nickname, see AllowlistService.displayName). */
     private String name(String userId) {
         return names.displayName(userId);
+    }
+
+    // PokecenterDig runs where the console does.
+    private String blocker(String id) {
+        return (String) consoles.call(id, "dig.blocker", null);
+    }
+
+    private void dig(String id, String kind) {
+        consoles.call(id, "dig.dig", Map.of("kind", kind));
+    }
+
+    private String map(String id) {
+        return (String) consoles.call(id, "dig.map", null);
+    }
+
+    private boolean atReceptionist(String id, String kind) {
+        return Boolean.TRUE.equals(consoles.call(id, "dig.atReceptionist", Map.of("kind", kind)));
     }
 }

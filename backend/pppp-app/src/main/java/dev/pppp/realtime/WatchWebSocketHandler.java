@@ -8,7 +8,8 @@ import dev.pppp.model.LiveEvent;
 import dev.pppp.model.UserRevokedEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.pppp.service.PlayerConsoles;
+import dev.pppp.service.Handoff;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.Bloodstains;
 import dev.pppp.service.game.NoteService;
@@ -45,7 +46,7 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
     static final CloseStatus NOT_PLAYING = new CloseStatus(4410, "Not playing right now");
 
     /** players: the watched player's name tags and notes as /ws/screen's text message. */
-    private record Frame(int[] pixels, String players) {}
+    private record Frame(byte[] png, String players) {}
 
     private record Out(String players, byte[] png) {}
 
@@ -53,26 +54,27 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
 
     /** By the watched player's id. */
     private final Map<String, Watched> watched = new ConcurrentHashMap<>();
-    private final PlayerConsoles consoles;
 
     private final PpppProperties.Features features;
 
-    WatchWebSocketHandler(PlayerConsoles consoles, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
+    private final ConsoleRouter router;
+
+    WatchWebSocketHandler(ConsoleRouter router, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
                           PpppProperties props) {
         this.features = props.flags();
-        this.consoles = consoles;
-        consoles.onFrame((userId, pixels) -> {
+        this.router = router;
+        router.onFrame((userId, png) -> {
             Watched w = watched.get(userId);
             if (w == null) return;
             try {
-                w.encoder().offer(new Frame(pixels, json.writeValueAsString(Map.of("ghosts", ghosts.onScreen(userId), "radar", ghosts.radar(userId), "notes", notes.visible(userId), "stains", stains.visible(userId)))));
+                w.encoder().offer(new Frame(png, json.writeValueAsString(Map.of("ghosts", ghosts.onScreen(userId), "radar", ghosts.radar(userId), "notes", notes.visible(userId), "stains", stains.visible(userId)))));
             } catch (JsonProcessingException e) {
                 throw new IllegalStateException(e);
             }
         });
         // The console stopped (paused and parked, see PlayerConsoles.onAway): admins watching it are told (they
         // retry). Closed on a virtual thread: this runs inside idle(), sometimes under LinkService's lock.
-        consoles.onAway(userId -> {
+        router.onAway(userId -> {
             Watched w = watched.get(userId);
             if (w == null) return;
             List<WebSocketSession> admins = w.sockets().keySet().stream().filter(WatchWebSocketHandler::admin).toList();
@@ -102,28 +104,28 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
             ScreenWebSocketHandler.close(session, NOT_LINKED);
             return;
         }
-        if (consoles.linkedWith(target) == null) {
+        if (router.linkedWith(target) == null) {
             if (!admin(session)) {
                 ScreenWebSocketHandler.close(session, NOT_LINKED);
                 return;
             }
-            if (!consoles.isAwake(target)) {
+            if (!router.isAwake(target)) {
                 ScreenWebSocketHandler.close(session, NOT_PLAYING);
                 return;
             }
         }
         Watched w = watched.computeIfAbsent(target, id -> {
             Map<WebSocketSession, Handoff<Out>> sockets = new ConcurrentHashMap<>();
-            FrameEncoder.Last last = new FrameEncoder.Last();
             return new Watched(new Handoff<>(1, frame -> {
-                Out out = new Out(frame.players(), last.png(frame.pixels()));
+                Out out = new Out(frame.players(), frame.png());
                 sockets.values().forEach(slot -> slot.offer(out));
             }), sockets);
         });
         Object[] sent = {null, null}; // the players message and picture this socket last got; only its handoff's thread touches it
         w.sockets().put(session, new Handoff<>(1, out -> send(session, out, sent)));
+        router.watching(target, "watch", true);
         // It may have stopped between the check above and now (onAway missed this socket).
-        if (admin(session) && consoles.linkedWith(target) == null && !consoles.isAwake(target)) {
+        if (admin(session) && router.linkedWith(target) == null && !router.isAwake(target)) {
             ScreenWebSocketHandler.close(session, NOT_PLAYING);
         }
     }
@@ -134,7 +136,7 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
         Watched w = target == null ? null : watched.get(target);
         if (w == null) return;
         w.sockets().remove(session);
-        if (w.sockets().isEmpty()) watched.remove(target);
+        if (w.sockets().isEmpty() && watched.remove(target) != null) router.watching(target, "watch", false);
     }
 
     /** The cable came out: everyone watching either player is told so. */

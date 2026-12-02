@@ -14,6 +14,7 @@ import dev.pppp.repository.ProgressRepository;
 import dev.pppp.repository.WonderRepository;
 import dev.pppp.service.LinkService;
 import dev.pppp.service.PlayerConsoles;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.game.ProgressTracker;
 import dev.pppp.model.ScoreRow;
 import io.micrometer.core.instrument.Counter;
@@ -45,7 +46,7 @@ public class GameMetrics implements MeterBinder {
             "LINK_CHALLENGE", "LINK_SESSION", "PLAYER_RESET", "WATCH_REACTION", "WAVE", "FEED_REACTION", "WONDER_TRADE", "WONDER_ARRIVED", "WONDER_POOL",
             "DEX_FIRST", "DAY_PLAYED");
 
-    private final PlayerConsoles consoles;
+    private final ConsoleRouter consoles;
     private final LinkService link;
     private final EventPublisher events;
     private final ScreenWebSocketHandler screens;
@@ -66,7 +67,7 @@ public class GameMetrics implements MeterBinder {
     private final ZoneId dayZone;
     private final Duration stainsFor;
 
-    public GameMetrics(PlayerConsoles consoles, LinkService link, EventPublisher events, ScreenWebSocketHandler screens,
+    public GameMetrics(ConsoleRouter consoles, LinkService link, EventPublisher events, ScreenWebSocketHandler screens,
                        AudioWebSocketHandler audio, WatchWebSocketHandler watch, ProgressRepository progress,
                        NoteRepository notes, ProgressTracker tracker, dev.pppp.repository.StatsRepository stats,
                        dev.pppp.repository.GiftRepository gifts, dev.pppp.repository.AccessRequestRepository requests,

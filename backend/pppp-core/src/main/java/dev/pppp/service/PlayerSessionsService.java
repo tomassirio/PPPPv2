@@ -1,6 +1,7 @@
 package dev.pppp.service;
 
 import dev.pppp.exception.NotFoundException;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.repository.CartridgeRepository;
 import dev.pppp.repository.PlayerRepository;
 import java.io.IOException;
@@ -22,12 +23,12 @@ public class PlayerSessionsService {
     public record PlayerSession(String userId, String cartridgeId, String state, String linkedWith, Long lastActive,
                                 Long closesAt, FileInfo save, FileInfo snapshot) {}
 
-    private final PlayerConsoles consoles;
+    private final ConsoleRouter consoles;
     private final PlayerRepository players;
     private final CartridgeRepository files;
     private final ChatService chat;
 
-    public PlayerSessionsService(PlayerConsoles consoles, PlayerRepository players, CartridgeRepository files,
+    public PlayerSessionsService(ConsoleRouter consoles, PlayerRepository players, CartridgeRepository files,
                                  ChatService chat) {
         this.consoles = consoles;
         this.players = players;

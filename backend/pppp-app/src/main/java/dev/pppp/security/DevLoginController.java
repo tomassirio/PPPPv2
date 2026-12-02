@@ -4,6 +4,7 @@ import dev.pppp.config.PpppProperties;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.ScoreEvent;
 import dev.pppp.service.game.ProgressTracker;
+import dev.pppp.service.worker.ConsoleRouter;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -37,14 +38,11 @@ class DevLoginController {
     private final ProgressTracker tracker;
     private final ApplicationEventPublisher events;
     private final StringRedisTemplate redis;
-    private final dev.pppp.service.game.PokecenterDig dig;
-    private final dev.pppp.service.game.AaaaCalls calls;
+    private final ConsoleRouter consoles;
 
     DevLoginController(PpppProperties props, ProgressTracker tracker, ApplicationEventPublisher events,
-                       StringRedisTemplate redis, dev.pppp.service.game.PokecenterDig dig,
-                       dev.pppp.service.game.AaaaCalls calls) {
-        this.dig = dig;
-        this.calls = calls;
+                       StringRedisTemplate redis, ConsoleRouter consoles) {
+        this.consoles = consoles;
         this.props = props;
         this.tracker = tracker;
         this.events = events;
@@ -54,28 +52,29 @@ class DevLoginController {
     /** Sends a player's running, free console to a map tile (pret map constant, x/y as warp_event counts them). */
     @GetMapping("/dev/warp")
     String warp(@RequestParam String user, @RequestParam String map, @RequestParam int x, @RequestParam int y) {
-        String why = dig.teleport(user.toLowerCase(Locale.ROOT), map, x, y);
+        String why = (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.teleport", Map.of("map", map, "x", x, "y", y));
         return why == null ? "ok" : why;
     }
 
     /** Drops a running console's party to 1 HP: walk into tall grass, lose, black out, and a bloodstain is left. */
     @GetMapping("/dev/faint")
     String faint(@RequestParam String user) {
-        return dig.oneHp(user.toLowerCase(Locale.ROOT));
+        return (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.oneHp", null);
     }
 
     /** Gives a running console's party member (slot 0-5) Pokérus: state infected (default), cured or none. */
     @GetMapping("/dev/pokerus")
     String pokerus(@RequestParam String user, @RequestParam(defaultValue = "0") int slot,
                    @RequestParam(defaultValue = "infected") String state) {
-        return dig.pokerus(user.toLowerCase(Locale.ROOT), slot, state);
+        return (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.pokerus", Map.of("slot", slot, "state", state));
     }
 
     /** Puts a Pokémon into a running console's party: species as the ROM names it, moves comma-separated. */
     @GetMapping("/dev/mon")
     String mon(@RequestParam String user, @RequestParam String species, @RequestParam(defaultValue = "40") int level,
                @RequestParam(defaultValue = "Tackle") List<String> moves, @RequestParam(defaultValue = "false") boolean shiny) {
-        return dig.give(user.toLowerCase(Locale.ROOT), species, level, moves, shiny);
+        return (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.give",
+                Map.of("species", species, "level", level, "moves", moves, "shiny", shiny));
     }
 
     /**
@@ -84,7 +83,7 @@ class DevLoginController {
      */
     @GetMapping("/dev/call")
     String call(@RequestParam String user, @RequestParam String call) {
-        return calls.redo(user.toLowerCase(Locale.ROOT), call);
+        return (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.call", Map.of("call", call));
     }
 
     /** Drops the player's cached scoreboard data (it is read again from Redis) and, with type, adds a feed entry. */
