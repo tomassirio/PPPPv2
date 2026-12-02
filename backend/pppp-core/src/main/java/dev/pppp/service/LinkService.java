@@ -95,6 +95,8 @@ public class LinkService {
         if (!brain) return; // a console worker: links are the brain's (its consoles are reached through ConsoleRouter)
         lobby.clear(); // no console survives a restart, so nobody is ready
         consoles.onIdle(this::left);
+        consoles.onCut(this::cut);
+        consoles.onLost(this::left); // their worker went away: as if they left
     }
 
     public synchronized LinkState state(String userId) {
@@ -329,6 +331,11 @@ public class LinkService {
     }
 
     /** The player's console went idle: out of the lobby, their challenges off, their session over. */
+    /** The network cable to another worker came out by itself (the peer went silent, or its worker went away). */
+    private synchronized void cut(String userId) {
+        end(userId, "CUT");
+    }
+
     private synchronized void left(String userId) {
         if (lobby.remove(userId)) lobbyChanged();
         List.copyOf(challenges.values()).stream()

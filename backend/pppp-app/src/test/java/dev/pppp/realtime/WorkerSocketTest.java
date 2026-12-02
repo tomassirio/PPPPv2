@@ -127,10 +127,13 @@ class WorkerSocketTest {
 
     @Test
     void aWorkerGoingAwayUnplacesItsPlayers() {
+        List<String> lost = new CopyOnWriteArrayList<>();
+        router.onLost(lost::add); // screens close 4503, link sessions end
         brainConsoles.pick("pal@x.y", "test");
         router.call("pal@x.y", "open", null);
         worker.close();
         waitFor(() -> router.worker("pal@x.y") == null, "the brain to notice");
+        waitFor(() -> lost.contains("pal@x.y"), "its player lost");
     }
 
     @Test

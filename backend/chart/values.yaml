@@ -29,7 +29,8 @@ nodeSelector:
 # ponytail: off until a brain and one worker have been played on (docs/superpowers/plans/2026-12-02-console-workers.md).
 workers:
   enabled: false
-  replicas: 1
+  replicas: 5        # one per node (required anti-affinity): the five Pis
+  consolesEach: 6    # Game Boys awake at once per worker (pppp.consoles.max on the workers)
   resources:
     limits:
       cpu: "4"
@@ -37,8 +38,6 @@ workers:
     requests:
       cpu: "1"
       memory: 1Gi
-  nodeSelector:
-    kubernetes.io/hostname: turing-02
 
 # The backend's settings: templates/configmap.yaml writes each one into the application.yml it mounts (a change
 # restarts the pod, which parks every running console). Durations: 250ms, 5s, 2m, 1h, 1d; sizes: 32KB, 8MB.

@@ -13,6 +13,7 @@ import dev.pppp.service.game.Dance;
 import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.ProgressTracker;
 import java.util.List;
+import java.util.function.BiConsumer;
 import dev.pppp.service.game.PokecenterDig;
 import dev.pppp.service.game.WonderTrade;
 import java.util.Map;
@@ -42,6 +43,8 @@ public class WorkerOps {
     private final Screens screens;
     private final Ghosts ghosts;
     private final ProgressTracker tracker;
+    /** Where a network cable's messages go (WorkerClient: to the brain, which relays them to the peer's worker). */
+    private volatile BiConsumer<String, byte[]> cableOut = (user, m) -> {};
     private final ObjectMapper json = new ObjectMapper();
 
     public WorkerOps(PlayerConsoles consoles, PokecenterDig dig, Dance dance, WonderTrade wonder, AaaaCalls calls,
@@ -55,6 +58,21 @@ public class WorkerOps {
         this.dance = dance;
         this.wonder = wonder;
         this.calls = calls;
+    }
+
+    public void cableOut(BiConsumer<String, byte[]> out) {
+        this.cableOut = out;
+    }
+
+    /**
+     * Reconnected to the brain: who watches what is the brain's to say again (its hello resends it), so a console
+     * nobody watches after a brain restart is paused as unwatched instead of running on.
+     */
+    public void forgetWants() {
+        for (String user : List.copyOf(wants.keySet())) {
+            wants.remove(user);
+            if (screens != null) screens.want(user, false);
+        }
     }
 
     /** The player has their /play screen open somewhere. */
@@ -110,6 +128,11 @@ public class WorkerOps {
             case "setSpeed" -> consoles.setSpeed(user, number(a, "speed").doubleValue());
             case "pickSprite" -> consoles.pickSprite(user, (String) a.get("key"), (String) a.get("color"));
             case "link" -> consoles.link(user, (String) a.get("peer"));
+            case "cableEnd" -> {
+                return consoles.cableEnd(user);
+            }
+            case "plugNetwork" -> consoles.plugNetwork(user, (String) a.get("peer"),
+                    new PlayerConsoles.CableEnd((String) a.get("sprite"), (String) a.get("color")), m -> cableOut.accept(user, m));
             case "unlink" -> {
                 return consoles.unlink(user);
             }

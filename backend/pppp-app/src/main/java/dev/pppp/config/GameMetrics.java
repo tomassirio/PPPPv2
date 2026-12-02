@@ -103,6 +103,7 @@ public class GameMetrics implements MeterBinder {
         for (String game : GAMES) {
             gauge(r, "pppp_consoles_by_game", "Game Boys in memory by cartridge", m -> count(s -> game.equals(game(s.cartridgeId()))), "game", game);
         }
+        gauge(r, "pppp_workers", "Console workers connected to the brain (0 with pppp.workers.role=all)", m -> consoles.workers().size());
         gauge(r, "pppp_consoles_fast", "Running Game Boys on Fast", m -> running().stream()
                 .map(consoles::speed).filter(v -> v != null && v > 1).count());
         gauge(r, "pppp_console_speed_avg", "Average measured speed of running Game Boys (1 = a real Game Boy)",

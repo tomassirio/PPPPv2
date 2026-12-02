@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 
@@ -125,5 +126,38 @@ class ConsoleRouterTest {
         router.gone("w1");
         assertThat(router.worker("a")).isNull();
         assertThatThrownBy(() -> router.call("b", "open", null)).hasMessage("No Game Boy is reachable right now");
+    }
+
+    @Test
+    void theWorkerWithFewestAwakeUnderItsCapWins() {
+        brain();
+        router.hello("w1", 2, List.of("a", "b"));
+        router.hello("w2", 6, List.of("c", "d", "e"));
+        router.awake("w1", Set.of("a")); // b is paused: w1 has room for one more
+        router.awake("w2", Set.of("c", "d", "e"));
+        router.call("f", "open", null);
+        assertThat(router.worker("f")).isEqualTo("w1");
+        router.awake("w1", Set.of("a", "f")); // now full
+        router.call("g", "open", null);
+        assertThat(router.worker("g")).isEqualTo("w2");
+    }
+
+    @Test
+    void everyWorkerFullIsConsolesFull() {
+        brain();
+        router.hello("w1", 1, List.of("a"));
+        router.awake("w1", Set.of("a"));
+        assertThatThrownBy(() -> router.call("b", "open", null)).isInstanceOf(ConsolesFullException.class);
+        assertThat(router.worker("b")).isNull();
+    }
+
+    /** A worker back from a blip still running someone the brain has since opened elsewhere: that copy goes. */
+    @Test
+    void aSecondCopyOnAnotherWorkerIsDiscarded() {
+        brain();
+        router.hello("w1", 6, List.of("a"));
+        router.hello("w2", 6, List.of("a"));
+        assertThat(router.worker("a")).isEqualTo("w1");
+        assertThat(sent).contains("w2:discard:a");
     }
 }

@@ -163,7 +163,7 @@ public class WorkerHub extends AbstractWebSocketHandler {
         }
         if ("awake".equals(n.kind())) router.awake(worker, Set.copyOf((List<String>) n.data()));
         else if ("spots".equals(n.kind())) spots(worker, json.convertValue(n.data(), new TypeReference<List<Ghosts.Mark>>() {}));
-        else if ("away".equals(n.kind()) || "idle".equals(n.kind())) router.remote(n.kind(), n.user());
+        else if ("away".equals(n.kind()) || "idle".equals(n.kind()) || "cut".equals(n.kind())) router.remote(n.kind(), n.user());
         else notes.forEach(l -> l.accept(worker, n));
     }
 
@@ -178,6 +178,10 @@ public class WorkerHub extends AbstractWebSocketHandler {
                 short[] samples = new short[b.payload().length / 2];
                 ByteBuffer.wrap(b.payload()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples);
                 router.audio(b.user(), samples);
+            }
+            case Wire.CABLE -> { // a network cable's bytes: to the worker holding the other end, as they are
+                String peer = router.peerOf(b.user()), to = peer == null ? null : router.worker(peer);
+                if (to != null) sendBinary(to, Wire.binary(Wire.CABLE, peer, b.payload()));
             }
             default -> binaries.forEach(l -> l.accept(worker, b));
         }

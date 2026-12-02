@@ -34,6 +34,7 @@
 	let ended = $state(false); // watching: the player is not (or no longer) linked
 	let notPlaying = $state(false); // an admin watching: their console is not running (4410); keeps retrying
 	let full = $state(false); // every Game Boy the server allows is running (4429); keeps retrying
+	let restarting = $state(false); // the machine running it went away (4503): it boots again elsewhere; keeps retrying
 	// The server shut the console down because nobody touched it for a while (close code 4408): no reconnecting
 	// until the player says so. Continue bumps `wake`, which opens the screen (and the console) again.
 	let away = $state(false);
@@ -47,7 +48,7 @@
 	});
 
 	const overlay = $derived(
-		ended ? 'Not linked' : away ? 'Paused while you were away' : notPlaying ? 'Not playing right now' : connected ? null : full ? 'All Game Boys are in use, waiting for one…' : 'Reconnecting…'
+		ended ? 'Not linked' : away ? 'Paused while you were away' : notPlaying ? 'Not playing right now' : connected ? null : full ? 'All Game Boys are in use, waiting for one…' : restarting ? 'Game Boy restarting…' : 'Reconnecting…'
 	);
 	// Who is on screen this frame (sprite top left, screen pixels; the player first, then ghosts), and their latest chat line.
 	let ghosts = $state<ScreenPlayer[]>([]);
@@ -257,6 +258,7 @@
 			ws.onmessage = (e) => {
 				notPlaying = false;
 				full = false;
+				restarting = false;
 				attempt = 0;
 				if (typeof e.data === 'string') nextGhosts = e.data;
 				else nextBlob = e.data;
@@ -268,6 +270,7 @@
 				radar = [];
 				notPlaying = !!watch && e.code === 4410;
 				full = !watch && e.code === 4429;
+				restarting = e.code === 4503;
 				if (watch && e.code === 4404) ended = true;
 				else if (!watch && e.code === 4408) away = true;
 				else if (!stopped) timer = setTimeout(connect, backoff(attempt++));

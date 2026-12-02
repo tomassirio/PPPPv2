@@ -27,6 +27,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -37,6 +39,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ConsoleRouter {
+    private static final Logger log = LoggerFactory.getLogger(ConsoleRouter.class);
     private final WorkerOps ops;
     private final ObjectMapper json;
     private final Duration timeout;
@@ -52,7 +55,10 @@ public class ConsoleRouter {
 
     private final List<BiConsumer<String, byte[]>> frameListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, short[]>> audioListeners = new CopyOnWriteArrayList<>();
-    private final List<Consumer<String>> away = new CopyOnWriteArrayList<>(), idle = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> away = new CopyOnWriteArrayList<>(), idle = new CopyOnWriteArrayList<>(),
+            cut = new CopyOnWriteArrayList<>(), lost = new CopyOnWriteArrayList<>();
+    /** Network cables between consoles on two workers, both ways: user -> the other end. The brain relays their bytes. */
+    private final Map<String, String> cables = new ConcurrentHashMap<>();
     /** This process's consoles (null in unit tests). */
     private final PlayerConsoles consoles;
     /** user -> kinds watched on the brain ("play", "watch", "audio"): told again to a worker that (re)connects. */
@@ -125,8 +131,20 @@ public class ConsoleRouter {
     /** A worker said hello: what it may run, and what it runs now. */
     public void hello(String worker, int cap, List<String> running) {
         workers.put(worker, cap);
-        running.forEach(user -> placement.put(user, worker));
         BiFunction<String, Wire.Call, CompletableFuture<Wire.Reply>> send = transport;
+        List<String> kept = new ArrayList<>();
+        for (String user : running) {
+            String other = placement.get(user);
+            // Running on another live worker too (this one came back after the brain placed them elsewhere): one
+            // console per player, so this copy closes (parking it would write over the live one's files).
+            if (other != null && !other.equals(worker) && workers.containsKey(other)) {
+                if (send != null) send.apply(worker, new Wire.Call(0, "discard", user, null));
+                continue;
+            }
+            placement.put(user, worker);
+            kept.add(user);
+        }
+        running = kept;
         if (send == null) return;
         // A worker that restarted lost who watches what: tell it again (no reply needed: id 0).
         for (String user : running) {
@@ -141,7 +159,15 @@ public class ConsoleRouter {
         awakeOn.remove(worker);
         List<String> users = placement.entrySet().stream().filter(e -> e.getValue().equals(worker)).map(Map.Entry::getKey).toList();
         users.forEach(placement::remove);
+        // Cables into them are cut: the far ends come out (off this thread: it is the closed socket's).
+        users.stream().filter(cables::containsKey).forEach(u -> Thread.ofVirtual().start(() -> remote("cut", u)));
+        if (!users.isEmpty()) Thread.ofVirtual().start(() -> users.forEach(u -> lost.forEach(l -> l.accept(u))));
         return users;
+    }
+
+    /** The worker running the player's console went away (a restart, a crash): the next open boots it elsewhere. */
+    public void onLost(Consumer<String> listener) {
+        lost.add(listener);
     }
 
     public void unplace(String user) {
@@ -158,12 +184,24 @@ public class ConsoleRouter {
     }
 
     /** The worker a console not running anywhere boots on: the one running the fewest. */
+    /**
+     * The worker a console boots on: among those with room (fewer awake than their pppp.consoles.max, 0 = no cap), the
+     * one with the fewest awake, then the fewest in memory. ConsolesFullException when every one is full.
+     */
     String choose() {
-        Map<String, Long> load = new HashMap<>();
-        workers.keySet().forEach(w -> load.put(w, 0L));
-        placement.values().forEach(w -> load.merge(w, 1L, Long::sum));
-        return load.entrySet().stream().min(Map.Entry.comparingByValue(Comparator.naturalOrder()))
-                .map(Map.Entry::getKey).orElseThrow(() -> new IllegalStateException("No Game Boy is reachable right now"));
+        if (workers.isEmpty()) throw new IllegalStateException("No Game Boy is reachable right now");
+        Map<String, Long> held = new HashMap<>();
+        placement.values().forEach(w -> held.merge(w, 1L, Long::sum));
+        return workers.entrySet().stream()
+                .filter(w -> w.getValue() <= 0 || awakeOn(w.getKey()) < w.getValue())
+                .min(Comparator.<Map.Entry<String, Integer>>comparingLong(w -> awakeOn(w.getKey()))
+                        .thenComparingLong(w -> held.getOrDefault(w.getKey(), 0L)))
+                .map(Map.Entry::getKey)
+                .orElseThrow(() -> new ConsolesFullException("All Game Boys are in use; one frees up when someone stops playing"));
+    }
+
+    private long awakeOn(String worker) {
+        return awakeOn.getOrDefault(worker, Set.of()).size();
     }
 
     // ---- what brain code calls: PlayerConsoles' methods, wherever the console runs ----
@@ -220,12 +258,61 @@ public class ConsoleRouter {
     }
 
     /** Plugs the cable between two consoles (on one worker until the network cable: Phase 2). */
+    /**
+     * Plugs a link cable. Consoles on one worker (or in this process) get the lockstep cable; on two workers, a
+     * network cable each, whose bytes the brain relays ({@link #peerOf}).
+     */
     public void link(String a, String b) {
-        call(a, "link", Map.of("peer", b));
+        String wa = worker(a), wb = worker(b);
+        if (transport == null || wa == null || wb == null || wa.equals(wb)) {
+            call(a, "link", Map.of("peer", b));
+            return;
+        }
+        PlayerConsoles.CableEnd endA = call(a, "cableEnd", null, PlayerConsoles.CableEnd.class),
+                endB = call(b, "cableEnd", null, PlayerConsoles.CableEnd.class);
+        cables.put(a, b);
+        cables.put(b, a);
+        try {
+            call(a, "plugNetwork", end(b, endB));
+            call(b, "plugNetwork", end(a, endA));
+        } catch (RuntimeException e) {
+            unlink(a);
+            throw e;
+        }
     }
 
+    private static Map<String, Object> end(String peer, PlayerConsoles.CableEnd e) {
+        Map<String, Object> args = new HashMap<>(); // sprite and color may be null
+        args.put("peer", peer);
+        args.put("sprite", e.sprite());
+        args.put("color", e.color());
+        return args;
+    }
+
+    /** Pulls the player's cable (both ends) and parks the consoles. Returns who was at the other end, or null. */
     public String unlink(String user) {
-        return (String) call(user, "unlink", null);
+        String peer = cables.remove(user);
+        if (peer == null) return (String) call(user, "unlink", null);
+        cables.remove(peer);
+        for (String end : List.of(user, peer)) {
+            try {
+                call(end, "unlink", null);
+            } catch (RuntimeException e) {
+                log.debug("Unplugging {}: {}", end, e.getMessage());
+            }
+        }
+        return peer;
+    }
+
+    /** The other end of the player's network cable (on another worker), or null. */
+    public String peerOf(String user) {
+        return cables.get(user);
+    }
+
+    /** A network cable came out by itself: the peer went silent, or its worker went away. */
+    public void onCut(Consumer<String> listener) {
+        cut.add(listener);
+        if (consoles != null) consoles.onCut(listener);
     }
 
     public byte[] readBytes(String user, int address, int length) {
@@ -243,6 +330,8 @@ public class ConsoleRouter {
     }
 
     public String linkedWith(String user) {
+        String peer = cables.get(user);
+        if (peer != null) return peer;
         ConsoleStatus s = status(user);
         return s == null ? null : s.linkedWith();
     }
@@ -309,6 +398,18 @@ public class ConsoleRouter {
 
     /** A worker's note "away" / "idle". */
     public void remote(String kind, String user) {
+        if (kind.equals("cut")) {
+            String peer = cables.remove(user);
+            if (peer == null) return;
+            cables.remove(peer);
+            try {
+                call(peer, "unlink", null); // the far end, still plugged
+            } catch (RuntimeException e) {
+                log.debug("Unplugging {}: {}", peer, e.getMessage());
+            }
+            cut.forEach(l -> l.accept(user));
+            return;
+        }
         (kind.equals("away") ? away : idle).forEach(l -> l.accept(user));
     }
 

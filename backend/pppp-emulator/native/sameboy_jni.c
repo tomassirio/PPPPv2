@@ -30,6 +30,16 @@ typedef struct Console {
     int paperRows;
     bool printing;        /* a print command came and the printer has not finished it yet */
     long long transfers;  /* serial transfers the game started (SC written with bit 7) while the printer is in */
+    /* Network cable ("Network cable" below): bytes to and from a peer on another worker. */
+    bool network;
+    struct Msg { uint8_t type, byte; long long t0; } inbox[1024], outbox[1024];
+    int inHead, inCount, outCount;
+    struct Serial { long long t; uint8_t sc, sb; } hist[64];
+    int histHead, histCount;
+    bool starting, stalled, follows, inFrame;
+    int bitsIn;
+    uint8_t reply;
+    long long peerTime, timeSent, frameStart;
 } Console;
 
 static Console *of(jlong handle) { return (Console *) (intptr_t) handle; }
@@ -98,6 +108,196 @@ static void cableIn(Console *c) {
     GB_disconnect_serial(c->gb);
     GB_set_serial_transfer_bit_start_callback(c->gb, bitStart);
     GB_set_serial_transfer_bit_end_callback(c->gb, bitEnd);
+}
+
+/*
+ * Network cable: the link cable between consoles on two workers, as BGB's link protocol does it. Only bytes cross,
+ * as messages {type, byte, t0} with t0 the sender's ticks since the plug:
+ * 1. A console starting a transfer (SC with bit 7 and its own clock) sends TRANSFER{its SB} and stalls until the REPLY;
+ *    its 8 bit ends read the reply's bits.
+ * 2. The receiver answers from what its end showed at t0 (SB while listening, 0xFF while sending itself, 0x00 off)
+ *    and, if it listened then and still does untouched, takes the byte. It handles a TRANSFER once its time reaches t0.
+ * 3. A console that got a TRANSFER (the listener) never runs past the sender's last known time (TIME messages).
+ * Both sending at once: both stall, neither follows, both get their reply. Messages go to an outbox Java sends on.
+ */
+#define MSG_TRANSFER 1
+#define MSG_REPLY 2
+#define MSG_TIME 3
+#define TIME_EVERY 4096 /* ticks between two TIME messages from a running console (half a serial byte) */
+
+static long long nowOf(Console *c) { return c->ticks - c->linkedAt; }
+
+static void remember(Console *c, uint8_t sc, uint8_t sb) {
+    int i = (c->histHead + c->histCount) % 64;
+    if (c->histCount == 64) c->histHead = (c->histHead + 1) % 64; else c->histCount++;
+    c->hist[i] = (struct Serial) {nowOf(c), sc, sb};
+}
+
+/** SC and SB at time t: the newest change at or before it. */
+static struct Serial serialAt(Console *c, long long t) {
+    struct Serial s = c->hist[c->histHead];
+    for (int k = 0; k < c->histCount; k++) {
+        struct Serial h = c->hist[(c->histHead + k) % 64];
+        if (h.t <= t) s = h;
+    }
+    return s;
+}
+
+static void send(Console *c, uint8_t type, uint8_t byte) {
+    long long t = nowOf(c);
+    c->timeSent = t;
+    if (type == MSG_TIME && c->outCount && c->outbox[c->outCount - 1].type == MSG_TIME) {
+        c->outbox[c->outCount - 1].t0 = t;
+        return;
+    }
+    if (c->outCount == 1024) return; /* Java takes the outbox after every run: cannot fill */
+    c->outbox[c->outCount++] = (struct Msg) {type, byte, t};
+}
+
+static bool cableWrite(GB_gameboy_t *gb, uint16_t addr, uint8_t data) {
+    Console *c = GB_get_user_data(gb);
+    if (addr == 0xFF02) {
+        if ((data & 0x81) == 0x81) c->starting = true;
+        remember(c, data & 0x83, GB_safe_read_memory(gb, 0xFF01));
+    } else if (addr == 0xFF01) {
+        remember(c, GB_safe_read_memory(gb, 0xFF02) & 0x83, data);
+    }
+    return true;
+}
+
+/* Rule 1: the sender freezes from its first bit until the REPLY. */
+static void cableBitStart(GB_gameboy_t *gb, bool bit) {
+    Console *c = GB_get_user_data(gb);
+    if (!c->starting) return;
+    c->starting = false;
+    c->follows = false;
+    c->bitsIn = 0;
+    c->stalled = true;
+    c->bits += 8;
+    send(c, MSG_TRANSFER, GB_safe_read_memory(gb, 0xFF01));
+}
+
+static bool cableBitEnd(GB_gameboy_t *gb) {
+    Console *c = GB_get_user_data(gb);
+    if (c->bitsIn >= 8) return true;
+    bool bit = c->reply >> (7 - c->bitsIn) & 1;
+    if (++c->bitsIn == 8) remember(c, GB_safe_read_memory(gb, 0xFF02) & 0x83, GB_safe_read_memory(gb, 0xFF01));
+    return bit;
+}
+
+/* Rule 2: a TRANSFER is answered from the receiver's state at t0. False: wait (the receiver is not at t0 yet). */
+static bool handle(Console *c, struct Msg *m) {
+    if (m->t0 > c->peerTime) c->peerTime = m->t0;
+    if (m->type == MSG_REPLY) {
+        c->reply = m->byte;
+        c->stalled = false;
+    } else if (m->type == MSG_TRANSFER) {
+        if (!c->stalled) c->follows = true; /* both sent at once: the stalled one does not listen */
+        if (!c->stalled && nowOf(c) < m->t0) return false;
+        long long t = m->t0 < nowOf(c) ? m->t0 : nowOf(c);
+        struct Serial then = serialAt(c, t), last = c->hist[(c->histHead + c->histCount - 1) % 64];
+        uint8_t sc = GB_safe_read_memory(c->gb, 0xFF02) & 0x83;
+        bool listened = (then.sc & 0x81) == 0x80, listening = (sc & 0x81) == 0x80;
+        uint8_t answer = !(then.sc & 0x80) ? 0x00 : (then.sc & 1) ? 0xFF : then.sb;
+        if (listened && listening && last.t <= m->t0) {
+            for (int i = 0; i < 8; i++) GB_serial_set_data_bit(c->gb, m->byte >> (7 - i) & 1);
+            remember(c, GB_safe_read_memory(c->gb, 0xFF02) & 0x83, m->byte);
+            c->bits += 8;
+        }
+        send(c, MSG_REPLY, answer);
+    }
+    return true;
+}
+
+static void deliver(Console *c) {
+    while (c->inCount && handle(c, &c->inbox[c->inHead])) {
+        c->inHead = (c->inHead + 1) % 1024;
+        c->inCount--;
+    }
+}
+
+/** The peer is gone (or the cable pulled): a stalled transfer reads 0xFF, as with nothing plugged in; the printer goes back. */
+static void cableOut(Console *c) {
+    if (c->stalled) {
+        c->reply = 0xFF;
+        c->stalled = false;
+    }
+    c->network = c->follows = c->inFrame = false;
+    printerIn(c);
+}
+
+JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_cablePlug(JNIEnv *env, jclass cls, jlong h) {
+    Console *c = of(h);
+    GB_disconnect_serial(c->gb);
+    GB_set_write_memory_callback(c->gb, cableWrite);
+    GB_set_serial_transfer_bit_start_callback(c->gb, cableBitStart);
+    GB_set_serial_transfer_bit_end_callback(c->gb, cableBitEnd);
+    c->network = true;
+    c->linkedAt = c->ticks;
+    c->inHead = c->inCount = c->outCount = c->histHead = c->histCount = 0;
+    c->starting = c->stalled = c->follows = c->inFrame = false;
+    c->bitsIn = 8;
+    c->reply = 0xFF;
+    c->peerTime = c->timeSent = 0;
+    remember(c, GB_safe_read_memory(c->gb, 0xFF02) & 0x83, GB_safe_read_memory(c->gb, 0xFF01));
+}
+
+/** Messages from the peer, 10 bytes each: type, byte, t0 (big-endian). A TIME replaces a TIME at the inbox's tail. */
+JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_cablePut(JNIEnv *env, jclass cls, jlong h, jbyteArray messages) {
+    Console *c = of(h);
+    if (!c->network) return;
+    jsize n = (*env)->GetArrayLength(env, messages);
+    jbyte *b = (*env)->GetByteArrayElements(env, messages, NULL);
+    for (jsize i = 0; i + 10 <= n; i += 10) {
+        long long t0 = 0;
+        for (int k = 0; k < 8; k++) t0 = t0 << 8 | (uint8_t) b[i + 2 + k];
+        struct Msg m = {(uint8_t) b[i], (uint8_t) b[i + 1], t0};
+        struct Msg *tail = c->inCount ? &c->inbox[(c->inHead + c->inCount - 1) % 1024] : NULL;
+        if (m.type == MSG_TIME && tail && tail->type == MSG_TIME) tail->t0 = t0;
+        else if (c->inCount < 1024) c->inbox[(c->inHead + c->inCount++) % 1024] = m;
+    }
+    (*env)->ReleaseByteArrayElements(env, messages, b, JNI_ABORT);
+    deliver(c);
+}
+
+/* Rule 3. Runs the frame on until vblank or a frame of ticks (true), or until blocked (false): stalled for a REPLY, or
+   listening and at the sender's last known time. Called again, it carries on with the same frame. */
+JNIEXPORT jboolean JNICALL Java_dev_pppp_emulator_SameBoy_cableRunFrame(JNIEnv *env, jclass cls, jlong h) {
+    Console *c = of(h);
+    if (!c->inFrame) {
+        c->vblank = false;
+        c->frameStart = c->ticks;
+        c->inFrame = true;
+    }
+    while (!c->vblank && c->ticks - c->frameStart < TICKS_PER_FRAME) {
+        if (c->stalled || (c->follows && nowOf(c) >= c->peerTime)) return false;
+        c->ticks += GB_run(c->gb);
+        if (c->inCount) deliver(c);
+        if (nowOf(c) - c->timeSent >= TIME_EVERY) send(c, MSG_TIME, 0);
+    }
+    c->inFrame = false;
+    return true;
+}
+
+/** The messages to send since the last call, or null. */
+JNIEXPORT jbyteArray JNICALL Java_dev_pppp_emulator_SameBoy_cableTake(JNIEnv *env, jclass cls, jlong h) {
+    Console *c = of(h);
+    if (!c->outCount) return NULL;
+    jbyteArray out = (*env)->NewByteArray(env, c->outCount * 10);
+    jbyte buf[10];
+    for (int i = 0; i < c->outCount; i++) {
+        struct Msg m = c->outbox[i];
+        buf[0] = (jbyte) m.type;
+        buf[1] = (jbyte) m.byte;
+        for (int k = 0; k < 8; k++) buf[2 + k] = (jbyte) (m.t0 >> (56 - 8 * k));
+        (*env)->SetByteArrayRegion(env, out, i * 10, 10, buf);
+    }
+    c->outCount = 0;
+    return out;
+}
+
+JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_cableCut(JNIEnv *env, jclass cls, jlong h) {
+    cableOut(of(h));
 }
 
 JNIEXPORT jlong JNICALL Java_dev_pppp_emulator_SameBoy_create(JNIEnv *env, jclass cls, jbyteArray bootRom, jbyteArray rom,
@@ -192,7 +392,8 @@ JNIEXPORT void JNICALL Java_dev_pppp_emulator_SameBoy_unlink(JNIEnv *env, jclass
         printerIn(c->peer);
     }
     c->peer = NULL;
-    printerIn(c);
+    if (c->network) cableOut(c);
+    else printerIn(c);
 }
 
 /** True while the printer is still printing what it was last sent (a job can be several print commands). */

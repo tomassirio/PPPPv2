@@ -46,6 +46,8 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
     /** Closing code when the console stopped under an open tab (nobody touched it, an admin closed it or reset the
      * run; PlayerConsoles.onAway): the page says so and waits for Continue instead of reconnecting. */
     static final CloseStatus AWAY = new CloseStatus(4408, "Paused while you were away");
+    /** The worker running the console went away: the page reconnects, and the console boots again on another. */
+    static final CloseStatus RESTARTING = new CloseStatus(4503, "Game Boy restarting");
 
     private record Frame(byte[] png, List<Ghosts.OnScreen> ghosts, List<Ghosts.OnScreen> radar, List<NoteService.Shown> notes, List<Bloodstains.Shown> stains) {}
 
@@ -82,6 +84,15 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
         // or lands in a fresh viewer; a console resumed meanwhile (someone just opened it) keeps its screens. No lock
         // of ours: this runs inside idle(), also from LinkService while it holds its own lock. The closes run on a
         // virtual thread so a slow client cannot hold anyone up.
+        router.onLost(userId -> {
+            List<WebSocketSession> closing = new java.util.ArrayList<>();
+            viewers.computeIfPresent(userId, (id, v) -> {
+                closing.addAll(v.sockets().keySet());
+                v.sockets().clear();
+                return null;
+            });
+            closing.forEach(s -> close(s, RESTARTING));
+        });
         router.onAway(userId -> {
             List<WebSocketSession> closing = new java.util.ArrayList<>();
             viewers.computeIfPresent(userId, (id, v) -> {

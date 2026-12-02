@@ -231,5 +231,9 @@ sending at once both stall and neither follows, so neither waits for the other.
 - **The network cable off the bench.** Proven frame-stepped with simulated latency, not yet with two threads pacing
   themselves against the wall clock on two Pis. The handshake needed `DRIFT_PPM` in lockstep; real threads jitter on
   their own, but `CrossWorkerLinkTest` and a first prod link are the proof. Over 10 ms one way it does not connect.
+  Update 2026-12-02: on real threads at 1x (one Mac, no drift added) `NetworkCableTest` traded Crystal x Crystal at 0
+  and 5 ms, Crystal x Silver and Gold x Silver at 2 ms, and battled in step (Crystal x Crystal 2 ms, x Silver 5 ms);
+  `CrossWorkerLinkTest` met in the Trade Center across two worker contexts through the brain's relay. Still to see:
+  two Pis over the LAN.
 - **CPU on shared nodes.** v1, Redis, Prometheus and the frontend share the 5 nodes; worker requests and caps stay low
   until measured.
