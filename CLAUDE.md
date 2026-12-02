@@ -458,6 +458,17 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   the dig always). Browser: `/public/config` `disabled`, `feature('x')` in config.svelte.ts hides the UI (menus,
   panels: chat / link show a note in their slot, dialogs, admin tools). Queued gifts and Wonder Trade arrivals are
   still delivered while their feature is off.
+- Done (phase 1 of console workers; spec docs/superpowers/specs/2026-12-01-console-workers-design.md, plan
+  docs/superpowers/plans/2026-12-02-console-workers.md): `pppp.workers.role` all (default, one process as before) |
+  brain | worker, same jar. Brain code reaches consoles only through `ConsoleRouter` (core `service/worker`: placement
+  user -> worker, least loaded on open; with role all it runs `WorkerOps` in-process). Workers dial the brain's
+  `/internal/worker` (header X-Worker-Secret = `pppp.workers.secret`; `WorkerHub` brain side, `WorkerClient` worker
+  side): JSON calls/replies/notes (`Wire`), binary FRAME/AUDIO only for consoles someone watches (`Screens`, "play" /
+  "watch" / "audio" wants). Worker notes: event (republished as LiveEvent; one naming a user makes the brain and other
+  workers re-read their stored progress, GAME_STATE fills the brain's summary), away, idle, awake (scoreboard
+  "online"), spots (`Ghosts.Mark`, forwarded to the other workers). LinkService is brain-only. Cross-worker links are
+  phase 2 (the byte cable); until then a link needs both consoles on one worker. Chart `workers.enabled` (off) adds
+  StatefulSet `ppppv2-backend-worker` and makes the backend pod the brain; needs `application.workers.secret`.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
