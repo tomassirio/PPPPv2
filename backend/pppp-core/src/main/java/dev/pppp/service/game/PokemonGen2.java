@@ -879,6 +879,29 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
         return ram.u8(at) << 16 | ram.u8(at + 1) << 8 | ram.u8(at + 2);
     }
 
+    /**
+     * The party as last saved, from the battery save's sPokemonData (the game's own copy of wPokemonData, so the same
+     * offsets apply; TradeSave has both addresses). Empty when the game was never saved or the party is not
+     * well-formed. For a Pib whose console has not run since the profile learnt something new.
+     */
+    public List<PartyMon> savedParty(byte[] sav) {
+        TradeSave.Layout l = TradeSave.layout(this);
+        int from = sram(l.data()[0], l.data()[1]), length = l.pokemonEnd() - l.pokemon();
+        if (sav == null || sav.length < from + length || (sav[sram(1, 0xA008)] & 0xFF) != SAVE_CHECK_VALUE_1) return List.of();
+        Ram ram = new Ram(l.pokemon(), java.util.Arrays.copyOfRange(sav, from, from + length));
+        int count = ram.u8(at.partyCount), species = at.partyCount + 1, mons = at.partyCount + 8;
+        if (count > 6 || ram.u8(species + count) != 0xFF) return List.of();
+        List<PartyMon> members = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int mon = mons + i * MON_SIZE, id = ram.u8(mon);
+            if (id < 1 || id > DEX_SIZE) return List.of();
+            boolean egg = ram.u8(species + i) == EGG;
+            members.add(member(ram, mon, at.partyCount + PARTY_NICKNAMES + i * NAME_LENGTH, egg,
+                    shiny(ram.u8(mon + MON_DVS), ram.u8(mon + MON_DVS + 1))));
+        }
+        return List.copyOf(members);
+    }
+
     /** A party member for the profile: the struct at mon, its nickname at nick. */
     private PartyMon member(Ram ram, int mon, int nick, boolean egg, boolean shiny) {
         int id = ram.u8(mon), hp = ram.u16(mon + MON_HP), item = ram.u8(mon + MON_ITEM);

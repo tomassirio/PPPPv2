@@ -1,13 +1,14 @@
 package dev.pppp.service.game;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 /**
  * Power Rating per species, Gen 2 dex number 1..251, from its base stat total (BST: the six base stats added up, the
  * number competitive play ranks species by). The totals are BaseData's in the Crystal ROM (pret
- * data/pokemon/base_stats, the same in Gold and Silver). Bands: S box legends (Mewtwo, Lugia, Ho-Oh) and M mythicals
- * (Mew, Celebi) 100, A 525+ 70, B 480-524 45, C 420-479 30, D 340-419 20, E 300-339 10, F under 300 5. A few whose
+ * data/pokemon/base_stats, the same in Gold and Silver). Bands: S+ box legends (Mewtwo, Lugia, Ho-Oh) and M mythicals
+ * (Mew, Celebi) 100, S the legendary birds and beasts 85, A 525+ 70, B 480-524 45, C 420-479 30, D 340-419 20, E 300-339 10, F under 300 5. A few whose
  * total undersells them in Gen 2 play are moved up by hand ({@link #RAISED}).
  */
 public final class PowerRating {
@@ -33,8 +34,11 @@ public final class PowerRating {
     /** Hand picks over the BST band: Steelix (200 Def), Scizor and Heracross (Gen 2's best attackers), Skarmory. */
     static final Map<Integer, String> RAISED = Map.of(208, "A", 212, "A", 214, "A", 227, "B");
 
-    private static final Map<String, Integer> POINTS = Map.of("S", 100, "M", 100, "A", 70, "B", 45, "C", 30, "D", 20,
+    private static final Map<String, Integer> POINTS = Map.of("S+", 100, "S", 85, "M", 100, "A", 70, "B", 45, "C", 30, "D", 20,
             "E", 10, "F", 5);
+
+    /** Articuno, Zapdos, Moltres, Raikou, Entei, Suicune. */
+    private static final Set<Integer> LEGENDS = Set.of(144, 145, 146, 243, 244, 245);
 
     static final int TOTAL_WITHOUT_MYTHICALS = IntStream.rangeClosed(1, 251).filter(d -> d != 151 && d != 251)
             .map(PowerRating::of).sum();
@@ -44,11 +48,12 @@ public final class PowerRating {
         return dex >= 1 && dex <= 251 ? BST[dex - 1] : 0;
     }
 
-    /** The species' tier letter (S, M, A..F, see the class comment); null outside 1..251. */
+    /** The species' tier letter (S+, S, M, A..F, see the class comment); null outside 1..251. */
     public static String tier(int dex) {
         if (dex < 1 || dex > 251) return null;
         if (dex == 151 || dex == 251) return "M";
-        if (dex == 150 || dex == 249 || dex == 250) return "S";
+        if (dex == 150 || dex == 249 || dex == 250) return "S+";
+        if (LEGENDS.contains(dex)) return "S";
         String raised = RAISED.get(dex);
         if (raised != null) return raised;
         int t = bst(dex);

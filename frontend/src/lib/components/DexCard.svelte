@@ -222,6 +222,12 @@
 		--head-ink: #fff;
 		box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), 0 0 22px -2px rgb(240 100 40 / 0.75);
 	}
+	.card.t-S\+ {
+		--edge: conic-gradient(from var(--tier-turn), #3a0f5c, #9d4edd 14%, #ffd166 27%, #fff6d5 33%, #ffd166 39%, #9d4edd 52%, #3a0f5c 64%, #c77dff 82%, #3a0f5c);
+		--head-ink: #ffd166;
+		box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), 0 0 22px -2px rgb(123 44 191 / 0.8);
+		animation: pop 120ms ease-out, tier-turn 4s linear infinite;
+	}
 	.card.t-M {
 		--edge: conic-gradient(from var(--tier-turn), #ff6fb5, #ffd36f, #7dffb0, #6fd8ff, #b58cff, #ff6fb5);
 		--head-ink: #1d1f1c;
@@ -247,6 +253,9 @@
 	}
 	.tier-name.t-S {
 		color: #e0452a;
+	}
+	.tier-name.t-S\+ {
+		color: #9b4dde;
 	}
 	.tier-name.t-A {
 		color: #c9930f;

@@ -171,6 +171,18 @@
 	dialog:global(.tier-M) .band {
 		animation: tier-turn 6s linear infinite;
 	}
+	dialog:global(.tier-S\+) {
+		--ink: #ffe9a8;
+	}
+	dialog:global(.tier-S\+) .band {
+		text-shadow: 0 1px 2px rgb(26 8 38 / 0.9);
+		animation: tier-turn 4s linear infinite;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		dialog .band {
+			animation: none !important;
+		}
+	}
 	.no {
 		font-size: 11px;
 	}
