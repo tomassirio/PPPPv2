@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.config.PpppProperties;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.service.PlayerConsoles;
+import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.worker.Wire;
 import dev.pppp.service.worker.Screens;
 import dev.pppp.service.worker.WorkerOps;
@@ -49,7 +50,10 @@ public class WorkerClient {
     private volatile WebSocket socket;
     private volatile boolean stopping;
 
-    WorkerClient(PpppProperties props, PlayerConsoles consoles, WorkerOps ops, Screens screens, ObjectMapper json) {
+    private final Ghosts ghosts;
+
+    WorkerClient(PpppProperties props, PlayerConsoles consoles, WorkerOps ops, Screens screens, Ghosts ghosts, ObjectMapper json) {
+        this.ghosts = ghosts;
         this.settings = props.workers();
         this.consoles = consoles;
         this.ops = ops;
@@ -68,6 +72,21 @@ public class WorkerClient {
         consoles.onIdle(user -> note("idle", user, null));
         Thread.ofVirtual().name("worker-out").start(this::drain);
         Thread.ofVirtual().name("worker-dial").start(this::dial);
+        Thread.ofVirtual().name("worker-spots").start(this::spots);
+    }
+
+    /** Where this worker's players stand, to the brain (and through it every other worker): what moved, ~30 times a second. */
+    private void spots() {
+        while (!stopping) {
+            try {
+                Thread.sleep(33);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (socket == null) continue;
+            List<Ghosts.Mark> moved = ghosts.changed();
+            if (!moved.isEmpty()) note("spots", null, moved);
+        }
     }
 
     /** Binary frames from the brain (later tasks: Ghosts, cable bytes). */
@@ -105,6 +124,7 @@ public class WorkerClient {
                         .connectTimeout(Duration.ofSeconds(5))
                         .buildAsync(settings.brain(), new Listener()).join();
                 out.clear(); // what was queued while away is stale; the hello says what runs now
+                ghosts.reconnected(); // the brain sends the others again, ours go out again
                 send(new Wire.Note("hello", null, Map.of("name", name, "cap", cap, "running", List.copyOf(consoles.running()))));
                 log.info("Worker {} connected to {}", name, settings.brain());
                 return; // Listener.onClose / onError dials again

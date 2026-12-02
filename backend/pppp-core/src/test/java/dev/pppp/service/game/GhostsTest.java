@@ -49,4 +49,27 @@ class GhostsTest {
         Ghosts.draw(screen, sprite, -15, 5); // only its last column shows, at x 0
         assertThat(screen[5 * 160]).isNotZero();
     }
+
+    /** Two console workers and the brain: each worker tells the others where its players stand. */
+    @Test
+    void playersOnOtherWorkersShowUp() {
+        var props = PpppProperties.defaults(List.of(), null);
+        var a = new Ghosts(null, props);
+        var b = new Ghosts(null, props);
+        var brain = new Ghosts(null, props);
+        a.stand(new Ghosts.Mark("ann", "ROUTE_29", 160, 80, "gold", 1, 0, 0, true), new int[256]);
+        b.stand(new Ghosts.Mark("bob", "ROUTE_29", 208, 80, "silver", 1, 0, 0, true), new int[256]); // 3 steps right
+        var fromA = a.changed();
+        assertThat(a.changed()).as("nothing new").isEmpty();
+        b.apply(fromA);
+        brain.apply(fromA);
+        brain.apply(b.changed());
+        assertThat(b.onScreen("bob")).extracting(Ghosts.OnScreen::user).containsExactly("bob", "ann");
+        assertThat(brain.onScreen("ann")).extracting(Ghosts.OnScreen::user).containsExactly("ann", "bob");
+        assertThat(brain.where("bob")).isEqualTo(new Ghosts.Where("ROUTE_29", 208, 80));
+        a.leave("ann");
+        brain.apply(a.changed()); // a gone mark
+        assertThat(brain.onScreen("bob")).extracting(Ghosts.OnScreen::user).containsExactly("bob");
+        assertThat(brain.where("ann")).isNull();
+    }
 }

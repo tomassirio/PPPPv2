@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 class WorkerOpsTest {
     private final PlayerConsoles consoles = mock(PlayerConsoles.class);
-    private final WorkerOps ops = new WorkerOps(consoles, null, null, null, null, null);
+    private final WorkerOps ops = new WorkerOps(consoles, null, null, null, null, null, null);
 
     @Test
     void runsTheOp() {

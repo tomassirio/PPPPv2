@@ -7,7 +7,11 @@ import dev.pppp.exception.NotFoundException;
 import dev.pppp.exception.RateLimitedException;
 import dev.pppp.service.PlayerConsoles;
 import dev.pppp.service.game.AaaaCalls;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.service.game.Dance;
+import dev.pppp.service.game.Ghosts;
+import java.util.List;
 import dev.pppp.service.game.PokecenterDig;
 import dev.pppp.service.game.WonderTrade;
 import java.util.Map;
@@ -35,9 +39,12 @@ public class WorkerOps {
     /** Who looks at each console, by kind: "play" (their /play screen), "watch" (spectators, admins), "audio". */
     private final Map<String, Set<String>> wants = new ConcurrentHashMap<>();
     private final Screens screens;
+    private final Ghosts ghosts;
+    private final ObjectMapper json = new ObjectMapper();
 
     public WorkerOps(PlayerConsoles consoles, PokecenterDig dig, Dance dance, WonderTrade wonder, AaaaCalls calls,
-                     Screens screens) {
+                     Screens screens, Ghosts ghosts) {
+        this.ghosts = ghosts;
         this.screens = screens;
         if (consoles != null) consoles.screens(this::watched); // the unwatched sweep parks a console nobody plays on
         this.consoles = consoles;
@@ -127,6 +134,7 @@ public class WorkerOps {
                 if (screens != null) screens.want(user, wants(user, "play") || wants(user, "watch"));
             }
             case "dance" -> dance.dance(user);
+            case "spots" -> ghosts.apply(json.convertValue(a.get("marks"), new TypeReference<List<Ghosts.Mark>>() {}));
             case "wonderTrade" -> {
                 return wonder.trade(user, number(a, "slot").intValue(), number(a, "species").intValue());
             }

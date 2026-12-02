@@ -59,8 +59,18 @@ public class Ghosts {
     /** How much of the ghost shows over the game, out of 256. */
     private static final int ALPHA = 192;
 
-    /** A player on a map: world pixels of their sprite's top left, and the 16x16 frame to draw (0 = see-through). */
-    record Spot(String map, int x, int y, int[] sprite) {}
+    /**
+     * A player on a map: world pixels of their sprite's top left, and the 16x16 frame to draw (0 = see-through; null:
+     * nothing to draw, their ROM is not readable here); free: in the overworld with no menu, text box or battle open.
+     */
+    record Spot(String map, int x, int y, int[] sprite, boolean free) {}
+
+    /**
+     * Where a player stands, as one process tells the others (console workers, through the brain): what Spot holds,
+     * with the sprite as its ROM key (cartridge, sprite id, palette, facing) instead of pixels. map null: gone.
+     */
+    public record Mark(String user, String map, int x, int y, String cartridge, int sprite, int palette, int facing,
+                       boolean free) {}
 
     /** A player on someone's screen (a ghost, or themselves): whose, and the screen pixel of the sprite's top left (may be off the edge). */
     public record OnScreen(String user, int x, int y) {}
@@ -82,6 +92,10 @@ public class Ghosts {
     private final Map<String, Optional<Game>> games = new ConcurrentHashMap<>();
     private final Map<String, Camera> cameras = new ConcurrentHashMap<>();
     private final Map<String, Spot> spots = new ConcurrentHashMap<>();
+    /** This process's own consoles' players (the rest of spots came through apply), and what changed() last gave out. */
+    private final Map<String, Mark> marks = new ConcurrentHashMap<>(), sent = new ConcurrentHashMap<>();
+    /** Players from other processes, as apply got them. */
+    private final Map<String, Mark> remote = new ConcurrentHashMap<>();
     private final Map<String, List<OnScreen>> onScreen = new ConcurrentHashMap<>();
     /** The ghosts each player's last readable frame showed, for the frames whose RAM cannot be read. */
     private final Map<String, List<Drawn>> drawn = new ConcurrentHashMap<>();
@@ -114,6 +128,12 @@ public class Ghosts {
         // In a menu, a text box, a cutscene or a battle the scroll means something else: others keep seeing
         // the player where they last stood, and the player sees no one.
         if (mode[0] == SCRIPT_READ || battle[0] != 0 || windows[0] != 0) {
+            Spot was = spots.get(userId);
+            Mark m = marks.get(userId);
+            if (was != null && was.free && m != null) {
+                spots.put(userId, new Spot(was.map, was.x, was.y, was.sprite, false));
+                marks.put(userId, new Mark(userId, m.map, m.x, m.y, m.cartridge, m.sprite, m.palette, m.facing, false));
+            }
             onScreen.put(userId, List.of());
             drawn.remove(userId);
             return;
@@ -129,23 +149,80 @@ public class Ghosts {
         }
         if (!camera.anchored || here == null || !here.equals(camera.map) || LINK_ROOMS.contains(here)) {
             spots.remove(userId); // a new map not redrawn yet, or a link room
+            marks.remove(userId);
             onScreen.put(userId, List.of());
             drawn.remove(userId);
             return;
         }
         int x = world(tileX, scrollX, camera.anchorX), y = world(tileY, scrollY, camera.anchorY);
-        spots.put(userId, new Spot(here, x, y,
-                sprite(game, player[0] & 0xFF, player[OBJECT_PALETTE] & 7, player[OBJECT_DIRECTION] >> 2 & 3, x, y)));
-        List<OnScreen> seen = new ArrayList<>(List.of(new OnScreen(userId, SCREEN_X, SCREEN_Y))); // the player, first
+        int id = player[0] & 0xFF, palette = player[OBJECT_PALETTE] & 7, facing = player[OBJECT_DIRECTION] >> 2 & 3;
+        stand(new Mark(userId, here, x, y, cartridgeId, id, palette, facing, true), sprite(game, id, palette, facing, x, y));
         List<Drawn> ghosts = new ArrayList<>();
+        List<OnScreen> seen = inView(userId, here, x, y, ghosts);
+        drawAll(userId, pixels, ghosts);
+        onScreen.put(userId, seen);
+    }
+
+    /** One of this process's players stands here (frame, each frame they are free). */
+    void stand(Mark m, int[] sprite) {
+        spots.put(m.user, new Spot(m.map, m.x, m.y, sprite, true));
+        marks.put(m.user, m);
+    }
+
+    /** The player first, then everyone else on the map within the screen around x, y; their sprites into ghosts. */
+    private List<OnScreen> inView(String userId, String here, int x, int y, List<Drawn> ghosts) {
+        List<OnScreen> seen = new ArrayList<>(List.of(new OnScreen(userId, SCREEN_X, SCREEN_Y)));
         spots.forEach((other, s) -> {
             int sx = SCREEN_X + s.x - x, sy = SCREEN_Y + s.y - y;
             if (other.equals(userId) || !here.equals(s.map) || sx <= -SIZE || sx >= SCREEN_W || sy <= -SIZE || sy >= SCREEN_H) return;
-            ghosts.add(new Drawn(s.sprite, sx, sy));
+            if (s.sprite != null) ghosts.add(new Drawn(s.sprite, sx, sy));
             seen.add(new OnScreen(other, sx, sy));
         });
-        drawAll(userId, pixels, ghosts);
-        onScreen.put(userId, List.copyOf(seen));
+        return List.copyOf(seen);
+    }
+
+    /**
+     * This process's players whose Mark changed since the last call (a console worker sends them to the brain),
+     * and a gone Mark (map null) for each one no longer standing anywhere.
+     */
+    public synchronized List<Mark> changed() {
+        List<Mark> out = new ArrayList<>();
+        marks.forEach((user, m) -> {
+            if (!m.equals(sent.put(user, m))) out.add(m);
+        });
+        for (String user : List.copyOf(sent.keySet())) {
+            if (!marks.containsKey(user) && sent.remove(user) != null) out.add(new Mark(user, null, 0, 0, null, 0, 0, 0, false));
+        }
+        return out;
+    }
+
+    /** Players from other processes: drawn on this process's screens, and on the brain read by onScreen, radar, where. */
+    public void apply(List<Mark> from) {
+        for (Mark m : from) {
+            if (marks.containsKey(m.user)) continue; // ours: this process knows better
+            if (m.map == null) {
+                remote.remove(m.user);
+                spots.remove(m.user);
+                continue;
+            }
+            Game game = m.cartridge == null ? null : games.computeIfAbsent(m.cartridge, this::load).orElse(null);
+            remote.put(m.user, m);
+            spots.put(m.user, new Spot(m.map, m.x, m.y, game == null ? null : sprite(game, m.sprite, m.palette, m.facing, m.x, m.y), m.free));
+        }
+    }
+
+    /** Every player this process knows of, for a worker that (re)connects. */
+    public List<Mark> all() {
+        List<Mark> out = new ArrayList<>(remote.values());
+        out.addAll(marks.values());
+        return out;
+    }
+
+    /** Reconnected to the brain: drop what came from others (the brain sends them again) and send ours again. */
+    public synchronized void reconnected() {
+        remote.keySet().forEach(spots::remove);
+        remote.clear();
+        sent.clear();
     }
 
     /**
@@ -153,7 +230,10 @@ public class Ghosts {
      * menu, a text box, a battle, a link room or while a new map loads.
      */
     public List<OnScreen> onScreen(String userId) {
-        return onScreen.getOrDefault(userId, List.of());
+        List<OnScreen> drawnHere = onScreen.get(userId);
+        if (drawnHere != null) return drawnHere;
+        Spot s = spots.get(userId); // a player on another process (the brain's view): worked out from the spots
+        return s == null || !s.free ? List.of() : inView(userId, s.map, s.x, s.y, new ArrayList<>());
     }
 
     /** pppp.nearby.radar-steps: how far the radar reaches in either direction (the screen shows about 4 to each side). */
@@ -198,6 +278,8 @@ public class Ghosts {
     /** The player left: they vanish from everyone's screen. */
     public void leave(String userId) {
         spots.remove(userId);
+        marks.remove(userId);
+        remote.remove(userId);
         cameras.remove(userId);
         onScreen.remove(userId);
         drawn.remove(userId);

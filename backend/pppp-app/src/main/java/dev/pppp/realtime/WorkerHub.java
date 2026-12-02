@@ -3,6 +3,8 @@ package dev.pppp.realtime;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.config.PpppProperties;
 import dev.pppp.model.LiveEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
+import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.worker.Wire;
 import java.io.IOException;
@@ -46,6 +48,8 @@ public class WorkerHub extends AbstractWebSocketHandler {
     static final String SECRET_HEADER = "X-Worker-Secret";
 
     private final ConsoleRouter router;
+    private final Ghosts ghosts;
+    private final ObjectMapper json;
     private final ApplicationEventPublisher events;
     private final Wire wire;
     private final byte[] secret;
@@ -59,8 +63,10 @@ public class WorkerHub extends AbstractWebSocketHandler {
     private final List<BiConsumer<String, Wire.Note>> notes = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Wire.Binary>> binaries = new CopyOnWriteArrayList<>();
 
-    WorkerHub(ConsoleRouter router, ApplicationEventPublisher events, ObjectMapper json, PpppProperties props) {
+    WorkerHub(ConsoleRouter router, Ghosts ghosts, ApplicationEventPublisher events, ObjectMapper json, PpppProperties props) {
         this.router = router;
+        this.ghosts = ghosts;
+        this.json = json;
         this.events = events;
         this.wire = new Wire(json);
         this.secret = props.workers().secret().getBytes(StandardCharsets.UTF_8);
@@ -128,6 +134,7 @@ public class WorkerHub extends AbstractWebSocketHandler {
             names.put(session.getId(), name);
             if (old != null && !old.getId().equals(session.getId())) close(old);
             router.hello(name, ((Number) d.get("cap")).intValue(), (List<String>) d.get("running"));
+            send(name, new Wire.Call(0, "spots", null, Map.of("marks", ghosts.all()))); // everyone it has not heard of
             log.info("Worker {} connected, running {}", name, d.get("running"));
             return;
         }
@@ -138,7 +145,8 @@ public class WorkerHub extends AbstractWebSocketHandler {
             events.publishEvent(new LiveEvent((String) d.get("type"), d.get("payload")));
             return;
         }
-        if ("away".equals(n.kind()) || "idle".equals(n.kind())) router.remote(n.kind(), n.user());
+        if ("spots".equals(n.kind())) spots(worker, json.convertValue(n.data(), new TypeReference<List<Ghosts.Mark>>() {}));
+        else if ("away".equals(n.kind()) || "idle".equals(n.kind())) router.remote(n.kind(), n.user());
         else notes.forEach(l -> l.accept(worker, n));
     }
 
@@ -197,9 +205,19 @@ public class WorkerHub extends AbstractWebSocketHandler {
         WebSocketSession current = worker == null ? null : sockets.get(worker);
         if (current == null || !current.getId().equals(session.getId())) return; // replaced by a newer one
         sockets.remove(worker);
-        router.gone(worker);
+        List<String> users = router.gone(worker);
+        notesInOrder.execute(() -> spots(worker, users.stream()
+                .map(u -> new Ghosts.Mark(u, null, 0, 0, null, 0, 0, 0, false)).toList())); // they vanish from every screen
         log.warn("Worker {} went away ({})", worker, status);
         notes.forEach(l -> l.accept(worker, new Wire.Note("gone", null, null)));
+    }
+
+    /** Where a worker's players stand: the brain's copy (name tags, radar, notes), and every other worker's screens. */
+    private void spots(String from, List<Ghosts.Mark> marks) {
+        if (marks.isEmpty()) return;
+        ghosts.apply(marks);
+        Wire.Call call = new Wire.Call(0, "spots", null, Map.of("marks", marks));
+        sockets.keySet().stream().filter(w -> !w.equals(from)).forEach(w -> send(w, call));
     }
 
     private static void close(WebSocketSession s) {

@@ -132,10 +132,12 @@ public class ConsoleRouter {
         }
     }
 
-    /** A worker's socket closed: its players run nowhere now. */
-    public void gone(String worker) {
+    /** A worker's socket closed: its players run nowhere now. Returns them. */
+    public List<String> gone(String worker) {
         workers.remove(worker);
-        placement.values().removeIf(worker::equals);
+        List<String> users = placement.entrySet().stream().filter(e -> e.getValue().equals(worker)).map(Map.Entry::getKey).toList();
+        users.forEach(placement::remove);
+        return users;
     }
 
     public void unplace(String user) {
