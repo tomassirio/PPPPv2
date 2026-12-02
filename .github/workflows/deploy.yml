@@ -31,6 +31,8 @@ jobs:
   version:
     if: ${{ inputs.image-tag == '' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # pushes the version's tag
     outputs:
       version: ${{ steps.next.outputs.version }}
     steps:
@@ -38,13 +40,15 @@ jobs:
         with:
           fetch-depth: 0
 
-      # A commit that already has a release keeps it (re-runs); otherwise bump the latest v* tag; the first is 2.0.0.
+      # A commit that already has a version tag keeps it (re-runs); otherwise bump the latest v* tag; the first is 2.0.0.
       - id: next
         run: |
           tagged=$(git tag --points-at HEAD --list 'v*' --sort=-v:refname | head -1)
           last=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          fresh=true
           if [ -n "$tagged" ]; then
             version=${tagged#v}
+            fresh=false
           elif [ -z "$last" ]; then
             version=2.0.0
           else
@@ -55,7 +59,20 @@ jobs:
             else version=$major.$minor.$((patch + 1)); fi
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
           echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
+
+      # The number is claimed as soon as it is picked (not when the Release is made): if a later step fails, the tag
+      # is there all the same, so the next run bumps past it instead of building and deploying the same version
+      # again. (v2.2.24's Release failed after its images were deployed; #26 came out as 2.2.24 too, and its deploy
+      # changed nothing because the image tag was the same.) Pull requests never claim one.
+      - name: Claim the version
+        if: ${{ github.event_name != 'pull_request' && steps.next.outputs.fresh == 'true' }}
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          git tag "v$VERSION" "$GITHUB_SHA"
+          git push origin "v$VERSION"
 
   build:
     needs: version
