@@ -16,4 +16,8 @@ public record TrainerCard(List<PartyMon> party, String location, String playTime
                           int kantoBadges, String trainerName, MapPin pin, MapSpot spot, int cableClub) {
     public static final TrainerCard EMPTY = new TrainerCard(List.of(), null, null, 0, 0, null, null, null, 0);
     public static final int CABLE_CLUB_OPEN = 3;
+
+    public TrainerCard withParty(List<PartyMon> party) {
+        return new TrainerCard(party, location, playTime, johtoBadges, kantoBadges, trainerName, pin, spot, cableClub);
+    }
 }

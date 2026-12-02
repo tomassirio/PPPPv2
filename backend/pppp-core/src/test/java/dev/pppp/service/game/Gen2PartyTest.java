@@ -6,6 +6,7 @@ import dev.pppp.model.PartyMon;
 import dev.pppp.model.ScoreRow;
 import java.util.List;
 import java.util.Map;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 
 /** The party detail, location and play time read from Gen 2 RAM, with names from the ROM. */
@@ -92,6 +93,28 @@ class Gen2PartyTest {
         assertThat(d.quality()).isEqualTo(67);
         assertThat(d.stars()).isEqualTo(2);
         assertThat(members.get(1).detail()).as("an egg").isNull();
+    }
+
+    @Test
+    void thePartyAsLastSavedComesFromTheBatterySave() {
+        var g = new Gen2Ram(Gen2Ram.CRYSTAL);
+        g.speciesName(QUAGSIRE, "QUAGSIRE");
+        g.mon(0, QUAGSIRE, 34, Gen2Ram.PLAYER_ID, 0xFE, 0xDC);
+        g.set(Gen2Ram.CRYSTAL.party() + 8 + 0x1B, 200);
+        g.egg(1, TOGEPI);
+        // sPokemonData (pokecrystal11.sym 1:A865) holds wPokemonData (wPartyCount, DCD7) as the game saved it.
+        byte[] sav = new byte[0x8000];
+        int party = Gen2Ram.CRYSTAL.party() - Gen2Ram.CRYSTAL.id();
+        System.arraycopy(g.mem, party, sav, 0x2000 + 0xA865 - 0xA000, g.mem.length - party);
+        assertThat(g.profile().savedParty(sav)).as("never saved: no check value").isEmpty();
+
+        sav[0x2000 + 0xA008 - 0xA000] = 99; // sCheckValue1
+        var saved = g.profile().savedParty(sav);
+        assertThat(saved).extracting(PartyMon::species, PartyMon::egg).containsExactly(
+                Tuple.tuple(QUAGSIRE, false), Tuple.tuple(TOGEPI, true));
+        assertThat(saved.get(0).detail().dvs()).containsExactly(10, 15, 14, 13, 12);
+        assertThat(saved.get(0).detail().happiness()).isEqualTo(200);
+        assertThat(g.profile().savedParty(null)).isEmpty();
     }
 
     @Test

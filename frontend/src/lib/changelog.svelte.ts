@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.26',
+		date: '2026-12-02',
+		items: ["Other Pibs' profiles show their party's stars, stats, friendship and moves too, even if they haven't played since: read from their last save."]
+	},
+	{
 		version: '2.2.25',
 		date: '2026-12-02',
 		items: [
