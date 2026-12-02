@@ -5,8 +5,10 @@ import dev.pppp.service.PlayerConsoles;
 import dev.pppp.emulator.Bus;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
@@ -269,6 +271,16 @@ public class PokecenterDig {
         Game game = game(userId);
         if (game == null) return "not Gold, Silver or Crystal";
         String why = consoles.withBus(userId, bus -> game.maps.pokerus(bus, slot, state) ? null : "no such party member");
+        return why == null ? "ok" : why;
+    }
+
+    /** Dev only: puts a Pokémon (species name as the ROM spells it, moves by name) into a running console's party. */
+    public String give(String userId, String species, int level, List<String> moves, boolean shiny) {
+        Game game = game(userId);
+        if (game == null) return "not Gold, Silver or Crystal";
+        String why = consoles.withBus(userId, bus -> GiftMon.partyFull(bus, game.maps) ? "party full"
+                : GiftMon.add(bus, game.maps, new GiftMon.Spec(species, level, moves, false, shiny), new Random()) ? null
+                : "could not add " + species);
         return why == null ? "ok" : why;
     }
 

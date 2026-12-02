@@ -71,6 +71,13 @@ class DevLoginController {
         return dig.pokerus(user.toLowerCase(Locale.ROOT), slot, state);
     }
 
+    /** Puts a Pokémon into a running console's party: species as the ROM names it, moves comma-separated. */
+    @GetMapping("/dev/mon")
+    String mon(@RequestParam String user, @RequestParam String species, @RequestParam(defaultValue = "40") int level,
+               @RequestParam(defaultValue = "Tackle") List<String> moves, @RequestParam(defaultValue = "false") boolean shiny) {
+        return dig.give(user.toLowerCase(Locale.ROOT), species, level, moves, shiny);
+    }
+
     /**
      * Rings one of AAAA's calls again (badge, rocket, blackout, birb, champion, kanto, lost, beaten) the next time the
      * player stands free, or with call=forget forgets them all (the Pokégear's ??? comes back after a Reset).

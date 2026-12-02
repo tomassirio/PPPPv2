@@ -204,7 +204,9 @@ class Gen2AchievementsTest {
                 .isEqualTo(PowerRating.TOTAL_WITHOUT_MYTHICALS);
         assertThat(IntStream.rangeClosed(1, 251).map(PowerRating::of)).allMatch(pr -> pr > 0);
         assertThat(PowerRating.bst(149)).isEqualTo(600); // Dragonite
-        assertThat(PowerRating.tier(150)).isEqualTo("S");
+        assertThat(PowerRating.tier(150)).isEqualTo("S+");
+        assertThat(PowerRating.tier(245)).as("Suicune 580").isEqualTo("S");
+        assertThat(PowerRating.tier(144)).as("Articuno 580").isEqualTo("S");
         assertThat(PowerRating.tier(251)).isEqualTo("M");
         assertThat(PowerRating.tier(149)).isEqualTo("A");
         assertThat(PowerRating.tier(130)).as("Gyarados 540").isEqualTo("A");
@@ -229,8 +231,8 @@ class Gen2AchievementsTest {
                 Gen2Save.THUNDERSTONE, Gen2Save.LEAF_STONE, Gen2Save.MOON_STONE, Gen2Save.SUN_STONE, Gen2Save.COIN_CASE);
         var save = new Gen2Save(1, 0xFF, 0xFF, 1, true, true, true, true, all, all, 6, legends, items, 7, 9999, 26, 10, 99, 0, null, List.of());
         // Side tops out at 26 + 15 + 14: the contest, eggs and the Battle Tower cannot be read.
-        assertThat(TrainerScoring.score(save)).isEqualTo(
-                new TrainerScore(200 + 250 + 150 + 142 + 100 + 55 + 30, "Pokémon Master", "S+", 200, 250, 150, 142, 100,
+        assertThat(TrainerScoring.score(save)).isEqualTo( // team: Articuno now S, 85
+                new TrainerScore(200 + 250 + 150 + 146 + 100 + 55 + 30, "Pokémon Master", "S+", 200, 250, 150, 146, 100,
                         55, 30));
         assertThat(Achievements.earned(null, save)).contains("grand-collector", "three-beasts", "full-house",
                 "wingspan", "full-kit", "stone-collector", "unown-scholar", "high-roller", "lucky-star", "back-to-kanto");

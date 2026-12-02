@@ -286,6 +286,7 @@ button {
 .tier-card.tier-B,
 .tier-card.tier-A,
 .tier-card.tier-S,
+.tier-card.tier-S\+,
 .tier-card.tier-M {
 	border: 2px solid transparent !important;
 	background:
@@ -303,6 +304,13 @@ button {
 .tier-card.tier-S {
 	--tier-edge: linear-gradient(135deg, #9e1c12, #e0452a 30%, #f7a531 55%, #ffe08a 75%, #c8281e);
 	box-shadow: 0 0 0 1px rgb(224 69 42 / 0.3), 0 4px 20px -4px rgb(240 100 40 / 0.75);
+}
+/* S+ (Mewtwo, Lugia, Ho-Oh): obsidian and violet with a gold flare that turns round the frame, the only dark
+   edge, so it reads above S's fire and apart from M's pastel rainbow. */
+.tier-card.tier-S\+ {
+	--tier-edge: conic-gradient(from var(--tier-turn), #3a0f5c, #9d4edd 14%, #ffd166 27%, #fff6d5 33%, #ffd166 39%, #9d4edd 52%, #3a0f5c 64%, #c77dff 82%, #3a0f5c);
+	box-shadow: 0 0 0 1px rgb(255 209 102 / 0.35), 0 4px 22px -4px rgb(123 44 191 / 0.85), 0 0 14px -6px rgb(255 209 102 / 0.9);
+	animation: tier-turn 4s linear infinite;
 }
 .tier-card.tier-M {
 	--tier-edge: conic-gradient(from var(--tier-turn), #ff6fb5, #ffd36f, #7dffb0, #6fd8ff, #b58cff, #ff6fb5);
@@ -369,11 +377,18 @@ button {
 	box-shadow: 0 0 8px rgb(240 100 40 / 0.8);
 	text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
 }
+.tier-tag.tier-S\+ {
+	color: #ffd166;
+	background: linear-gradient(135deg, #1a0826, #4a1673);
+	box-shadow: 0 0 0 1px #ffd166, 0 0 9px rgb(255 209 102 / 0.75);
+	text-shadow: 0 0 4px rgb(255 209 102 / 0.8);
+}
 .tier-tag.tier-M {
 	background: linear-gradient(135deg, #ff9ccc, #ffe39c, #9cffc8, #9ce4ff, #cbb0ff);
 	box-shadow: 0 0 8px rgb(181 140 255 / 0.8);
 }
 @media (prefers-reduced-motion: reduce) {
+	.tier-card.tier-S\+,
 	.tier-card.tier-M {
 		animation: none;
 	}
