@@ -24,6 +24,22 @@ javaOpts: "-XX:MaxRAMPercentage=75"
 nodeSelector:
   kubernetes.io/hostname: turing-02
 
+# Console workers (templates/worker.yaml): with enabled, this pod is the brain (web, chat, links) and the Game Boys
+# run on these, one per node, same image (pppp.workers.role=worker). Needs application.workers.secret.
+# ponytail: off until a brain and one worker have been played on (docs/superpowers/plans/2026-12-02-console-workers.md).
+workers:
+  enabled: false
+  replicas: 1
+  resources:
+    limits:
+      cpu: "4"
+      memory: 2Gi
+    requests:
+      cpu: "1"
+      memory: 1Gi
+  nodeSelector:
+    kubernetes.io/hostname: turing-02
+
 # The backend's settings: templates/configmap.yaml writes each one into the application.yml it mounts (a change
 # restarts the pod, which parks every running console). Durations: 250ms, 5s, 2m, 1h, 1d; sizes: 32KB, 8MB.
 application:

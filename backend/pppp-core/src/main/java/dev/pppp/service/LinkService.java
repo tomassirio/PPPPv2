@@ -67,6 +67,7 @@ public class LinkService {
     /** Linked players with no page open: userId -> since when. */
     private final Map<String, Long> away = new HashMap<>();
 
+    private final boolean brain;
     private final LobbyRepository lobby;
     private final PlayerConsoles players; // picks (Redis): game()
     private final ConsoleRouter consoles;
@@ -90,6 +91,8 @@ public class LinkService {
         this.tracker = tracker;
         this.chat = chat;
         this.events = events;
+        this.brain = props.workers().role().servesWeb();
+        if (!brain) return; // a console worker: links are the brain's (its consoles are reached through ConsoleRouter)
         lobby.clear(); // no console survives a restart, so nobody is ready
         consoles.onIdle(this::left);
     }
@@ -227,6 +230,7 @@ public class LinkService {
      */
     @Scheduled(fixedDelayString = "${pppp.jobs.link:1s}")
     public synchronized void sweep() {
+        if (!brain) return;
         long now = System.currentTimeMillis();
         List.copyOf(challenges.values()).stream().filter(c -> c.expiresAt() <= now).forEach(c -> close(c, "EXPIRED"));
         for (String id : List.copyOf(sessions.keySet())) {
