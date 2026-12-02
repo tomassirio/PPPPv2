@@ -1,0 +1,159 @@
+package dev.pppp.service.worker;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.pppp.config.PpppProperties;
+import dev.pppp.exception.ConsolesFullException;
+import dev.pppp.exception.ForbiddenException;
+import dev.pppp.exception.NotFoundException;
+import dev.pppp.exception.RateLimitedException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
+import org.springframework.stereotype.Service;
+
+/**
+ * What brain code calls to reach a player's console, wherever it runs. With pppp.workers.role=all every call runs
+ * {@link WorkerOps} in this process; on the brain it goes to the worker holding the console (placement), and a call for
+ * a console no worker holds runs here too, against this process's empty PlayerConsoles, so it answers exactly as
+ * PlayerConsoles does for a console not in memory.
+ */
+@Service
+public class ConsoleRouter {
+    private final WorkerOps ops;
+    private final ObjectMapper json;
+    private final Duration timeout;
+    private final AtomicLong ids = new AtomicLong();
+    /** user -> the worker running their console (brain only). Rebuilt from the workers' hellos; never stored. */
+    private final Map<String, String> placement = new ConcurrentHashMap<>();
+    /** worker -> how many consoles it may run awake (0: no cap). */
+    private final Map<String, Integer> workers = new ConcurrentHashMap<>();
+    /** Sends a call to a worker (set by the brain's WorkerHub); null with role all. */
+    private volatile BiFunction<String, Wire.Call, CompletableFuture<Wire.Reply>> transport;
+
+    public ConsoleRouter(WorkerOps ops, ObjectMapper json, PpppProperties props) {
+        this.ops = ops;
+        this.json = json;
+        this.timeout = props.workers().replyTimeout();
+    }
+
+    // ---- placement (the brain's WorkerHub) ----
+
+    public void transport(BiFunction<String, Wire.Call, CompletableFuture<Wire.Reply>> send) {
+        this.transport = send;
+    }
+
+    /** A worker said hello: what it may run, and what it runs now. */
+    public void hello(String worker, int cap, List<String> running) {
+        workers.put(worker, cap);
+        running.forEach(user -> placement.put(user, worker));
+    }
+
+    /** A worker's socket closed: its players run nowhere now. */
+    public void gone(String worker) {
+        workers.remove(worker);
+        placement.values().removeIf(worker::equals);
+    }
+
+    public void unplace(String user) {
+        placement.remove(user);
+    }
+
+    /** The worker running the player's console, or null. */
+    public String worker(String user) {
+        return placement.get(user);
+    }
+
+    public Set<String> workers() {
+        return Set.copyOf(workers.keySet());
+    }
+
+    /** The worker a console not running anywhere boots on: the one running the fewest. */
+    String choose() {
+        Map<String, Long> load = new HashMap<>();
+        workers.keySet().forEach(w -> load.put(w, 0L));
+        placement.values().forEach(w -> load.merge(w, 1L, Long::sum));
+        return load.entrySet().stream().min(Map.Entry.comparingByValue(Comparator.naturalOrder()))
+                .map(Map.Entry::getKey).orElseThrow(() -> new IllegalStateException("No Game Boy is reachable right now"));
+    }
+
+    // ---- calls ----
+
+    /** Runs op for the player's console and returns its value; a failure is rethrown as the exception it was. */
+    public Object call(String user, String op, Map<String, Object> args) {
+        Wire.Call call = new Wire.Call(ids.incrementAndGet(), op, user, args == null ? Map.of() : args);
+        BiFunction<String, Wire.Call, CompletableFuture<Wire.Reply>> send = transport;
+        String worker = user == null ? null : placement.get(user);
+        boolean placing = send != null && worker == null && "open".equals(op);
+        if (placing) {
+            worker = choose();
+            placement.put(user, worker);
+        }
+        Wire.Reply reply;
+        try {
+            reply = send == null || worker == null ? ops.run(call) : await(send.apply(worker, call));
+        } catch (RuntimeException e) {
+            if (placing) placement.remove(user, worker);
+            throw e;
+        }
+        if (placing && !reply.ok()) placement.remove(user, worker); // booted nowhere
+        return unwrap(reply);
+    }
+
+    /** As {@link #call(String, String, Map)}, the value converted (it crossed the socket as JSON). */
+    public <T> T call(String user, String op, Map<String, Object> args, Class<T> type) {
+        Object v = call(user, op, args);
+        return v == null ? null : json.convertValue(v, type);
+    }
+
+    /** Runs op on every worker (or here with role all), the values in a list. */
+    public <T> List<T> everywhere(String op, Class<T> type) {
+        BiFunction<String, Wire.Call, CompletableFuture<Wire.Reply>> send = transport;
+        List<T> out = new ArrayList<>();
+        if (send == null) {
+            Object v = unwrap(ops.run(new Wire.Call(ids.incrementAndGet(), op, null, Map.of())));
+            if (v != null) out.add(json.convertValue(v, type));
+            return out;
+        }
+        for (String w : workers()) {
+            Object v = unwrap(await(send.apply(w, new Wire.Call(ids.incrementAndGet(), op, null, Map.of()))));
+            if (v != null) out.add(json.convertValue(v, type));
+        }
+        return out;
+    }
+
+    private Wire.Reply await(CompletableFuture<Wire.Reply> reply) {
+        try {
+            return reply.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException | ExecutionException e) {
+            throw new IllegalStateException("Game Boy not answering");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Game Boy not answering");
+        }
+    }
+
+    private static Object unwrap(Wire.Reply r) {
+        if (r.ok()) return r.value();
+        String d = r.detail();
+        throw switch (r.status()) {
+            case 400 -> new IllegalArgumentException(d);
+            case 403 -> new ForbiddenException(d);
+            case 404 -> new NotFoundException(d);
+            case 429 -> new RateLimitedException(d);
+            case WorkerOps.FULL -> new ConsolesFullException(d);
+            case 409 -> new IllegalStateException(d);
+            default -> new IllegalStateException(d == null ? "Game Boy failed" : d);
+        };
+    }
+}
