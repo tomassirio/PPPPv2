@@ -66,14 +66,15 @@ class DevLoginController {
     @GetMapping("/dev/pokerus")
     String pokerus(@RequestParam String user, @RequestParam(defaultValue = "0") int slot,
                    @RequestParam(defaultValue = "infected") String state) {
-        return dig.pokerus(user.toLowerCase(Locale.ROOT), slot, state);
+        return (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.pokerus", Map.of("slot", slot, "state", state));
     }
 
     /** Puts a Pokémon into a running console's party: species as the ROM names it, moves comma-separated. */
     @GetMapping("/dev/mon")
     String mon(@RequestParam String user, @RequestParam String species, @RequestParam(defaultValue = "40") int level,
                @RequestParam(defaultValue = "Tackle") List<String> moves, @RequestParam(defaultValue = "false") boolean shiny) {
-        return dig.give(user.toLowerCase(Locale.ROOT), species, level, moves, shiny);
+        return (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.give",
+                Map.of("species", species, "level", level, "moves", moves, "shiny", shiny));
     }
 
     /**

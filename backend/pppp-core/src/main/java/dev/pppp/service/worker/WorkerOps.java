@@ -163,6 +163,13 @@ public class WorkerOps {
             case "dev.teleport" -> {
                 return dig.teleport(user, (String) a.get("map"), number(a, "x").intValue(), number(a, "y").intValue());
             }
+            case "dev.pokerus" -> {
+                return dig.pokerus(user, number(a, "slot").intValue(), (String) a.get("state"));
+            }
+            case "dev.give" -> {
+                @SuppressWarnings("unchecked") List<String> moves = (List<String>) a.get("moves");
+                return dig.give(user, (String) a.get("species"), number(a, "level").intValue(), moves, Boolean.TRUE.equals(a.get("shiny")));
+            }
             case "dev.oneHp" -> {
                 return dig.oneHp(user);
             }
