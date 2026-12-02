@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +43,8 @@ public class ConsoleRouter {
     private final AtomicLong ids = new AtomicLong();
     /** user -> the worker running their console (brain only). Rebuilt from the workers' hellos; never stored. */
     private final Map<String, String> placement = new ConcurrentHashMap<>();
+    /** worker -> the consoles awake on it, as it last said. */
+    private final Map<String, Set<String>> awakeOn = new ConcurrentHashMap<>();
     /** worker -> how many consoles it may run awake (0: no cap). */
     private final Map<String, Integer> workers = new ConcurrentHashMap<>();
     /** Sends a call to a worker (set by the brain's WorkerHub); null with role all. */
@@ -135,6 +138,7 @@ public class ConsoleRouter {
     /** A worker's socket closed: its players run nowhere now. Returns them. */
     public List<String> gone(String worker) {
         workers.remove(worker);
+        awakeOn.remove(worker);
         List<String> users = placement.entrySet().stream().filter(e -> e.getValue().equals(worker)).map(Map.Entry::getKey).toList();
         users.forEach(placement::remove);
         return users;
@@ -264,6 +268,19 @@ public class ConsoleRouter {
     }
 
     /** Consoles in memory, on every worker (or here). */
+    /** A worker's awake consoles changed. */
+    public void awake(String worker, Set<String> users) {
+        awakeOn.put(worker, Set.copyOf(users));
+    }
+
+    /** Consoles playing now (not paused), everywhere. */
+    public Set<String> awake() {
+        if (transport == null) return consoles.awake();
+        Set<String> all = new HashSet<>();
+        awakeOn.values().forEach(all::addAll);
+        return all;
+    }
+
     public Set<String> running() {
         return transport == null ? consoles.running() : Set.copyOf(placement.keySet());
     }

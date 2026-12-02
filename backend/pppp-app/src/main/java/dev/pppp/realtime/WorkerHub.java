@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.config.PpppProperties;
 import dev.pppp.model.LiveEvent;
 import com.fasterxml.jackson.core.type.TypeReference;
+import dev.pppp.model.GameSummary;
 import dev.pppp.service.game.Ghosts;
+import dev.pppp.service.game.ProgressTracker;
+import org.springframework.context.event.EventListener;
 import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.worker.Wire;
 import java.io.IOException;
@@ -14,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -49,6 +53,7 @@ public class WorkerHub extends AbstractWebSocketHandler {
 
     private final ConsoleRouter router;
     private final Ghosts ghosts;
+    private final ProgressTracker tracker;
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
     private final Wire wire;
@@ -63,15 +68,20 @@ public class WorkerHub extends AbstractWebSocketHandler {
     private final List<BiConsumer<String, Wire.Note>> notes = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Wire.Binary>> binaries = new CopyOnWriteArrayList<>();
 
-    WorkerHub(ConsoleRouter router, Ghosts ghosts, ApplicationEventPublisher events, ObjectMapper json, PpppProperties props) {
+    WorkerHub(ConsoleRouter router, Ghosts ghosts, ProgressTracker tracker, ApplicationEventPublisher events, ObjectMapper json,
+              PpppProperties props) {
         this.router = router;
+        this.tracker = tracker;
         this.ghosts = ghosts;
         this.json = json;
         this.events = events;
         this.wire = new Wire(json);
         this.secret = props.workers().secret().getBytes(StandardCharsets.UTF_8);
         this.timeout = props.workers().replyTimeout();
-        if (props.workers().role() == PpppProperties.Role.BRAIN) router.transport(this::send);
+        if (props.workers().role() == PpppProperties.Role.BRAIN) {
+            router.transport(this::send);
+            tracker.awake(router::awake);
+        }
     }
 
     /** Refuses a handshake without the shared secret (and every one while no secret is set). */
@@ -143,9 +153,16 @@ public class WorkerHub extends AbstractWebSocketHandler {
         if ("event".equals(n.kind())) {
             Map<String, Object> d = (Map<String, Object>) n.data();
             events.publishEvent(new LiveEvent((String) d.get("type"), d.get("payload")));
+            // The worker wrote this player's progress to Redis: here and on the other workers, read it again.
+            if (d.get("payload") instanceof Map<?, ?> p && p.get("user") instanceof String user) {
+                if ("GAME_STATE".equals(d.get("type"))) tracker.confirmed(user, json.convertValue(p.get("state"), GameSummary.class));
+                tracker.forgetStored(user);
+                forget(worker, user, false);
+            }
             return;
         }
-        if ("spots".equals(n.kind())) spots(worker, json.convertValue(n.data(), new TypeReference<List<Ghosts.Mark>>() {}));
+        if ("awake".equals(n.kind())) router.awake(worker, Set.copyOf((List<String>) n.data()));
+        else if ("spots".equals(n.kind())) spots(worker, json.convertValue(n.data(), new TypeReference<List<Ghosts.Mark>>() {}));
         else if ("away".equals(n.kind()) || "idle".equals(n.kind())) router.remote(n.kind(), n.user());
         else notes.forEach(l -> l.accept(worker, n));
     }
@@ -210,6 +227,17 @@ public class WorkerHub extends AbstractWebSocketHandler {
                 .map(u -> new Ghosts.Mark(u, null, 0, 0, null, 0, 0, 0, false)).toList())); // they vanish from every screen
         log.warn("Worker {} went away ({})", worker, status);
         notes.forEach(l -> l.accept(worker, new Wire.Note("gone", null, null)));
+    }
+
+    /** ProgressTracker forgot a player here (a reset, an admin's Cable Club setting): so do the workers. */
+    @EventListener
+    public void forgotten(ProgressTracker.Forgotten f) {
+        forget(null, f.userId(), f.all());
+    }
+
+    private void forget(String except, String user, boolean all) {
+        Wire.Call call = new Wire.Call(0, "forget", user, Map.of("all", all));
+        sockets.keySet().stream().filter(w -> !w.equals(except)).forEach(w -> send(w, call));
     }
 
     /** Where a worker's players stand: the brain's copy (name tags, radar, notes), and every other worker's screens. */

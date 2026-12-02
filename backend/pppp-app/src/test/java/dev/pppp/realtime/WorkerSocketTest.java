@@ -89,6 +89,7 @@ class WorkerSocketTest {
         assertThat(worker.getBean(PlayerConsoles.class).running()).containsExactly("pib@x.y");
         ConsoleStatus s = router.call("pib@x.y", "status", null, ConsoleStatus.class);
         assertThat(s.awake()).isTrue();
+        waitFor(() -> router.awake().contains("pib@x.y"), "the worker to say it plays"); // the scoreboard's "online"
         assertThatThrownBy(() -> router.call("pib@x.y", "link", Map.of("peer", "nobody@x.y")))
                 .isInstanceOf(IllegalStateException.class).hasMessage("Both consoles must be open to link");
     }

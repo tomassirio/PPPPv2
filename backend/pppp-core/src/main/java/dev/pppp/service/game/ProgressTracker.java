@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,6 +71,8 @@ public class ProgressTracker {
     private static final Logger log = LoggerFactory.getLogger(ProgressTracker.class);
 
     private final PlayerConsoles consoles;
+    /** Who is playing now ("online"): this process's consoles, or on the brain every worker's (WorkerHub sets it). */
+    private volatile Supplier<Set<String>> awake;
     private final CartridgeService cartridges;
     private final ProgressRepository repo;
     private final ApplicationEventPublisher events;
@@ -108,6 +111,7 @@ public class ProgressTracker {
         this.history = history;
         this.players = players;
         this.consoles = consoles;
+        this.awake = consoles::awake;
         this.cartridges = cartridges;
         this.repo = repo;
         this.events = events;
@@ -251,6 +255,7 @@ public class ProgressTracker {
         if (mode != null && !mode.equals(OPEN) && !mode.equals(LOCKED)) throw new IllegalArgumentException("Mode must be OPEN, LOCKED or AUTO");
         players.saveCableClub(userId, mode);
         clubModes.put(userId, mode == null ? "" : mode);
+        events.publishEvent(new Forgotten(userId, false));
         events.publishEvent(new LiveEvent("SCOREBOARD_CHANGED", scoreboard()));
     }
 
@@ -540,7 +545,31 @@ public class ProgressTracker {
         linkFast.remove(userId);
         sramSamples.remove(userId);
         sramReadAt.remove(userId);
+        clubModes.remove(userId);
+        events.publishEvent(new Forgotten(userId, true));
         events.publishEvent(new LiveEvent("SCOREBOARD_CHANGED", scoreboard()));
+    }
+
+    /** forget (all) or setCableClubMode (not all) ran here: console workers drop theirs too (WorkerHub). */
+    public record Forgotten(String userId, boolean all) {}
+
+    /**
+     * Another process wrote the player's stored progress (a console worker samples their game): read it from Redis
+     * again. The readings, which only the process running the console has, stay.
+     */
+    public void forgetStored(String userId) {
+        awarded.remove(userId);
+        unlocked.remove(userId);
+        trainers.remove(userId);
+        cards.remove(userId);
+        counts.remove(userId);
+        logs.remove(userId);
+        clubModes.remove(userId);
+    }
+
+    /** The brain's copy of a console worker's last confirmed reading (its GAME_STATE event). */
+    public void confirmed(String userId, GameSummary summary) {
+        summaries.put(userId, summary);
     }
 
     /**
@@ -551,8 +580,12 @@ public class ProgressTracker {
                         boolean online, List<Integer> party) {}
 
     /** Every player who picked a game, where they last were. */
+    public void awake(Supplier<Set<String>> awake) {
+        this.awake = awake;
+    }
+
     public List<OnMap> onMap() {
-        Set<String> running = consoles.awake();
+        Set<String> running = awake.get();
         List<OnMap> out = new ArrayList<>();
         for (String userId : repo.ranking()) {
             TrainerCard c = cards.computeIfAbsent(userId, repo::card);
@@ -645,7 +678,7 @@ public class ProgressTracker {
 
     /** Every player who picked a game, best Trainer Score first (then achievement points). */
     public List<ScoreRow> scoreboard() {
-        Set<String> running = consoles.awake(); // "online": playing now; a paused console is offline
+        Set<String> running = awake.get(); // "online": playing now; a paused console is offline
         List<ScoreRow> rows = new ArrayList<>();
         for (String userId : repo.ranking()) {
             Progress p = awarded.computeIfAbsent(userId, repo::progress);

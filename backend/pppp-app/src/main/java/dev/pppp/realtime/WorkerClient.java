@@ -17,6 +17,7 @@ import java.nio.ByteOrder;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletionStage;
@@ -51,6 +52,7 @@ public class WorkerClient {
     private volatile boolean stopping;
 
     private final Ghosts ghosts;
+    private volatile Set<String> lastAwake;
 
     WorkerClient(PpppProperties props, PlayerConsoles consoles, WorkerOps ops, Screens screens, Ghosts ghosts, ObjectMapper json) {
         this.ghosts = ghosts;
@@ -84,6 +86,11 @@ public class WorkerClient {
                 return;
             }
             if (socket == null) continue;
+            Set<String> awake = consoles.awake();
+            if (!awake.equals(lastAwake)) {
+                lastAwake = awake;
+                note("awake", null, List.copyOf(awake)); // the brain's "online"
+            }
             List<Ghosts.Mark> moved = ghosts.changed();
             if (!moved.isEmpty()) note("spots", null, moved);
         }
@@ -124,7 +131,8 @@ public class WorkerClient {
                         .connectTimeout(Duration.ofSeconds(5))
                         .buildAsync(settings.brain(), new Listener()).join();
                 out.clear(); // what was queued while away is stale; the hello says what runs now
-                ghosts.reconnected(); // the brain sends the others again, ours go out again
+                ghosts.reconnected();
+                lastAwake = null; // the brain sends the others again, ours go out again
                 send(new Wire.Note("hello", null, Map.of("name", name, "cap", cap, "running", List.copyOf(consoles.running()))));
                 log.info("Worker {} connected to {}", name, settings.brain());
                 return; // Listener.onClose / onError dials again
