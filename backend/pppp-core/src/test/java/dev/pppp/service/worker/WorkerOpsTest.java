@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 class WorkerOpsTest {
     private final PlayerConsoles consoles = mock(PlayerConsoles.class);
-    private final WorkerOps ops = new WorkerOps(consoles, null, null, null, null);
+    private final WorkerOps ops = new WorkerOps(consoles, null, null, null, null, null);
 
     @Test
     void runsTheOp() {
@@ -44,9 +44,11 @@ class WorkerOpsTest {
 
     @Test
     void watchingIsKept() {
-        ops.run(new Wire.Call(0, "watching", "u", Map.of("on", true)));
+        ops.run(new Wire.Call(0, "watching", "u", Map.of("on", true, "kind", "play")));
+        ops.run(new Wire.Call(0, "watching", "u", Map.of("on", true, "kind", "audio")));
         assertThat(ops.watched("u")).isTrue();
-        ops.run(new Wire.Call(0, "watching", "u", Map.of("on", false)));
+        ops.run(new Wire.Call(0, "watching", "u", Map.of("on", false, "kind", "play")));
         assertThat(ops.watched("u")).isFalse();
+        assertThat(ops.wants("u", "audio")).isTrue();
     }
 }

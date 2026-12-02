@@ -20,7 +20,15 @@ import org.junit.jupiter.api.Test;
 
 class ConsoleRouterTest {
     private final WorkerOps local = mock(WorkerOps.class);
-    private final ConsoleRouter router = new ConsoleRouter(local, new ObjectMapper(), PpppProperties.defaults(List.of(), Path.of("data")));
+    private final ConsoleRouter router = new ConsoleRouter(local, new ObjectMapper(), brainProps(), null, null);
+    private static PpppProperties brainProps() {
+        PpppProperties d = PpppProperties.defaults(List.of(), Path.of("data"));
+        return new PpppProperties(d.admins(), d.dataDir(), d.consoles(), d.link(), d.chat(), d.weekly(), d.days(), d.people(),
+                d.cartridges(), d.progress(), d.retention(), d.features(), d.gifts(), d.brand(), d.wonder(), d.nearby(),
+                d.printer(), d.rom(), d.konami(), new PpppProperties.Workers(PpppProperties.Role.BRAIN,
+                d.workers().brain(), "", d.workers().replyTimeout()));
+    }
+
     /** worker -> calls it got; answers ok with value "w:op" unless told otherwise. */
     private final List<String> sent = new ArrayList<>();
     private Wire.Reply answer;
@@ -86,6 +94,28 @@ class ConsoleRouterTest {
         // replyTimeout is 5 s by default: this test waits it out once.
         assertThatThrownBy(() -> router.call("u", "dig.map", null)).hasMessage("Game Boy not answering");
         verify(local, never()).run(any());
+    }
+
+    @Test
+    void aReconnectingWorkerHearsWhoWatches() {
+        brain();
+        router.hello("w1", 6, List.of("u"));
+        router.watching("u", "play", true);
+        sent.clear();
+        router.gone("w1");
+        router.hello("w1", 6, List.of("u"));
+        assertThat(sent).containsExactly("w1:watching:u");
+    }
+
+    @Test
+    void anEmptyFrameRepeatsTheLastPicture() {
+        List<byte[]> got = new ArrayList<>();
+        router.onFrame((u, png) -> got.add(png));
+        byte[] png = {1, 2};
+        router.remoteFrame("u", png);
+        router.remoteFrame("u", new byte[0]);
+        assertThat(got).hasSize(2);
+        assertThat(got.get(1)).isSameAs(got.get(0));
     }
 
     @Test

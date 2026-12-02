@@ -7,7 +7,9 @@ import dev.pppp.model.LinkState.SessionEvent;
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.UserRevokedEvent;
 import dev.pppp.security.CurrentUser;
+import dev.pppp.service.Handoff;
 import dev.pppp.service.PlayerConsoles;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.Bloodstains;
 import dev.pppp.service.game.NoteService;
@@ -46,7 +48,7 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
      * run; PlayerConsoles.onAway): the page says so and waits for Continue instead of reconnecting. */
     static final CloseStatus AWAY = new CloseStatus(4408, "Paused while you were away");
 
-    private record Frame(int[] pixels, List<Ghosts.OnScreen> ghosts, List<Ghosts.OnScreen> radar, List<NoteService.Shown> notes, List<Bloodstains.Shown> stains) {}
+    private record Frame(byte[] png, List<Ghosts.OnScreen> ghosts, List<Ghosts.OnScreen> radar, List<NoteService.Shown> notes, List<Bloodstains.Shown> stains) {}
 
     /** players: the frame's players as the text message; a socket sends it only when it differs from its last. */
     private record Out(String players, byte[] png) {}
@@ -60,7 +62,9 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
     /** How long a /play visit lasts: one screen socket, open to close. */
     private final io.micrometer.core.instrument.Timer visits;
 
-    ScreenWebSocketHandler(PlayerConsoles consoles, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
+    private final ConsoleRouter router;
+
+    ScreenWebSocketHandler(PlayerConsoles consoles, ConsoleRouter router, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
                            io.micrometer.core.instrument.MeterRegistry meters) {
         visits = io.micrometer.core.instrument.Timer.builder("pppp_play_session").description("How long a /play visit lasts")
                 .serviceLevelObjectives(java.time.Duration.ofMinutes(1), java.time.Duration.ofMinutes(5),
@@ -68,10 +72,12 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
                         java.time.Duration.ofHours(2), java.time.Duration.ofHours(4))
                 .register(meters);
         this.consoles = consoles;
+        this.router = router;
         this.json = json;
-        consoles.onFrame((userId, pixels) -> {
+        // Encoded once per console where it runs (Screens); here only the name tags and such are added.
+        router.onFrame((userId, png) -> {
             Viewer v = viewers.get(userId);
-            if (v != null) v.encoder().offer(new Frame(pixels, ghosts.onScreen(userId), ghosts.radar(userId), notes.visible(userId), stains.visible(userId)));
+            if (v != null) v.encoder().offer(new Frame(png, ghosts.onScreen(userId), ghosts.radar(userId), notes.visible(userId), stains.visible(userId)));
         });
         // Shut down for inactivity: the player's screens close with AWAY, so the page says so instead of reconnecting.
         // The console stopped (paused and parked): its screens close with AWAY. Removing the viewer happens in a
@@ -87,7 +93,10 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
                 v.sockets().clear();
                 return null;
             });
-            if (!closing.isEmpty()) Thread.ofVirtual().start(() -> closing.forEach(s -> close(s, AWAY)));
+            if (!closing.isEmpty()) Thread.ofVirtual().start(() -> {
+                router.watching(userId, "play", false);
+                closing.forEach(s -> close(s, AWAY));
+            });
         });
     }
 
@@ -99,15 +108,15 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
         viewers.compute(userId, (id, v) -> {
             if (v == null) {
                 Map<WebSocketSession, Handoff<Out>> sockets = new ConcurrentHashMap<>();
-                FrameEncoder.Last last = new FrameEncoder.Last();
                 v = new Viewer(new Handoff<>(1, frame -> {
-                    Out out = new Out(ghostsJson(frame.ghosts(), frame.radar(), frame.notes(), frame.stains()), last.png(frame.pixels()));
+                    Out out = new Out(ghostsJson(frame.ghosts(), frame.radar(), frame.notes(), frame.stains()), frame.png());
                     sockets.values().forEach(slot -> slot.offer(out));
                 }), sockets);
             }
             v.sockets().put(session, new Handoff<>(1, out -> send(session, out, sent)));
             return v;
         });
+        router.watching(userId, "play", true); // pictures start, and the unwatched sweep leaves it running
         try {
             consoles.open(userId);
         } catch (ConsolesFullException e) {
@@ -161,6 +170,7 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
             return null;
         });
         if (!last[0]) return;
+        router.watching(userId, "play", false);
         // A linked player who went to another tab keeps their console running and the cable in: the partner's
         // game runs in step with it, until the session ends (below).
         // A closed browser: LinkService ends the session after a minute with no events socket.

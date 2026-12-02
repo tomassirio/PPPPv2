@@ -1,6 +1,8 @@
 package dev.pppp.realtime;
 
+import dev.pppp.service.Handoff;
 import dev.pppp.service.PlayerConsoles;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.model.UserRevokedEvent;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -30,9 +32,12 @@ public class AudioWebSocketHandler extends AbstractWebSocketHandler {
     private final Map<WebSocketSession, String> users = new ConcurrentHashMap<>();
     private final String header;
 
-    AudioWebSocketHandler(PlayerConsoles host) {
+    private final ConsoleRouter router;
+
+    AudioWebSocketHandler(PlayerConsoles host, ConsoleRouter router) {
         header = "{\"sampleRate\":" + host.audioSampleRate() + ",\"channels\":1,\"format\":\"s16le\"}";
-        host.onAudio(this::broadcast);
+        this.router = router;
+        router.onAudio(this::broadcast);
     }
 
     /** Emulator thread: encode once, hand off to every socket, never block. */
@@ -49,8 +54,10 @@ public class AudioWebSocketHandler extends AbstractWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
         session.sendMessage(new TextMessage(header)); // before registering, so no concurrent send
-        users.put(session, ScreenWebSocketHandler.userId(session));
+        String user = ScreenWebSocketHandler.userId(session);
+        users.put(session, user);
         sessions.put(session, new Handoff<>(MAX_PENDING, chunk -> send(session, chunk)));
+        router.watching(user, "audio", true);
     }
 
     private void send(WebSocketSession session, byte[] chunk) {
@@ -65,7 +72,8 @@ public class AudioWebSocketHandler extends AbstractWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         sessions.remove(session);
-        users.remove(session);
+        String user = users.remove(session);
+        if (user != null && !users.containsValue(user)) router.watching(user, "audio", false);
     }
 
     @EventListener

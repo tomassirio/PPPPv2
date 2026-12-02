@@ -1,5 +1,6 @@
 package dev.pppp.realtime;
 
+import dev.pppp.config.PpppProperties;
 import dev.pppp.service.LinkService;
 import dev.pppp.service.PlayerConsoles;
 
@@ -18,13 +19,17 @@ class WebSocketConfig implements WebSocketConfigurer {
     private final InputWebSocketHandler input;
     private final EventPublisher events;
     private final WatchWebSocketHandler watch;
+    private final WorkerHub workers;
+    private final PpppProperties.Role role;
 
     WebSocketConfig(ScreenWebSocketHandler screen, AudioWebSocketHandler audio, InputWebSocketHandler input, EventPublisher events,
-                    WatchWebSocketHandler watch, LinkService link, PlayerConsoles consoles) {
+                    WatchWebSocketHandler watch, LinkService link, PlayerConsoles consoles, WorkerHub workers,
+                    PpppProperties props) {
+        this.workers = workers;
+        this.role = props.workers().role();
         this.events = events;
         this.watch = watch;
         link.presence(events::isOnline); // a linked player with no tab open for a minute leaves their session
-        consoles.screens(screen::watching); // a console with no screen open for two minutes is parked
         this.screen = screen;
         this.audio = audio;
         this.input = input;
@@ -38,5 +43,7 @@ class WebSocketConfig implements WebSocketConfigurer {
         registry.addHandler(watch, "/ws/watch/*"); // a linked player's screen, read only
         // Copies the login session id, so signing out closes the socket.
         registry.addHandler(events, "/ws/events").addInterceptors(new HttpSessionHandshakeInterceptor());
+        // Console workers; nginx never proxies /internal, and the handshake needs the shared secret.
+        if (role == PpppProperties.Role.BRAIN) registry.addHandler(workers, "/internal/worker").addInterceptors(workers.secretCheck());
     }
 }

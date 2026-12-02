@@ -32,10 +32,14 @@ public class WorkerOps {
     private final Dance dance;
     private final WonderTrade wonder;
     private final AaaaCalls calls;
-    /** Players with a /play screen or a watcher open on the brain (PlayerConsoles' unwatched sweep reads it). */
-    private final Set<String> watched = ConcurrentHashMap.newKeySet();
+    /** Who looks at each console, by kind: "play" (their /play screen), "watch" (spectators, admins), "audio". */
+    private final Map<String, Set<String>> wants = new ConcurrentHashMap<>();
+    private final Screens screens;
 
-    public WorkerOps(PlayerConsoles consoles, PokecenterDig dig, Dance dance, WonderTrade wonder, AaaaCalls calls) {
+    public WorkerOps(PlayerConsoles consoles, PokecenterDig dig, Dance dance, WonderTrade wonder, AaaaCalls calls,
+                     Screens screens) {
+        this.screens = screens;
+        if (consoles != null) consoles.screens(this::watched); // the unwatched sweep parks a console nobody plays on
         this.consoles = consoles;
         this.dig = dig;
         this.dance = dance;
@@ -43,8 +47,14 @@ public class WorkerOps {
         this.calls = calls;
     }
 
+    /** The player has their /play screen open somewhere. */
     public boolean watched(String userId) {
-        return watched.contains(userId);
+        return wants(userId, "play");
+    }
+
+    public boolean wants(String userId, String kind) {
+        Set<String> k = wants.get(userId);
+        return k != null && k.contains(kind);
     }
 
     public Wire.Reply run(Wire.Call call) {
@@ -108,8 +118,13 @@ public class WorkerOps {
                         consoles.measuredSpeed(user), consoles.timing(user), consoles.serialBits(user));
             }
             case "watching" -> {
-                if ((Boolean) a.get("on")) watched.add(user);
-                else watched.remove(user);
+                String kind = (String) a.get("kind");
+                if ((Boolean) a.get("on")) wants.computeIfAbsent(user, u -> ConcurrentHashMap.newKeySet()).add(kind);
+                else wants.computeIfPresent(user, (u, k) -> {
+                    k.remove(kind);
+                    return k.isEmpty() ? null : k;
+                });
+                if (screens != null) screens.want(user, wants(user, "play") || wants(user, "watch"));
             }
             case "dance" -> dance.dance(user);
             case "wonderTrade" -> {

@@ -6,6 +6,7 @@ import dev.pppp.exception.ConsolesFullException;
 import dev.pppp.exception.ForbiddenException;
 import dev.pppp.exception.NotFoundException;
 import dev.pppp.exception.RateLimitedException;
+import dev.pppp.service.PlayerConsoles;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,10 +16,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import org.springframework.stereotype.Service;
 
@@ -41,10 +44,66 @@ public class ConsoleRouter {
     /** Sends a call to a worker (set by the brain's WorkerHub); null with role all. */
     private volatile BiFunction<String, Wire.Call, CompletableFuture<Wire.Reply>> transport;
 
-    public ConsoleRouter(WorkerOps ops, ObjectMapper json, PpppProperties props) {
+    private final List<BiConsumer<String, byte[]>> frameListeners = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<String, short[]>> audioListeners = new CopyOnWriteArrayList<>();
+    /** user -> kinds watched on the brain ("play", "watch", "audio"): told again to a worker that (re)connects. */
+    private final Map<String, Set<String>> watching = new ConcurrentHashMap<>();
+    /** The last picture from a worker per user: an empty FRAME means "the same again". */
+    private final Map<String, byte[]> lastPng = new ConcurrentHashMap<>();
+
+    public ConsoleRouter(WorkerOps ops, ObjectMapper json, PpppProperties props, Screens screens, PlayerConsoles consoles) {
         this.ops = ops;
         this.json = json;
         this.timeout = props.workers().replyTimeout();
+        if (props.workers().role() == PpppProperties.Role.ALL) { // in this process: straight from the consoles
+            screens.onPng(this::frame);
+            consoles.onAudio(this::audio);
+        }
+    }
+
+    // ---- pictures, sound and who looks at them ----
+
+    /** Every picture drawn on a watched console: (user, png); the same array again: unchanged. */
+    public void onFrame(BiConsumer<String, byte[]> listener) {
+        frameListeners.add(listener);
+    }
+
+    public void onAudio(BiConsumer<String, short[]> listener) {
+        audioListeners.add(listener);
+    }
+
+    public void frame(String user, byte[] png) {
+        frameListeners.forEach(l -> l.accept(user, png));
+    }
+
+    /** A FRAME from a worker: an empty payload repeats the last picture (the same array, so senders skip it). */
+    public void remoteFrame(String user, byte[] payload) {
+        byte[] png = payload.length == 0 ? lastPng.get(user) : payload;
+        if (png == null) return;
+        lastPng.put(user, png);
+        frame(user, png);
+    }
+
+    public void audio(String user, short[] samples) {
+        audioListeners.forEach(l -> l.accept(user, samples));
+    }
+
+    /**
+     * Someone on the brain starts or stops looking at the player's console: kind "play" (their own /play screen: a
+     * console nobody plays on is parked after a while), "watch" (spectators and admins) or "audio".
+     */
+    public void watching(String user, String kind, boolean on) {
+        if (on) watching.computeIfAbsent(user, u -> ConcurrentHashMap.newKeySet()).add(kind);
+        else watching.computeIfPresent(user, (u, k) -> {
+            k.remove(kind);
+            return k.isEmpty() ? null : k;
+        });
+        if (!on && !watching.containsKey(user)) lastPng.remove(user);
+        try {
+            call(user, "watching", Map.of("kind", kind, "on", on));
+        } catch (RuntimeException e) {
+            // its worker is away: the hello when it is back tells it again
+        }
     }
 
     // ---- placement (the brain's WorkerHub) ----
@@ -57,6 +116,13 @@ public class ConsoleRouter {
     public void hello(String worker, int cap, List<String> running) {
         workers.put(worker, cap);
         running.forEach(user -> placement.put(user, worker));
+        BiFunction<String, Wire.Call, CompletableFuture<Wire.Reply>> send = transport;
+        if (send == null) return;
+        // A worker that restarted lost who watches what: tell it again (no reply needed: id 0).
+        for (String user : running) {
+            for (String kind : watching.getOrDefault(user, Set.of()))
+                send.apply(worker, new Wire.Call(0, "watching", user, Map.of("kind", kind, "on", true)));
+        }
     }
 
     /** A worker's socket closed: its players run nowhere now. */
@@ -107,6 +173,10 @@ public class ConsoleRouter {
             throw e;
         }
         if (placing && !reply.ok()) placement.remove(user, worker); // booted nowhere
+        if (placing && reply.ok()) { // its new worker learns who already looks at it
+            for (String kind : watching.getOrDefault(user, Set.of()))
+                send.apply(worker, new Wire.Call(0, "watching", user, Map.of("kind", kind, "on", true)));
+        }
         return unwrap(reply);
     }
 

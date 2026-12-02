@@ -1,4 +1,4 @@
-package dev.pppp.realtime;
+package dev.pppp.service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -26,11 +26,11 @@ public final class FrameEncoder {
      * One stream's last picture: png() hands back the same array while the pixels stay the same (menus, text, standing
      * still), so the deflate is skipped and senders can tell by identity that there is nothing new. One thread only.
      */
-    static final class Last {
+    public static final class Last {
         private int[] pixels;
         private byte[] png;
 
-        byte[] png(int[] rgb) {
+        public byte[] png(int[] rgb) {
             if (!java.util.Arrays.equals(rgb, pixels)) {
                 png = FrameEncoder.png(rgb);
                 pixels = rgb;
