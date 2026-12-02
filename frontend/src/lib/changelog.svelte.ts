@@ -6,7 +6,7 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
-		version: '2.2.24',
+		version: '2.2.25',
 		date: '2026-12-02',
 		items: [
 			'Saving asks once: Save? Yes and it saves, no more "There is already a save file. Is it OK to overwrite?".',

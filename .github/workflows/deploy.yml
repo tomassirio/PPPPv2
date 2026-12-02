@@ -215,6 +215,13 @@ jobs:
           PPPP_ADMINS: ${{ vars.PPPP_ADMINS }}
           OWNER: ${{ github.repository_owner }}
         run: |
+          # The charts installed from this checkout carry the release number too (helm list's chart and app
+          # version), as the packaged ones do; an image tag that is no version (a commit sha) leaves them as they are.
+          if [[ "$IMAGE_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            for app in backend frontend; do
+              sed -i -e "s/^version: .*/version: $IMAGE_TAG/" -e "s/^appVersion: .*/appVersion: \"$IMAGE_TAG\"/" "$app/chart/Chart.yaml"
+            done
+          fi
           # --set splits on commas; the admin list is comma-separated.
           ADMINS="${PPPP_ADMINS//,/\\,}"
           helm upgrade --install ppppv2-backend ./backend/chart \

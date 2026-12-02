@@ -463,7 +463,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
   bump; `#minor`/`#major` in the commit message; first 2.0.0), arm64 images `ghcr.io/tomassirio/ppppv2-{backend,
   frontend}:{version,sha,latest}`, both charts as OCI packages `oci://ghcr.io/tomassirio/charts/ppppv2-*` (image tag
-  = version), a GitHub Release `v{version}` (commits since the last one, chart .tgz attached), then, once approved (the `prod`
+  = version), the backend jar built as that version (Dockerfile `versions:set` from `PPPP_VERSION`: the start-up log's "PpppApplication v2.2.25"), the deploy job stamping the checkout's Chart.yaml version/appVersion with it (helm list), a GitHub Release `v{version}` (commits since the last one, chart .tgz attached), then, once approved (the `prod`
   environment's required reviewer: tomassirio; deploy when nobody is playing), Helm releases `ppppv2-backend` / `ppppv2-frontend` in namespace `ppppv2`; GitHub environment `prod`:
   secrets TWINGATE_SERVICE_KEY, KUBECONFIG_CONTENT, GOOGLE_CLIENT_SECRET; vars GOOGLE_CLIENT_ID, PPPP_ADMINS).
   Namespace and `ppppv2-data-pvc` (NFS 192.168.2.150:/volume1/PPPPv2) come from turing-pi-server's storage chart; v1
