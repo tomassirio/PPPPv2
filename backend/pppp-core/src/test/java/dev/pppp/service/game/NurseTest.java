@@ -45,6 +45,10 @@ class NurseTest {
         assertThat(s).contains(str(PokecenterDig.text("Save?", 0x57)), str(PokecenterDig.text("Saving...", 0x57)))
                 .doesNotContain(str(PokecenterDig.text("Would you like to", 0x4F, "save the game?")),
                         str(PokecenterDig.text("SAVING", 0x75, " DON")));
+        int own = PokecenterDig.ownSaveAsk(rom);
+        assertThat(own).as("AskOverwriteSaveFile's .yoursavefile in the original").isNotNegative();
+        byte[] out = PokecenterDig.patch(rom);
+        assertThat(new byte[] {out[own], out[own + 1]}).as("jr .ok").containsExactly(0x18, 0x0B);
     }
 
     @ParameterizedTest(allowZeroInvocations = true)

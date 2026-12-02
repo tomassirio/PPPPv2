@@ -64,6 +64,13 @@ class DevLoginController {
         return dig.oneHp(user.toLowerCase(Locale.ROOT));
     }
 
+    /** Gives a running console's party member (slot 0-5) Pokérus: state infected (default), cured or none. */
+    @GetMapping("/dev/pokerus")
+    String pokerus(@RequestParam String user, @RequestParam(defaultValue = "0") int slot,
+                   @RequestParam(defaultValue = "infected") String state) {
+        return dig.pokerus(user.toLowerCase(Locale.ROOT), slot, state);
+    }
+
     /**
      * Rings one of AAAA's calls again (badge, rocket, blackout, birb, champion, kanto, lost, beaten) the next time the
      * player stands free, or with call=forget forgets them all (the Pokégear's ??? comes back after a Reset).

@@ -118,7 +118,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   "Strength?", "Whirlpool?", "Headbutt?", "Rock Smash?", "Waterfall?" (Yes/No kept); the "<MON> used X!" lines and
   "can move boulders" say nothing (text_ram -> text_end), Surf's/Waterfall's waitbutton jumped past. Bill's PC:
   "Change box and save?" (`shortBoxChange`). Short save (`PokecenterDig.shortSave`): the Start
-  menu's "Save?" (Yes/No) and "Saving..."; "<PLAYER> saved the game." stays.
+  menu's "Save?" (Yes/No) and "Saving..."; "<PLAYER> saved the game." stays; saving over their own file skips "There is already a save file. Is it OK to overwrite?" (`ownSaveAsk`: AskOverwriteSaveFile's .yoursavefile becomes jr .ok; another player's file still asks).
   Pictures: sameboy_jni.c copies the frame at vblank (`frame`) and hands out only that; linked consoles run past their
   vblank while the peer catches up and draw every frame (half-drawn frames showed as torn or doubled screens).
   The friend in TradeCenter/Colosseum walks as the peer's chosen sprite and colour: `PlayerConsoles.link` patches both friend
@@ -143,7 +143,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   every address/flag cited from pret in comments). `ProgressTracker.record` unlocks `Achievements` (55 in 8 categories,
   see below; Hall of Fame / Red ones only on the observed moment) into
   `pibs:achievements:{userId}` (id -> unlockedAt, never re-awarded) and rates the save with `TrainerScoring`
-  (0-1000, title, grade; each part keeps its best, `TrainerScoring.best`: never drops) into `pibs:trainer:{userId}`. `PowerRating` is the design's 251-entry table.
+  (0-1000, title, grade; each part keeps its best, `TrainerScoring.best`: never drops) into `pibs:trainer:{userId}`. `PowerRating`: tiers by base stat total (`bst`, BaseData's in the ROMs, checked by `Gen2PicTest`): S box legends, M Mew/Celebi, A 525+, B 480-524, C 420-479, D 340-419, E 300-339, F below; `RAISED` hand picks (Steelix, Scizor, Heracross A; Skarmory B).
   `pibs:scoreboard` now ranks by trainerScore x 10,000 + achievement points; `ScoreRow.points` is the older per-step
   tally, computed from `pibs:progress`. Feed types ACHIEVEMENT and TITLE; live `ACHIEVEMENT_UNLOCKED`
   {user, id, name, points, at}. `GET /api/v1/achievements`, `GET /api/v1/players/{userId}/achievements`.
@@ -180,7 +180,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
 - Done: party detail, location, play time (Gen 2). `PokemonGen2` reads every party member (eggs too) into
   `PartyMon` (nickname, HP, status, held item, moves, shiny, types; item/move/species names from the ROM's
   ItemNames/MoveNames/PokemonNames), the landmark via wMapGroup/wMapNumber -> MapGroupPointers map header -> Landmarks
-  (Crystal's list has BATTLE_TOWER, so ids differ from Gold's), and "H:MM" play time. Kept as JSON field `card`
+  (Crystal's list has BATTLE_TOWER, so ids differ from Gold's), and "H:MM" play time. Each member's `PartyMon.Detail` (not eggs): six stats, Stat Exp and DVs (HP, Atk, Def, Spd, Special), happiness, Pokérus (infected/cured), quality 0-100 (DVs 60 + Stat Exp 40, level left out) and stars 0-3 (35/55/75); the profile's party card shows tier + stars, ✦ shiny, PKRS / ☺, ♥ friendship, and opens `MonDetail`: one sheet framed and banded like the Pokédex card in the tier's colours ("No.151 Mew", tier + stars), the species' Pokédex facts and entry beside the picture (`loadDex`, the viewer's own Pokédex), tier and quality boxes, the stats with DVs and Stat Exp, friendship; a click outside closes it. `Detail.moves` (`MoveInfo`: category physical/special by type or status, power, accuracy %, PP left/max with PP Ups, the ROM's description from MoveDescriptions, found from Pound's text) shows as a card over each move on hover or tap (one at a time; the species hover card is mouse-only there). Tier S is drawn in phoenix colours (red-orange-gold), A plain gold. Dev only: `GET /dev/pokerus?user=&slot=&state=infected|cured|none`. Kept as JSON field `card`
   (`TrainerCard`) of `pibs:trainer:{userId}` (replaces the old `party` field). `ScoreRow` has party (`Member`:
   species, level, hpPercent, status, shiny, egg), location, playTime, johtoBadges, kantoBadges; SCOREBOARD_CHANGED goes
   out when a confirmed reading changes them (play time alone is stored, not pushed). `GET /api/v1/players/{userId}/profile`

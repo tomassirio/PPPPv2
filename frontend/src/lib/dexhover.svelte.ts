@@ -21,6 +21,11 @@ export type DexEntry = {
 	tier?: Tier | null;
 };
 
+/** Height and weight as the Pokédex card writes them: 1′04″, 0.4 m; 4.1 kg. */
+export const feet = (e: DexEntry) => `${e.heightFeet}′${String(e.heightInches).padStart(2, '0')}″`;
+export const metres = (e: DexEntry) => (((e.heightFeet ?? 0) * 12 + (e.heightInches ?? 0)) * 0.0254).toFixed(1);
+export const kilos = (e: DexEntry) => ((e.weightPounds ?? 0) * 0.45359237).toFixed(1);
+
 type Side = 'right' | 'left' | 'above' | 'below';
 export type DexCardState = {
 	n: number;
