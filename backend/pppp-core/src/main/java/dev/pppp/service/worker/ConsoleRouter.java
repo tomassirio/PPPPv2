@@ -2,6 +2,8 @@ package dev.pppp.service.worker;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.config.PpppProperties;
+import dev.pppp.emulator.Button;
+import dev.pppp.emulator.EmulatorHost;
 import dev.pppp.exception.ConsolesFullException;
 import dev.pppp.exception.ForbiddenException;
 import dev.pppp.exception.NotFoundException;
@@ -23,6 +25,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Service;
 
 /**
@@ -46,6 +49,9 @@ public class ConsoleRouter {
 
     private final List<BiConsumer<String, byte[]>> frameListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, short[]>> audioListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> away = new CopyOnWriteArrayList<>(), idle = new CopyOnWriteArrayList<>();
+    /** This process's consoles (null in unit tests). */
+    private final PlayerConsoles consoles;
     /** user -> kinds watched on the brain ("play", "watch", "audio"): told again to a worker that (re)connects. */
     private final Map<String, Set<String>> watching = new ConcurrentHashMap<>();
     /** The last picture from a worker per user: an empty FRAME means "the same again". */
@@ -55,6 +61,7 @@ public class ConsoleRouter {
         this.ops = ops;
         this.json = json;
         this.timeout = props.workers().replyTimeout();
+        this.consoles = consoles;
         if (props.workers().role() == PpppProperties.Role.ALL) { // in this process: straight from the consoles
             screens.onPng(this::frame);
             consoles.onAudio(this::audio);
@@ -151,6 +158,139 @@ public class ConsoleRouter {
         placement.values().forEach(w -> load.merge(w, 1L, Long::sum));
         return load.entrySet().stream().min(Map.Entry.comparingByValue(Comparator.naturalOrder()))
                 .map(Map.Entry::getKey).orElseThrow(() -> new IllegalStateException("No Game Boy is reachable right now"));
+    }
+
+    // ---- what brain code calls: PlayerConsoles' methods, wherever the console runs ----
+
+    public void open(String user) {
+        call(user, "open", null);
+    }
+
+    public void leave(String user) {
+        call(user, "leave", null);
+    }
+
+    public void touch(String user) {
+        call(user, "touch", null);
+    }
+
+    public void hold(String user, Button button, boolean down) {
+        call(user, "hold", Map.of("button", button.name(), "down", down));
+    }
+
+    public void releaseAll(String user) {
+        call(user, "releaseAll", null);
+    }
+
+    public void press(String user, String command, int repeat) {
+        call(user, "press", Map.of("command", command, "repeat", repeat));
+    }
+
+    public void pin(String user, boolean on) {
+        call(user, "pin", Map.of("on", on));
+    }
+
+    public void reset(String user) {
+        call(user, "reset", null);
+    }
+
+    public void discard(String user) {
+        call(user, "discard", null);
+    }
+
+    public boolean close(String user) {
+        return Boolean.TRUE.equals(call(user, "close", null));
+    }
+
+    public void setSpeed(String user, double speed) {
+        call(user, "setSpeed", Map.of("speed", speed));
+    }
+
+    public void pickSprite(String user, String key, String color) {
+        Map<String, Object> args = new HashMap<>(); // either may be null
+        args.put("key", key);
+        args.put("color", color);
+        call(user, "pickSprite", args);
+    }
+
+    /** Plugs the cable between two consoles (on one worker until the network cable: Phase 2). */
+    public void link(String a, String b) {
+        call(a, "link", Map.of("peer", b));
+    }
+
+    public String unlink(String user) {
+        return (String) call(user, "unlink", null);
+    }
+
+    public byte[] readBytes(String user, int address, int length) {
+        return call(user, "readBytes", Map.of("address", address, "length", length), byte[].class);
+    }
+
+    /** The console as its worker sees it, or null when it is not in memory anywhere. */
+    public ConsoleStatus status(String user) {
+        return call(user, "status", null, ConsoleStatus.class);
+    }
+
+    public boolean isAwake(String user) {
+        ConsoleStatus s = status(user);
+        return s != null && s.awake();
+    }
+
+    public String linkedWith(String user) {
+        ConsoleStatus s = status(user);
+        return s == null ? null : s.linkedWith();
+    }
+
+    public Double speed(String user) {
+        ConsoleStatus s = status(user);
+        return s == null ? null : s.speed();
+    }
+
+    public Double measuredSpeed(String user) {
+        ConsoleStatus s = status(user);
+        return s == null ? null : s.measuredSpeed();
+    }
+
+    public EmulatorHost.Timing timing(String user) {
+        ConsoleStatus s = status(user);
+        return s == null ? null : s.timing();
+    }
+
+    public long serialBits(String user) {
+        ConsoleStatus s = status(user);
+        return s == null ? -1 : s.serialBits();
+    }
+
+    /** Consoles in memory, on every worker (or here). */
+    public Set<String> running() {
+        return transport == null ? consoles.running() : Set.copyOf(placement.keySet());
+    }
+
+    public List<PlayerConsoles.Session> sessions() {
+        List<PlayerConsoles.Session> out = new ArrayList<>();
+        for (Object list : everywhere("sessions", List.class))
+            for (Object s : (List<?>) list) out.add(json.convertValue(s, PlayerConsoles.Session.class));
+        return out;
+    }
+
+    public int history() {
+        return everywhere("history", Integer.class).stream().findFirst().orElse(0);
+    }
+
+    /** A console stopped (paused and parked): wherever it ran. */
+    public void onAway(Consumer<String> listener) {
+        away.add(listener);
+        if (consoles != null) consoles.onAway(listener);
+    }
+
+    public void onIdle(Consumer<String> listener) {
+        idle.add(listener);
+        if (consoles != null) consoles.onIdle(listener);
+    }
+
+    /** A worker's note "away" / "idle". */
+    public void remote(String kind, String user) {
+        (kind.equals("away") ? away : idle).forEach(l -> l.accept(user));
     }
 
     // ---- calls ----

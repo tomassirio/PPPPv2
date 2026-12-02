@@ -30,6 +30,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
+import dev.pppp.service.worker.WorkerOps;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -59,6 +60,7 @@ class LinkApiTest {
     @Autowired MockMvc mvc;
     @Autowired PlayerConsoles consoles;
     @Autowired LinkService link;
+    @Autowired WorkerOps ops; // dig calls run through it (role all)
     @Autowired dev.pppp.service.game.ProgressTracker tracker;
 
     /** Every test starts with all three consoles open, nobody ready, nothing pending, nobody linked. */
@@ -235,9 +237,9 @@ class LinkApiTest {
     /** Back upstairs after the trade (3 readings in a row): the cable comes out. A wrong room walked out of again does not count. */
     @Test
     void leavingTheLinkRoomAfterwardsUnplugs() throws Exception {
-        var real = ReflectionTestUtils.getField(link, "dig");
+        var real = ReflectionTestUtils.getField(ops, "dig");
         var dig = org.mockito.Mockito.mock(dev.pppp.service.game.PokecenterDig.class);
-        ReflectionTestUtils.setField(link, "dig", dig);
+        ReflectionTestUtils.setField(ops, "dig", dig);
         try {
             linkAshAndSam(); // a trade
             org.mockito.Mockito.when(dig.map(SAM)).thenReturn("COLOSSEUM");
@@ -269,7 +271,7 @@ class LinkApiTest {
             assertThat(consoles.linkedWith(SAM)).isNull();
             assertThat(consoles.linkedWith(ASH)).isNull();
         } finally {
-            ReflectionTestUtils.setField(link, "dig", real);
+            ReflectionTestUtils.setField(ops, "dig", real);
         }
     }
 
@@ -288,9 +290,9 @@ class LinkApiTest {
     /** Left in the Colosseum without a cable (a restart mid-battle): the Game Boy is reset after the limit. */
     @Test
     void aStrandedGameBoyIsReset() throws Exception {
-        var real = ReflectionTestUtils.getField(link, "dig");
+        var real = ReflectionTestUtils.getField(ops, "dig");
         var dig = org.mockito.Mockito.mock(dev.pppp.service.game.PokecenterDig.class);
-        ReflectionTestUtils.setField(link, "dig", dig);
+        ReflectionTestUtils.setField(ops, "dig", dig);
         try {
             org.mockito.Mockito.when(dig.map(GARY)).thenReturn("COLOSSEUM");
             link.sweep(); // the clock starts
@@ -300,7 +302,7 @@ class LinkApiTest {
             assertThat(chat.history(null, 20, false)).anyMatch(m -> m.text().startsWith("gary's Game Boy was reset"));
             assertThat(consoles.isAwake(GARY)).isTrue();
         } finally {
-            ReflectionTestUtils.setField(link, "dig", real);
+            ReflectionTestUtils.setField(ops, "dig", real);
             ReflectionTestUtils.setField(link, "strandedLimit", Duration.ofSeconds(60));
         }
     }

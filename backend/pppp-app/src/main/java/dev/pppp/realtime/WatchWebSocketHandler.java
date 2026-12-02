@@ -9,7 +9,6 @@ import dev.pppp.model.UserRevokedEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.service.Handoff;
-import dev.pppp.service.PlayerConsoles;
 import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.Bloodstains;
@@ -55,16 +54,14 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
 
     /** By the watched player's id. */
     private final Map<String, Watched> watched = new ConcurrentHashMap<>();
-    private final PlayerConsoles consoles;
 
     private final PpppProperties.Features features;
 
     private final ConsoleRouter router;
 
-    WatchWebSocketHandler(PlayerConsoles consoles, ConsoleRouter router, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
+    WatchWebSocketHandler(ConsoleRouter router, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
                           PpppProperties props) {
         this.features = props.flags();
-        this.consoles = consoles;
         this.router = router;
         router.onFrame((userId, png) -> {
             Watched w = watched.get(userId);
@@ -77,7 +74,7 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
         });
         // The console stopped (paused and parked, see PlayerConsoles.onAway): admins watching it are told (they
         // retry). Closed on a virtual thread: this runs inside idle(), sometimes under LinkService's lock.
-        consoles.onAway(userId -> {
+        router.onAway(userId -> {
             Watched w = watched.get(userId);
             if (w == null) return;
             List<WebSocketSession> admins = w.sockets().keySet().stream().filter(WatchWebSocketHandler::admin).toList();
@@ -107,12 +104,12 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
             ScreenWebSocketHandler.close(session, NOT_LINKED);
             return;
         }
-        if (consoles.linkedWith(target) == null) {
+        if (router.linkedWith(target) == null) {
             if (!admin(session)) {
                 ScreenWebSocketHandler.close(session, NOT_LINKED);
                 return;
             }
-            if (!consoles.isAwake(target)) {
+            if (!router.isAwake(target)) {
                 ScreenWebSocketHandler.close(session, NOT_PLAYING);
                 return;
             }
@@ -128,7 +125,7 @@ public class WatchWebSocketHandler extends AbstractWebSocketHandler {
         w.sockets().put(session, new Handoff<>(1, out -> send(session, out, sent)));
         router.watching(target, "watch", true);
         // It may have stopped between the check above and now (onAway missed this socket).
-        if (admin(session) && consoles.linkedWith(target) == null && !consoles.isAwake(target)) {
+        if (admin(session) && router.linkedWith(target) == null && !router.isAwake(target)) {
             ScreenWebSocketHandler.close(session, NOT_PLAYING);
         }
     }

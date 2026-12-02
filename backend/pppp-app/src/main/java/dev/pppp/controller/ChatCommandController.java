@@ -9,7 +9,7 @@ import dev.pppp.realtime.GodMessages;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.AllowlistService;
 import dev.pppp.service.ChatService;
-import dev.pppp.service.game.Dance;
+import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.game.MysteryGifts;
 import dev.pppp.service.game.ProgressTracker;
 import java.util.List;
@@ -53,20 +53,20 @@ public class ChatCommandController {
 
     private final ChatService chat;
     private final GodMessages god;
-    private final Dance dance;
+    private final ConsoleRouter consoles;
     private final ProgressTracker tracker;
     private final MysteryGifts gifts;
     private final AllowlistService people;
     private final PpppProperties.Features features;
     private final String players;
 
-    public ChatCommandController(ChatService chat, GodMessages god, Dance dance, ProgressTracker tracker,
+    public ChatCommandController(ChatService chat, GodMessages god, ConsoleRouter consoles, ProgressTracker tracker,
                                  MysteryGifts gifts, AllowlistService people, PpppProperties props) {
         this.features = props.flags();
         this.players = props.brand().players();
         this.chat = chat;
         this.god = god;
-        this.dance = dance;
+        this.consoles = consoles;
         this.tracker = tracker;
         this.gifts = gifts;
         this.people = people;
@@ -95,7 +95,7 @@ public class ChatCommandController {
         return switch (name) {
             case "help" -> new Reply(String.join("\n", list(auth).stream().map(c -> c.usage() + "  " + c.about()).toList()));
             case "dance" -> {
-                dance.dance(me);
+                consoles.call(me, "dance", null);
                 yield new Reply(null);
             }
             case "god" -> godMessage(me, args);

@@ -1,7 +1,7 @@
 package dev.pppp.realtime;
 
 import dev.pppp.emulator.Button;
-import dev.pppp.service.PlayerConsoles;
+import dev.pppp.service.worker.ConsoleRouter;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -18,9 +18,9 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
  */
 @Component
 public class InputWebSocketHandler extends TextWebSocketHandler {
-    private final PlayerConsoles consoles;
+    private final ConsoleRouter consoles;
 
-    InputWebSocketHandler(PlayerConsoles consoles) {
+    InputWebSocketHandler(ConsoleRouter consoles) {
         this.consoles = consoles;
     }
 

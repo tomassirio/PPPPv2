@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.time.Duration;
 import java.util.function.BiConsumer;
@@ -52,6 +54,8 @@ public class WorkerHub extends AbstractWebSocketHandler {
     private final Map<String, WebSocketSession> sockets = new ConcurrentHashMap<>();
     private final Map<String, String> names = new ConcurrentHashMap<>();
     private final Map<Long, CompletableFuture<Wire.Reply>> pending = new ConcurrentHashMap<>();
+    /** Notes run one at a time, in the order they came. */
+    private final ExecutorService notesInOrder = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
     private final List<BiConsumer<String, Wire.Note>> notes = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Wire.Binary>> binaries = new CopyOnWriteArrayList<>();
 
@@ -104,7 +108,14 @@ public class WorkerHub extends AbstractWebSocketHandler {
             CompletableFuture<Wire.Reply> f = pending.remove(r.id());
             if (f != null) f.complete(r);
         } else if (m instanceof Wire.Note n) {
-            note(session, n);
+            // Not on this socket's thread: a handler may call the worker back, and its reply comes in on this thread.
+            notesInOrder.execute(() -> {
+                try {
+                    note(session, n);
+                } catch (RuntimeException e) {
+                    log.warn("Worker note {} failed", n.kind(), e);
+                }
+            });
         }
     }
 
@@ -127,7 +138,8 @@ public class WorkerHub extends AbstractWebSocketHandler {
             events.publishEvent(new LiveEvent((String) d.get("type"), d.get("payload")));
             return;
         }
-        notes.forEach(l -> l.accept(worker, n));
+        if ("away".equals(n.kind()) || "idle".equals(n.kind())) router.remote(n.kind(), n.user());
+        else notes.forEach(l -> l.accept(worker, n));
     }
 
     @Override

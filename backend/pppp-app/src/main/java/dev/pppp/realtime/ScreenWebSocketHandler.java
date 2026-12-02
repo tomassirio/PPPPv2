@@ -8,7 +8,6 @@ import dev.pppp.model.LiveEvent;
 import dev.pppp.model.UserRevokedEvent;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.Handoff;
-import dev.pppp.service.PlayerConsoles;
 import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.Bloodstains;
@@ -56,7 +55,6 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
     private record Viewer(Handoff<Frame> encoder, Map<WebSocketSession, Handoff<Out>> sockets) {}
 
     private final Map<String, Viewer> viewers = new ConcurrentHashMap<>();
-    private final PlayerConsoles consoles;
     private final ObjectMapper json;
 
     /** How long a /play visit lasts: one screen socket, open to close. */
@@ -64,14 +62,13 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
 
     private final ConsoleRouter router;
 
-    ScreenWebSocketHandler(PlayerConsoles consoles, ConsoleRouter router, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
+    ScreenWebSocketHandler(ConsoleRouter router, Ghosts ghosts, NoteService notes, Bloodstains stains, ObjectMapper json,
                            io.micrometer.core.instrument.MeterRegistry meters) {
         visits = io.micrometer.core.instrument.Timer.builder("pppp_play_session").description("How long a /play visit lasts")
                 .serviceLevelObjectives(java.time.Duration.ofMinutes(1), java.time.Duration.ofMinutes(5),
                         java.time.Duration.ofMinutes(15), java.time.Duration.ofMinutes(30), java.time.Duration.ofHours(1),
                         java.time.Duration.ofHours(2), java.time.Duration.ofHours(4))
                 .register(meters);
-        this.consoles = consoles;
         this.router = router;
         this.json = json;
         // Encoded once per console where it runs (Screens); here only the name tags and such are added.
@@ -85,10 +82,10 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
         // or lands in a fresh viewer; a console resumed meanwhile (someone just opened it) keeps its screens. No lock
         // of ours: this runs inside idle(), also from LinkService while it holds its own lock. The closes run on a
         // virtual thread so a slow client cannot hold anyone up.
-        consoles.onAway(userId -> {
+        router.onAway(userId -> {
             List<WebSocketSession> closing = new java.util.ArrayList<>();
             viewers.computeIfPresent(userId, (id, v) -> {
-                if (consoles.isAwake(id)) return v;
+                if (router.isAwake(id)) return v;
                 closing.addAll(v.sockets().keySet());
                 v.sockets().clear();
                 return null;
@@ -118,7 +115,7 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
         });
         router.watching(userId, "play", true); // pictures start, and the unwatched sweep leaves it running
         try {
-            consoles.open(userId);
+            router.open(userId);
         } catch (ConsolesFullException e) {
             close(session, FULL);
             return;
@@ -130,7 +127,7 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
         // open() just resumed it; with no screen left it simply keeps running, as after any leave.
         Viewer v = viewers.get(userId);
         if (v == null || !v.sockets().containsKey(session)) {
-            if (!viewers.containsKey(userId) && consoles.linkedWith(userId) == null) consoles.leave(userId);
+            if (!viewers.containsKey(userId) && router.linkedWith(userId) == null) router.leave(userId);
         }
     }
 
@@ -174,7 +171,7 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
         // A linked player who went to another tab keeps their console running and the cable in: the partner's
         // game runs in step with it, until the session ends (below).
         // A closed browser: LinkService ends the session after a minute with no events socket.
-        if (consoles.linkedWith(userId) == null) consoles.leave(userId);
+        if (router.linkedWith(userId) == null) router.leave(userId);
     }
 
     /** A link session ended: whoever of the pair is not watching their screen has left (still running). No lock of ours. */
@@ -182,7 +179,7 @@ public class ScreenWebSocketHandler extends AbstractWebSocketHandler {
     public void onLinkEnded(LiveEvent event) {
         if (!(event.payload() instanceof SessionEvent s) || !"ENDED".equals(s.status())) return;
         for (String id : List.of(s.a(), s.b())) {
-            if (!viewers.containsKey(id)) consoles.leave(id);
+            if (!viewers.containsKey(id)) router.leave(id);
         }
     }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.pppp.PpppApplication;
 import dev.pppp.TestRedis;
+import dev.pppp.emulator.Button;
 import dev.pppp.emulator.TestRom;
 import dev.pppp.service.PlayerConsoles;
 import dev.pppp.service.worker.ConsoleRouter;
@@ -104,6 +105,23 @@ class WorkerSocketTest {
         waitFor(() -> !pngs.isEmpty(), "a picture from the worker");
         assertThat(pngs.get(0)).startsWith(0x89, 'P', 'N', 'G');
         assertThat(worker.getBean(WorkerOps.class).watched("eye@x.y")).isTrue();
+    }
+
+    @Test
+    void brainCallersReachConsolesOnTheWorker() {
+        for (String u : List.of("ann@x.y", "bob@x.y")) {
+            brainConsoles.pick(u, "test");
+            router.open(u);
+        }
+        router.hold("ann@x.y", Button.A, true);
+        router.releaseAll("ann@x.y");
+        router.link("ann@x.y", "bob@x.y");
+        assertThat(router.linkedWith("bob@x.y")).isEqualTo("ann@x.y");
+        assertThat(worker.getBean(PlayerConsoles.class).linkedWith("ann@x.y")).isEqualTo("bob@x.y");
+        assertThat(router.readBytes("ann@x.y", 0x0100, 4)).hasSize(4);
+        assertThat(router.sessions()).extracting(PlayerConsoles.Session::userId).contains("ann@x.y", "bob@x.y");
+        router.unlink("ann@x.y");
+        assertThat(router.linkedWith("bob@x.y")).isNull();
     }
 
     @Test
