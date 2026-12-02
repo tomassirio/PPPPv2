@@ -23,6 +23,11 @@ class PpppPropertiesTest {
         assertThat(p.consoles().max()).isZero();
         assertThat(p.gifts().waitingReminder()).isEqualTo(Duration.ofMinutes(30));
         assertThat(p.consoles().fast()).isEqualTo(4);
+        assertThat(p.workers().role()).isEqualTo(PpppProperties.Role.ALL);
+        assertThat(p.workers().role().runsConsoles()).isTrue();
+        assertThat(p.workers().role().servesWeb()).isTrue();
+        assertThat(p.workers().replyTimeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(p.workers().brain()).hasToString("ws://ppppv2-backend:8080/internal/worker");
         assertThat(p.brand().name()).isEqualTo("PPPPv2");
         assertThat(p.brand().players()).isEqualTo("Pibs");
         assertThat(p.wonder().perDay()).isEqualTo(1);

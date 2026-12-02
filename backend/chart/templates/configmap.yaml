@@ -90,6 +90,10 @@ data:
             lost: {{ .Values.application.rom.aaaa.calls.lost | quote }}
             beaten: {{ .Values.application.rom.aaaa.calls.beaten | quote }}
           mail: {{ .Values.application.rom.aaaa.mail | toJson }}
+      workers:
+        role: {{ .Values.application.workers.role | quote }}
+        brain: {{ .Values.application.workers.brain | quote }}
+        reply-timeout: {{ .Values.application.workers.replyTimeout | quote }}
       konami:
         diva: {{ .Values.application.konami.diva | quote }}
         face: {{ .Values.application.konami.face | quote }}

@@ -1,6 +1,7 @@
 package dev.pppp.config;
 
 import dev.pppp.exception.NotFoundException;
+import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalTime;
@@ -27,7 +28,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                              @DefaultValue Retention retention, @DefaultValue Map<Feature, Boolean> features,
                              @DefaultValue Gifts gifts, @DefaultValue Brand brand, @DefaultValue Wonder wonder,
                              @DefaultValue Nearby nearby, @DefaultValue Printer printer, @DefaultValue Rom rom,
-                             @DefaultValue Konami konami) {
+                             @DefaultValue Konami konami, @DefaultValue Workers workers) {
     @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
@@ -48,7 +49,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     public static PpppProperties defaults(List<String> admins, Path dataDir) {
         PpppProperties d = new Binder().bindOrCreate("pppp", PpppProperties.class);
         return new PpppProperties(admins, dataDir, d.consoles, d.link, d.chat, d.weekly, d.days, d.people,
-                d.cartridges, d.progress, d.retention, d.features, d.gifts, d.brand, d.wonder, d.nearby, d.printer, d.rom, d.konami);
+                d.cartridges, d.progress, d.retention, d.features, d.gifts, d.brand, d.wonder, d.nearby, d.printer, d.rom, d.konami, d.workers);
     }
 
     /**
@@ -151,6 +152,28 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
 
     /** The Konami opera's diva (KONAMI): her name in the surtitles and her face (an image URL; empty: the bundled one). */
     public record Konami(@DefaultValue("PIBSIGNO.") String diva, @DefaultValue("") String face) {}
+
+    /** Where consoles run (docs/superpowers/specs/2026-12-01-console-workers-design.md). */
+    public enum Role {
+        ALL, BRAIN, WORKER;
+
+        public boolean runsConsoles() {
+            return this != BRAIN;
+        }
+
+        public boolean servesWeb() {
+            return this != WORKER;
+        }
+    }
+
+    /**
+     * pppp.workers. role: all (one process, today), brain (the web side, no consoles) or worker (consoles, no browsers);
+     * brain: the URL a worker dials; secret: shared by the brain and its workers; replyTimeout: how long the brain waits
+     * for a worker's answer.
+     */
+    public record Workers(@DefaultValue("all") Role role,
+                          @DefaultValue("ws://ppppv2-backend:8080/internal/worker") URI brain,
+                          @DefaultValue("") String secret, @DefaultValue("5s") Duration replyTimeout) {}
 
     /** WonderTrade: trades a player may send a day (pppp.days.zone). */
     public record Wonder(@DefaultValue("1") int perDay) {}

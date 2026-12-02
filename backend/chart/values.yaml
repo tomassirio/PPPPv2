@@ -102,6 +102,11 @@ application:
         lost: "AY LMAOCHAMP"
         beaten: "GG champ! Thanks\nfor playing~PPPPv2!"
       mail: ["Thank you, Pib!", "Mt.Silver awaits"]   # two lines of 16; Pib = brand.player
+  workers:                # where consoles run: all (one pod), brain (web side) or worker (consoles)
+    role: all
+    brain: ws://ppppv2-backend:8080/internal/worker
+    replyTimeout: 5s
+    secret: ""            # shared by the brain and its workers (set in the deploy, like google.clientSecret)
   konami:                 # konami
     diva: PIBSIGNO.
     face: ""              # an image URL; "" = the bundled one
