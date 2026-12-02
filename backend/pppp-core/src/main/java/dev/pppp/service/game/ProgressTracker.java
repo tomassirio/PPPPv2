@@ -10,6 +10,7 @@ import dev.pppp.repository.LinkHistoryRepository;
 import org.springframework.context.event.EventListener;
 import java.util.HashSet;
 import dev.pppp.model.LinkState;
+import dev.pppp.model.PartyMon;
 import dev.pppp.model.PlayerAchievements;
 import dev.pppp.model.PlayerProfile;
 import dev.pppp.model.Progress;
@@ -725,7 +726,7 @@ public class ProgressTracker {
     public PlayerProfile playerProfile(String userId) {
         ScoreRow row = scoreboard().stream().filter(r -> r.userId().equals(userId)).findFirst()
                 .orElseThrow(() -> new NotFoundException("No player " + userId));
-        TrainerCard card = cards.computeIfAbsent(userId, repo::card);
+        TrainerCard card = withDetail(userId, cards.computeIfAbsent(userId, repo::card));
         TrainerLog log = logs.computeIfAbsent(userId, repo::log);
         Map<String, Long> a = unlocked.computeIfAbsent(userId, repo::achievements);
         Map<String, Integer> done = counts.computeIfAbsent(userId, repo::counts);
@@ -748,6 +749,31 @@ public class ProgressTracker {
         return new PlayerProfile(row, card.party(), entries, new PlayerProfile.Stats(row.caught(), row.seen(),
                 card.playTime(), log.trades(), log.linkWins(), log.linkLosses(), partners(userId, log)), repo.newest(userId, 10),
                 card.pin());
+    }
+
+    /**
+     * A card stored before party details existed gets them from the battery save, for each member the save still has
+     * in that slot (same species and level), and is stored so: the profile shows them before the player plays again.
+     */
+    private TrainerCard withDetail(String userId, TrainerCard card) {
+        List<PartyMon> party = card.party();
+        if (party == null || party.stream().allMatch(m -> m.egg() || m.detail() != null)) return card;
+        if (!(profile(userId) instanceof PokemonGen2 g)) return card;
+        List<PartyMon> saved = g.savedParty(consoles.savedBattery(userId));
+        List<PartyMon> merged = new ArrayList<>(party);
+        boolean changed = false;
+        for (int i = 0; i < merged.size() && i < saved.size(); i++) {
+            PartyMon m = merged.get(i), s = saved.get(i);
+            if (m.egg() || m.detail() != null || s.detail() == null || s.species() != m.species() || s.level() != m.level()) continue;
+            merged.set(i, new PartyMon(m.species(), m.name(), m.nickname(), m.level(), m.hp(), m.maxHp(), m.status(), m.item(),
+                    m.moves(), m.shiny(), m.egg(), m.types(), m.moveTypes(), m.tier(), s.detail()));
+            changed = true;
+        }
+        if (!changed) return card;
+        TrainerCard now = card.withParty(List.copyOf(merged));
+        cards.put(userId, now);
+        repo.saveCard(userId, now);
+        return now;
     }
 
     /** The badges' Gym Leaders and teams as this player's cartridge has them; empty for a game without them. */

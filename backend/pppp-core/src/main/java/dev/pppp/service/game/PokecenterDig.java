@@ -5,8 +5,10 @@ import dev.pppp.service.PlayerConsoles;
 import dev.pppp.emulator.Bus;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
@@ -264,6 +266,24 @@ public class PokecenterDig {
         return why == null ? "ok" : why;
     }
 
+    /** Dev only: gives party slot (0-5) Pokérus, "infected", "cured" or "none"; the player saves to keep it. */
+    public String pokerus(String userId, int slot, String state) {
+        Game game = game(userId);
+        if (game == null) return "not Gold, Silver or Crystal";
+        String why = consoles.withBus(userId, bus -> game.maps.pokerus(bus, slot, state) ? null : "no such party member");
+        return why == null ? "ok" : why;
+    }
+
+    /** Dev only: puts a Pokémon (species name as the ROM spells it, moves by name) into a running console's party. */
+    public String give(String userId, String species, int level, List<String> moves, boolean shiny) {
+        Game game = game(userId);
+        if (game == null) return "not Gold, Silver or Crystal";
+        String why = consoles.withBus(userId, bus -> GiftMon.partyFull(bus, game.maps) ? "party full"
+                : GiftMon.add(bus, game.maps, new GiftMon.Spec(species, level, moves, false, shiny), new Random()) ? null
+                : "could not add " + species);
+        return why == null ? "ok" : why;
+    }
+
     static String teleport(Game game, Bus bus, int[] to, int x, int y) {
         String why = busy(game, bus);
         if (why != null) return why;
@@ -347,11 +367,39 @@ public class PokecenterDig {
     /**
      * The Start menu's save, as short as the nurse: "Would you like to save the game?" becomes "Save?" (Yes/No kept)
      * and "SAVING… DON'T TURN OFF THE POWER." "Saving..." (data/text/common_3.asm, the same in all three games;
-     * "SAVING RECORD…" of the link is another text). "<PLAYER> saved the game." stays.
+     * "SAVING RECORD…" of the link is another text). "<PLAYER> saved the game." stays. Saving over the player's own file
+     * no longer asks "There is already a save file. Is it OK to overwrite?" (`ownSaveAsk`).
      */
     static void shortSave(byte[] rom) {
         rewrite(rom, text("Would you like to", LINE, "save the game?", DONE), text("Save?", DONE));
         rewrite(rom, text("SAVING", 0x75, " DON"), text("Saving...", DONE));
+        int own = ownSaveAsk(rom);
+        if (own >= 0) {
+            rom[own] = (byte) 0x18; // jr .ok: the save file is the player's own, so no "Is it OK to overwrite?"
+            rom[own + 1] = 0x0B;
+        }
+    }
+
+    /**
+     * AskOverwriteSaveFile's `.yoursavefile` (engine/menus/save.asm, the same in all three games): `ld hl,
+     * AlreadyASaveFileText; call SaveTheGame_yesorno; jr nz, .refused; jr .ok; .erase: call ErasePreviousSave; .ok:
+     * and a; ret`. Its position, or -1 when not found as pret has it. "There is another save file" (another
+     * player's) still asks.
+     */
+    static int ownSaveAsk(byte[] rom) {
+        int at = indexOf(rom, text("There is already a", LINE, "save file."));
+        if (at < 0) return -1;
+        int local = at % 0x4000 + 0x4000;
+        byte[] stub = {0x16, (byte) local, (byte) (local >> 8), (byte) (at / 0x4000)};
+        int s = indexOf(rom, stub);
+        if (s < 0 || indexOf(rom, stub, s + 1) >= 0) return -1;
+        int sl = s % 0x4000 + 0x4000, bank = s / 0x4000 * 0x4000;
+        byte[] ld = {0x21, (byte) sl, (byte) (sl >> 8), (byte) 0xCD};
+        for (int i = indexOf(rom, ld, bank); i >= 0 && i + 15 <= bank + 0x4000; i = indexOf(rom, ld, i + 1)) {
+            if (rom[i + 6] == 0x20 && rom[i + 8] == 0x18 && rom[i + 9] == 0x03 && (rom[i + 10] & 0xFF) == 0xCD
+                    && (rom[i + 13] & 0xFF) == 0xA7 && (rom[i + 14] & 0xFF) == 0xC9) return i;
+        }
+        return -1;
     }
 
     /**
@@ -533,7 +581,7 @@ public class PokecenterDig {
         return indexOf(hay, needle, 0);
     }
 
-    private static int indexOf(byte[] hay, byte[] needle, int from) {
+    static int indexOf(byte[] hay, byte[] needle, int from) {
         outer:
         for (int i = from; i + needle.length <= hay.length; i++) {
             for (int j = 0; j < needle.length; j++) if (hay[i + j] != needle[j]) continue outer;

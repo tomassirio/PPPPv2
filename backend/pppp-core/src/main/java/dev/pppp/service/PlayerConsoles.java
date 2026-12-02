@@ -746,6 +746,17 @@ public class PlayerConsoles {
         }
     }
 
+    /** The battery save as last written for the player's picked game (no flush: their console may be off), or null. */
+    public byte[] savedBattery(String userId) {
+        String game = game(userId);
+        if (game == null) return null;
+        try {
+            return Files.readAllBytes(files.playerBatterySave(userId, game));
+        } catch (IOException e) {
+            return null; // never saved
+        }
+    }
+
     /** Every console's frames (every second one, RGB) and audio chunks, tagged with the player's id. */
     public void onFrame(BiConsumer<String, int[]> listener) {
         frameListeners.add(listener);

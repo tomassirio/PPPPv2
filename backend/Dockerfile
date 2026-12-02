@@ -16,6 +16,12 @@ COPY pppp-app/pom.xml pppp-app/
 RUN mvn -q -B dependency:go-offline -DexcludeArtifactIds=pppp-emulator,pppp-core || true
 COPY . .
 COPY --from=native /work/pppp-emulator/src/main/resources/native pppp-emulator/src/main/resources/native
+# The release number (deploy.yml's build-arg) as the Maven version: the jar's Implementation-Version, which Spring
+# prints at start-up ("Starting PpppApplication v2.2.25"). Local builds keep the poms' 0.1.0-SNAPSHOT.
+ARG PPPP_VERSION=dev
+RUN if [ "$PPPP_VERSION" != dev ]; then \
+      mvn -q -B versions:set -DnewVersion="$PPPP_VERSION" -DprocessAllModules -DgenerateBackupPoms=false; \
+    fi
 RUN mvn -q -B package -DskipTests
 
 FROM eclipse-temurin:21-jre

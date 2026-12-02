@@ -119,7 +119,7 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
     private static final int DEX_SIZE = 251, DEX_BYTES = 32, NAME_LENGTH = 11, // pokemon_constants.asm
             MON_SIZE = 0x30, MON_ITEM = 0x01, MON_MOVES = 0x02, MON_ID = 0x06, MON_DVS = 0x15, MON_LEVEL = 0x1F,
             MON_STATUS = 0x20, MON_HP = 0x22, MON_MAXHP = 0x24, NUM_MOVES = 4, // party_struct (big-endian HP)
-            MON_HAPPINESS = 0x1B, MON_POKERUS = 0x1C,
+            MON_HAPPINESS = 0x1B, MON_POKERUS = 0x1C, MON_STAT_EXP = 0x0B, MON_STATS = 0x24, // stats from max HP on
             MONEY = -7, MOMS_MONEY = -4, MAX_MONEY = 999_999, // wMoney, wMomsMoney from wCoins (3 bytes each)
             PARTY_NICKNAMES = 0x16A, MAP_GROUP = -0x22, // from wPartyCount, see Layout
             NUM_ITEMS = 0xFF, NUM_ATTACKS = 251, ITEM_NAME_LENGTH = 13, // item_constants, move_constants, text_constants
@@ -185,7 +185,12 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
      * Moves (data/moves/moves.asm, bank $10): 7 bytes per move from move 1, animation (= the move id), effect,
      * power, type, accuracy, PP, effect chance. pokecrystal11.sym 10:5afb, pokegold/pokesilver.sym 10:5afe.
      */
-    private static final int MOVE_SIZE = 7, MOVE_TYPE = 3;
+    private static final int MOVE_SIZE = 7, MOVE_TYPE = 3, MOVE_POWER = 2, MOVE_ACCURACY = 4, MOVE_PP = 5,
+            MON_PP = 0x17;
+    /** Each move's description by move id (null where MoveDescriptions was not found as pret has it). */
+    private final String[] moveDescriptions = new String[NUM_ATTACKS + 1];
+    /** Gen 2 splits physical and special by type (pret constants/type_constants.asm: SPECIAL from FIRE, $14). */
+    private static final int SPECIAL = 0x14;
     /** By wMapGroup, wMapNumber (from 1): the pret map constant, and where the player is ({@link #place}). */
     private final String[][] mapIds, places;
     /** By wMapGroup, wMapNumber: the map's spot on the Pokégear town map, or null (no landmark there). */
@@ -236,6 +241,51 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
         return 0;
     }
 
+    /**
+     * MoveDescriptions (data/moves/descriptions.asm): a table of 251 local pointers in the descriptions' own bank,
+     * found from Pound's text ("Pounds with fore-" / "legs or tail.") as its first entry, every entry checked to
+     * point into the bank (Crystal 0B:4B52, Gold/Silver 6D:4000). Lines are split by <NEXT> ($4E); a line ending in
+     * "-" runs into the next, the hyphen dropped ("criti-cal") but for the compounds "water-type" and "first-strike".
+     */
+    private void readMoveDescriptions(byte[] rom) {
+        byte[] pound = {(byte) 0x8F, (byte) 0xAE, (byte) 0xB4, (byte) 0xAD, (byte) 0xA3, (byte) 0xB2, 0x7F, (byte) 0xB6,
+                (byte) 0xA8, (byte) 0xB3, (byte) 0xA7, 0x7F, (byte) 0xA5, (byte) 0xAE, (byte) 0xB1, (byte) 0xA4, (byte) 0xE3};
+        int text = PokecenterDig.indexOf(rom, pound, 0);
+        if (text < 0) return;
+        int bank = text / 0x4000 * 0x4000, local = text % 0x4000 + 0x4000;
+        for (int t = PokecenterDig.indexOf(rom, new byte[] {(byte) local, (byte) (local >> 8)}, bank); t >= 0 && t < bank + 0x4000;
+                t = PokecenterDig.indexOf(rom, new byte[] {(byte) local, (byte) (local >> 8)}, t + 1)) {
+            boolean table = t + 2 * NUM_ATTACKS <= rom.length;
+            for (int m = 0; table && m < NUM_ATTACKS; m++) {
+                int ptr = u16le(rom, t + 2 * m);
+                table = ptr >= 0x4000 && ptr < 0x8000;
+            }
+            if (!table) continue;
+            for (int m = 1; m <= NUM_ATTACKS; m++) {
+                int at = bank + u16le(rom, t + 2 * (m - 1)) - 0x4000;
+                StringBuilder sb = new StringBuilder();
+                for (int i = at, line = at; i < at + 60 && i < rom.length; i++) {
+                    int c = rom[i] & 0xFF;
+                    if (c != 0x4E && c != 0x50) continue;
+                    String part = PokemonRed.text(rom, line, i - line).strip();
+                    boolean broken = sb.toString().endsWith("-");
+                    if (broken && !part.startsWith("type") && !part.startsWith("strike")) sb.setLength(sb.length() - 1);
+                    if (!sb.isEmpty() && !broken) sb.append(' ');
+                    sb.append(part);
+                    line = i + 1;
+                    if (c == 0x50) break;
+                }
+                moveDescriptions[m] = sb.toString().replace("POKéMON", "Pokémon").replace("POKé", "Poké");
+            }
+            return;
+        }
+    }
+
+    /** A move's description from the ROM; null when not found. */
+    String moveDescription(int move) {
+        return move >= 1 && move <= NUM_ATTACKS ? moveDescriptions[move] : null;
+    }
+
     /** A move's PP from the Moves table (6th of its 7 bytes). */
     int movePp(int move) {
         return rom[(at.crystal ? rom(0x10, 0x5AFB) : rom(0x10, 0x5AFE)) + (move - 1) * MOVE_SIZE + 5] & 0xFF;
@@ -267,6 +317,20 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
             bus.setByte(hp, 0);
             bus.setByte(hp + 1, 1);
         }
+    }
+
+    /**
+     * Writes party slot's Pokérus byte (dev only): strain 1 with 4 days left ("infected"), the strain with none left
+     * ("cured"), or 0. False when there is no such member or it is an egg.
+     */
+    boolean pokerus(dev.pppp.emulator.Bus bus, int slot, String state) {
+        if (slot < 0 || slot >= Math.min(6, bus.getByte(at.partyCount)) || bus.getByte(at.partyCount + 1 + slot) == EGG) return false;
+        bus.setByte(at.partyCount + 8 + slot * MON_SIZE + MON_POKERUS, switch (state) {
+            case "infected" -> 0x14;
+            case "cured" -> 0x10;
+            default -> 0;
+        });
+        return true;
     }
 
     int dexCaught() {
@@ -455,6 +519,7 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
             int entry = movesTable + (m - 1) * MOVE_SIZE;
             if (entry + MOVE_SIZE <= rom.length && (rom[entry] & 0xFF) == m) moveTypes[m] = typeName(rom[entry + MOVE_TYPE] & 0xFF);
         }
+        readMoveDescriptions(rom);
         landmarkNames = new String[at.numLandmarks];
         for (int i = 1; i < at.numLandmarks && at.landmarks + i * 4 + 4 <= rom.length; i++) {
             int name = rom(at.landmarks / 0x4000, u16le(rom, at.landmarks + i * 4 + 2));
@@ -814,6 +879,29 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
         return ram.u8(at) << 16 | ram.u8(at + 1) << 8 | ram.u8(at + 2);
     }
 
+    /**
+     * The party as last saved, from the battery save's sPokemonData (the game's own copy of wPokemonData, so the same
+     * offsets apply; TradeSave has both addresses). Empty when the game was never saved or the party is not
+     * well-formed. For a Pib whose console has not run since the profile learnt something new.
+     */
+    public List<PartyMon> savedParty(byte[] sav) {
+        TradeSave.Layout l = TradeSave.layout(this);
+        int from = sram(l.data()[0], l.data()[1]), length = l.pokemonEnd() - l.pokemon();
+        if (sav == null || sav.length < from + length || (sav[sram(1, 0xA008)] & 0xFF) != SAVE_CHECK_VALUE_1) return List.of();
+        Ram ram = new Ram(l.pokemon(), java.util.Arrays.copyOfRange(sav, from, from + length));
+        int count = ram.u8(at.partyCount), species = at.partyCount + 1, mons = at.partyCount + 8;
+        if (count > 6 || ram.u8(species + count) != 0xFF) return List.of();
+        List<PartyMon> members = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int mon = mons + i * MON_SIZE, id = ram.u8(mon);
+            if (id < 1 || id > DEX_SIZE) return List.of();
+            boolean egg = ram.u8(species + i) == EGG;
+            members.add(member(ram, mon, at.partyCount + PARTY_NICKNAMES + i * NAME_LENGTH, egg,
+                    shiny(ram.u8(mon + MON_DVS), ram.u8(mon + MON_DVS + 1))));
+        }
+        return List.copyOf(members);
+    }
+
     /** A party member for the profile: the struct at mon, its nickname at nick. */
     private PartyMon member(Ram ram, int mon, int nick, boolean egg, boolean shiny) {
         int id = ram.u8(mon), hp = ram.u16(mon + MON_HP), item = ram.u8(mon + MON_ITEM);
@@ -831,7 +919,32 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
         return new PartyMon(id, egg ? "Egg" : names[id],
                 egg || nickname.isEmpty() || nickname.equalsIgnoreCase(names[id]) ? null : nickname,
                 ram.u8(mon + MON_LEVEL), hp, ram.u16(mon + MON_MAXHP), egg ? null : status(ram.u8(mon + MON_STATUS), hp),
-                item == 0 ? null : itemNames[item], List.copyOf(moves), shiny, egg, typeNames, List.copyOf(moveTypeNames));
+                item == 0 ? null : itemNames[item], List.copyOf(moves), shiny, egg, typeNames, List.copyOf(moveTypeNames),
+                null, egg ? null : detail(ram, mon));
+    }
+
+    /** PartyMon.Detail from the struct at mon: six stats from max HP, five Stat Exp words, the DVs, happiness, Pokérus. */
+    PartyMon.Detail detail(Ram ram, int mon) {
+        List<Integer> stats = new ArrayList<>(), statExp = new ArrayList<>();
+        for (int i = 0; i < 6; i++) stats.add(ram.u16(mon + MON_STATS + 2 * i));
+        for (int i = 0; i < 5; i++) statExp.add(ram.u16(mon + MON_STAT_EXP + 2 * i));
+        int atkDef = ram.u8(mon + MON_DVS), spdSpc = ram.u8(mon + MON_DVS + 1);
+        int atk = atkDef >> 4, def = atkDef & 0xF, spd = spdSpc >> 4, spc = spdSpc & 0xF;
+        int hp = (atk & 1) << 3 | (def & 1) << 2 | (spd & 1) << 1 | spc & 1;
+        List<PartyMon.Detail.MoveInfo> moves = new ArrayList<>();
+        int table = at.crystal ? rom(0x10, 0x5AFB) : rom(0x10, 0x5AFE);
+        for (int i = 0; i < NUM_MOVES; i++) {
+            int move = ram.u8(mon + MON_MOVES + i);
+            if (move < 1 || move > NUM_ATTACKS) continue;
+            int entry = table + (move - 1) * MOVE_SIZE, power = rom[entry + MOVE_POWER] & 0xFF;
+            int basePp = rom[entry + MOVE_PP] & 0xFF, pp = ram.u8(mon + MON_PP + i);
+            int maxPp = basePp + Math.max(1, basePp / 5) * (pp >> 6); // each PP Up (top 2 bits) adds a fifth
+            String category = power == 0 ? "status" : (rom[entry + MOVE_TYPE] & 0xFF) >= SPECIAL ? "special" : "physical";
+            moves.add(new PartyMon.Detail.MoveInfo(category, power == 0 ? null : power,
+                    ((rom[entry + MOVE_ACCURACY] & 0xFF) * 100 + 127) / 255, pp & 0x3F, maxPp, moveDescriptions[move]));
+        }
+        return PartyMon.Detail.of(List.copyOf(stats), List.copyOf(statExp), List.of(hp, atk, def, spd, spc),
+                ram.u8(mon + MON_HAPPINESS), PartyMon.Detail.pokerus(ram.u8(mon + MON_POKERUS)), List.copyOf(moves));
     }
 
     /** The status byte (constants/battle_constants.asm: SLP counter in bits 0-2, PSN 3, BRN 4, FRZ 5, PAR 6). */

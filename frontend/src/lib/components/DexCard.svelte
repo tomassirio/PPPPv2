@@ -4,7 +4,7 @@
      name ("Lv 100 · shiny"). The hovering itself: DexHover (dexhover.svelte.ts). -->
 <script lang="ts">
 	import { TIER_NAMES, TYPE_COLORS } from '#lib/play.ts';
-	import type { DexEntry } from '#lib/dexhover.svelte.ts';
+	import { feet, kilos, metres, type DexEntry } from '#lib/dexhover.svelte.ts';
 
 	let {
 		n,
@@ -30,9 +30,6 @@
 
 	const tier = $derived(state !== 'unseen' ? (entry?.tier ?? null) : null);
 	const pad = (k: number) => String(k).padStart(3, '0');
-	const feet = (e: DexEntry) => `${e.heightFeet}′${String(e.heightInches).padStart(2, '0')}″`;
-	const metres = (e: DexEntry) => (((e.heightFeet ?? 0) * 12 + (e.heightInches ?? 0)) * 0.0254).toFixed(1);
-	const kilos = (e: DexEntry) => ((e.weightPounds ?? 0) * 0.45359237).toFixed(1);
 
 	/**
 	 * The card lives on <body>: /play may be CSS-zoomed (see uiZoom), and inside a zoomed page a fixed element's
@@ -221,9 +218,15 @@
 		--head-ink: #1d1f1c;
 	}
 	.card.t-S {
-		--edge: linear-gradient(135deg, #b8860b, #f7d774 30%, #fff6c9 50%, #f7d774 70%, #b8860b);
-		--head-ink: #1d1f1c;
-		box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), 0 0 22px -2px rgb(247 200 80 / 0.7);
+		--edge: linear-gradient(135deg, #9e1c12, #e0452a 30%, #f7a531 55%, #ffe08a 75%, #c8281e);
+		--head-ink: #fff;
+		box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), 0 0 22px -2px rgb(240 100 40 / 0.75);
+	}
+	.card.t-S\+ {
+		--edge: conic-gradient(from var(--tier-turn), #3a0f5c, #9d4edd 14%, #ffd166 27%, #fff6d5 33%, #ffd166 39%, #9d4edd 52%, #3a0f5c 64%, #c77dff 82%, #3a0f5c);
+		--head-ink: #ffd166;
+		box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), 0 0 22px -2px rgb(123 44 191 / 0.8);
+		animation: pop 120ms ease-out, tier-turn 4s linear infinite;
 	}
 	.card.t-M {
 		--edge: conic-gradient(from var(--tier-turn), #ff6fb5, #ffd36f, #7dffb0, #6fd8ff, #b58cff, #ff6fb5);
@@ -248,7 +251,12 @@
 	.tier-name {
 		font-weight: 700;
 	}
-	.tier-name.t-S,
+	.tier-name.t-S {
+		color: #e0452a;
+	}
+	.tier-name.t-S\+ {
+		color: #9b4dde;
+	}
 	.tier-name.t-A {
 		color: #c9930f;
 	}

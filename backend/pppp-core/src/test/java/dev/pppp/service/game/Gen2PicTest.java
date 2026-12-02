@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.ByteArrayInputStream;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -55,6 +56,44 @@ class Gen2PicTest {
 
         px = Gen2Pic.frontpic(new byte[6 * 6 * 16 + 100], 6); // extra animation tiles after the pic are ignored
         assertThat(px).hasNumberOfRows(56);
+    }
+
+    /** Every move's description comes out of the real cartridges there (data/moves/descriptions.asm). */
+    @Test
+    void movesHaveTheirDescriptions() throws IOException {
+        Path dir = Path.of(System.getenv().getOrDefault("PPPP_ROMS", "../../data/roms"));
+        List<PokemonGen2> profiles = (Files.isDirectory(dir) ? listGbc(dir) : List.<Path>of()).stream()
+                .map(Gen2PicTest::profile).filter(p -> p != null).toList();
+        assumeTrue(!profiles.isEmpty(), "no Gold/Silver/Crystal ROM in " + dir.toAbsolutePath());
+        for (PokemonGen2 p : profiles) {
+            assertThat(p.moveDescription(1)).isEqualTo("Pounds with forelegs or tail.");
+            assertThat(p.moveDescription(2)).isEqualTo("Has a high critical hit ratio.");
+            assertThat(p.moveDescription(65)).isEqualTo("A strong, spinning-peck attack.");
+            assertThat(p.moveDescription(245)).isEqualTo("A powerful first-strike move.");
+            assertThat(p.moveDescription(57)).isEqualTo("A strong water-type attack.");
+            assertThat(p.moveDescription(251)).isEqualTo("Party Pokémon join in the attack.");
+            for (int m = 1; m <= 251; m++) assertThat(p.moveDescription(m)).as("move " + m).isNotBlank();
+        }
+    }
+
+    /** PowerRating's base stat totals are BaseData's (pret data/pokemon/base_stats) in every real cartridge there. */
+    @Test
+    void baseStatTotalsAreTheRoms() throws IOException {
+        Path dir = Path.of(System.getenv().getOrDefault("PPPP_ROMS", "../../data/roms"));
+        List<Path> roms = Files.isDirectory(dir) ? listGbc(dir) : List.of();
+        assumeTrue(!roms.isEmpty(), "no ROM in " + dir.toAbsolutePath());
+        for (Path file : roms) {
+            byte[] rom = Files.readAllBytes(file);
+            String s = new String(rom, StandardCharsets.ISO_8859_1);
+            int at = s.indexOf(new String(bytes(1, 45, 49, 49, 45, 65, 65), StandardCharsets.ISO_8859_1));
+            assertThat(at).as(file + ": Bulbasaur's base stats").isNotNegative();
+            for (int dex = 1; dex <= 251; dex++) {
+                int e = at + 32 * (dex - 1), bst = 0;
+                assertThat(rom[e] & 0xFF).isEqualTo(dex);
+                for (int i = 1; i <= 6; i++) bst += rom[e + i] & 0xFF;
+                assertThat(PowerRating.bst(dex)).as(file + " #" + dex).isEqualTo(bst);
+            }
+        }
     }
 
     /**

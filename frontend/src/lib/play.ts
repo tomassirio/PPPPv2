@@ -186,8 +186,8 @@ export type ScoreRow = {
 export type MonStatus = 'PSN' | 'PAR' | 'SLP' | 'BRN' | 'FRZ' | 'FNT';
 export type PartyMon = { species: number; level: number; hpPercent?: number; status?: MonStatus | null; shiny?: boolean; egg?: boolean; tier?: Tier | null };
 /** A species' Power Rating tier (PowerRating.java): S box legends, M Mew and Celebi, then A (70) down to F (5). */
-export type Tier = 'S' | 'M' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
-export const TIER_NAMES: Record<Tier, string> = { S: 'Legendary', M: 'Mythical', A: 'Elite', B: 'Strong', C: 'Solid', D: 'Fair', E: 'Common', F: 'Weak' };
+export type Tier = 'S+' | 'S' | 'M' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+export const TIER_NAMES: Record<Tier, string> = { 'S+': 'Titan', S: 'Legendary', M: 'Mythical', A: 'Elite', B: 'Strong', C: 'Solid', D: 'Fair', E: 'Common', F: 'Weak' };
 export type ScoreEvent = { user: string; type: string; detail: string; points: number; at: number };
 
 /**
@@ -322,7 +322,35 @@ export type ProfileMon = {
 	/** Each move's type, lower case, in the order of moves (missing from older data). */
 	moveTypes?: string[] | null;
 	tier?: Tier | null;
+	/** Stats, training and quality (PartyMon.Detail); null for eggs and older data. */
+	detail?: MonDetail | null;
 };
+/**
+ * stats: HP, Atk, Def, Spd, SpAtk, SpDef; statExp and dvs: HP, Atk, Def, Spd, Special (Gen 2's EVs and IVs); happiness
+ * 0-255; quality 0-100 (DVs 60, Stat Exp 40), stars 0-3.
+ */
+export type MonDetail = {
+	stats: number[];
+	statExp: number[];
+	dvs: number[];
+	happiness: number;
+	pokerus: 'infected' | 'cured' | null;
+	quality: number;
+	stars: number;
+	/** Each known move's numbers, in the order of the moves (missing from older data). */
+	moves?: MoveInfo[];
+};
+export type MoveInfo = { category: 'physical' | 'special' | 'status'; power: number | null; accuracy: number; pp: number; maxPp: number; description: string | null };
+/** Friendship in words (220 is where friendship evolutions happen in Gen 2). */
+export function friendship(h: number): string {
+	return h >= 255 ? 'Best friends' : h >= 220 ? 'Very friendly' : h >= 150 ? 'Friendly' : h >= 70 ? 'Getting used to you' : 'Wary';
+}
+/** The friendship icon, warmer as it grows: 💔 wary, ♡, ♥, 💗 from 220 (friendship evolutions), 💖 at 255. */
+export function friendIcon(h: number): string {
+	return h >= 255 ? '💖' : h >= 220 ? '💗' : h >= 150 ? '♥' : h >= 70 ? '♡' : '💔';
+}
+/** ★★☆ for 2 of 3. */
+export const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 /** A hidden one has name and description null until unlocked. rarity/hidden: newer backend only. */
@@ -444,7 +472,7 @@ export function shownAchievements(list: ProfileAchievement[]): ShownAchievement[
 export const feedId = (e: ScoreEvent) => `${e.at}|${e.user}|${e.type}|${e.detail}`;
 
 /** Power Rating letter (GET /game/tiers) to the feed's and cards' tier: S/M legendary, A epic, B rare, C uncommon. */
-export const MON_RARITY: Record<string, Rarity> = { S: 'legendary', M: 'legendary', A: 'epic', B: 'rare', C: 'uncommon', D: 'common', E: 'common', F: 'common' };
+export const MON_RARITY: Record<string, Rarity> = { 'S+': 'legendary', S: 'legendary', M: 'legendary', A: 'epic', B: 'rare', C: 'uncommon', D: 'common', E: 'common', F: 'common' };
 
 /**
  * An entry's tier: catches and sightings the Pokémon's own (names: species names by dex number - 1; tiers: letters

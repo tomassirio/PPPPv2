@@ -6,6 +6,7 @@ import dev.pppp.model.PartyMon;
 import dev.pppp.model.ScoreRow;
 import java.util.List;
 import java.util.Map;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 
 /** The party detail, location and play time read from Gen 2 RAM, with names from the ROM. */
@@ -49,7 +50,8 @@ class Gen2PartyTest {
             var profile = g.profile();
             Gen2Save save = profile.read(g.ram());
 
-            assertThat(save.members()).as(at.header()).containsExactly(
+            assertThat(save.members()).as(at.header()).usingRecursiveFieldByFieldElementComparatorIgnoringFields("detail")
+                    .containsExactly(
                     new PartyMon(QUAGSIRE, "Quagsire", "MUDDY", 34, 30, 91, "PSN", "Leftovers",
                             List.of("Surf", "Earthquake"), true, false, List.of("water", "ground"),
                             List.of("water", "ground")),
@@ -66,6 +68,64 @@ class Gen2PartyTest {
                     new ScoreRow.Member(TOGEPI, 1, 100, null, false, true),
                     new ScoreRow.Member(FERALIGATR, 50, 0, "FNT", false, false));
         }
+    }
+
+    @Test
+    void eachMemberHasItsStatsTrainingAndQuality() {
+        var g = new Gen2Ram(Gen2Ram.CRYSTAL);
+        g.speciesName(QUAGSIRE, "QUAGSIRE");
+        g.mon(0, QUAGSIRE, 34, Gen2Ram.PLAYER_ID, 0xFE, 0xDC); // Atk 15 Def 14 Spd 13 Spc 12: HP 1010 = 10
+        int base = Gen2Ram.CRYSTAL.party() + 8;
+        for (int i = 0; i < 5; i++) g.put(base + 0x0B + 2 * i, (byte) 0x27, (byte) 0x10); // 10000 Stat Exp each
+        g.set(base + 0x1B, 255);
+        g.set(base + 0x1C, 0x13); // strain 1, 3 days left
+        for (int i = 0; i < 6; i++) g.put(base + 0x24 + 2 * i, (byte) 0, (byte) (90 + i));
+        g.egg(1, TOGEPI);
+
+        var members = g.profile().read(g.ram()).members();
+        var d = members.get(0).detail();
+        assertThat(d.stats()).containsExactly(90, 91, 92, 93, 94, 95);
+        assertThat(d.statExp()).containsExactly(10000, 10000, 10000, 10000, 10000);
+        assertThat(d.dvs()).containsExactly(10, 15, 14, 13, 12);
+        assertThat(d.happiness()).isEqualTo(255);
+        assertThat(d.pokerus()).isEqualTo("infected");
+        // DVs 64 of 75 -> 51; Stat Exp 5 x 100 of 1275 -> 16: 67, two stars.
+        assertThat(d.quality()).isEqualTo(67);
+        assertThat(d.stars()).isEqualTo(2);
+        assertThat(members.get(1).detail()).as("an egg").isNull();
+    }
+
+    @Test
+    void thePartyAsLastSavedComesFromTheBatterySave() {
+        var g = new Gen2Ram(Gen2Ram.CRYSTAL);
+        g.speciesName(QUAGSIRE, "QUAGSIRE");
+        g.mon(0, QUAGSIRE, 34, Gen2Ram.PLAYER_ID, 0xFE, 0xDC);
+        g.set(Gen2Ram.CRYSTAL.party() + 8 + 0x1B, 200);
+        g.egg(1, TOGEPI);
+        // sPokemonData (pokecrystal11.sym 1:A865) holds wPokemonData (wPartyCount, DCD7) as the game saved it.
+        byte[] sav = new byte[0x8000];
+        int party = Gen2Ram.CRYSTAL.party() - Gen2Ram.CRYSTAL.id();
+        System.arraycopy(g.mem, party, sav, 0x2000 + 0xA865 - 0xA000, g.mem.length - party);
+        assertThat(g.profile().savedParty(sav)).as("never saved: no check value").isEmpty();
+
+        sav[0x2000 + 0xA008 - 0xA000] = 99; // sCheckValue1
+        var saved = g.profile().savedParty(sav);
+        assertThat(saved).extracting(PartyMon::species, PartyMon::egg).containsExactly(
+                Tuple.tuple(QUAGSIRE, false), Tuple.tuple(TOGEPI, true));
+        assertThat(saved.get(0).detail().dvs()).containsExactly(10, 15, 14, 13, 12);
+        assertThat(saved.get(0).detail().happiness()).isEqualTo(200);
+        assertThat(g.profile().savedParty(null)).isEmpty();
+    }
+
+    @Test
+    void qualityStarsFollowDvsAndTraining() {
+        var none = List.of(0, 0, 0, 0, 0);
+        assertThat(PartyMon.Detail.of(List.of(), none, List.of(7, 7, 8, 7, 8), 70, null, List.of()).stars()).as("average, fresh").isZero();
+        assertThat(PartyMon.Detail.of(List.of(), List.of(65535, 65535, 65535, 65535, 65535), List.of(15, 15, 15, 15, 15), 70, null, List.of()))
+                .extracting(PartyMon.Detail::quality, PartyMon.Detail::stars).containsExactly(100, 3);
+        assertThat(PartyMon.Detail.of(List.of(), none, List.of(15, 15, 15, 15, 15), 70, null, List.of()).stars()).as("perfect, fresh").isEqualTo(2);
+        assertThat(PartyMon.Detail.pokerus(0)).isNull();
+        assertThat(PartyMon.Detail.pokerus(0x10)).isEqualTo("cured");
     }
 
     @Test
