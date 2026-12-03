@@ -152,6 +152,11 @@ public class WorkerHub extends AbstractWebSocketHandler {
         if (worker == null) return; // no hello yet
         if ("event".equals(n.kind())) {
             Map<String, Object> d = (Map<String, Object>) n.data();
+            if ("SCOREBOARD_CHANGED".equals(d.get("type")) && d.get("payload") instanceof List<?> rows) {
+                // A worker knows only its own consoles: "online" is everyone's, known here
+                Set<String> awake = router.awake();
+                for (Object r : rows) if (r instanceof Map<?, ?> row) ((Map<String, Object>) row).put("online", awake.contains(row.get("userId")));
+            }
             events.publishEvent(new LiveEvent((String) d.get("type"), d.get("payload")));
             // The worker wrote this player's progress to Redis: here and on the other workers, read it again.
             if (d.get("payload") instanceof Map<?, ?> p && p.get("user") instanceof String user) {

@@ -1,11 +1,12 @@
 <!-- Standings for /play's Scoreboard tab: the top Pibs by Trainer Score with avatar, full name, status (linked / ready /
-     playing / offline) · where they are ("Near you" when it is the player's own town or route), their party's icons
+     playing / idle / offline) · where they are ("Near you" when it is the player's own town or route), their party's icons
      (only the Pokémon there are), score + grade, and ▲/▼ for places moved since today began (GET /scoreboard/baseline).
      Offline Pibs are dimmed. The signed-in player's row is highlighted, says how many points take the next place, and
      always stays in sight (appended when outside the top ten; fitItems keeps it when the card is short). Each row opens
      that Pib's profile; a "⋮" above it when it does not follow the row before (fitItems' gap). Then "Full scoreboard".
      Rows from board.svelte.ts. -->
 <script lang="ts">
+	import { presence, watchPresence } from '#lib/presence.svelte.ts';
 	import { players } from '#lib/config.svelte.ts';
 	import RankNumber from '#lib/components/RankNumber.svelte';
 	import Name from '#lib/components/Name.svelte';
@@ -45,6 +46,7 @@
 	const myCity = $derived(myIndex >= 0 ? place(board.rows[myIndex].location).city : '');
 	// Points the player needs to take the place above them.
 	const toNext = $derived(myIndex > 0 ? score(board.rows[myIndex - 1]) - score(board.rows[myIndex]) + 1 : null);
+	$effect(() => watchPresence());
 </script>
 
 <div class="board">
@@ -55,7 +57,7 @@
 				{@const you = r.userId === me}
 				{@const rank = rankOf(r.userId)}
 				{@const up = moved(r.userId)}
-				{@const st = playerStatus(r.userId, r.online, session.me?.id, link.state?.lobby ?? [], link.links)}
+				{@const st = playerStatus(r.userId, r.online, session.me?.id, link.state?.lobby ?? [], link.links, presence.ids)}
 				{@const where = st.kind === 'linked' ? 'Trade Center' : place(r.location).city}
 				<!-- Higher ranks paint on top, so a player climbing slides over the ones they pass. -->
 				{@const near = !you && !!myCity && st.kind !== 'linked' && place(r.location).city === myCity}

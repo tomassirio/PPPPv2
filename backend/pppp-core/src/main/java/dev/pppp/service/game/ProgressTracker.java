@@ -149,7 +149,7 @@ public class ProgressTracker {
                 log.warn("Progress poll failed for {}", userId, e);
             }
         }
-        Set<String> awake = consoles.awake();
+        Set<String> awake = this.awake.get(); // on the brain: every worker's
         if (!awake.equals(online)) { // a console started, paused or resumed: the online flags changed
             online = awake;
             events.publishEvent(new LiveEvent("SCOREBOARD_CHANGED", scoreboard()));

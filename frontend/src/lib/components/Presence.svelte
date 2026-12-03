@@ -1,38 +1,17 @@
 <!-- "N online" in the top bar; hover, focus or tap shows who, each row a link to their profile. Live via PRESENCE events. A green dot: their Game Boy
-     is running (the scoreboard's online); yellow "Idle": a tab open but the console paused (away, or another page). -->
+     is running (the scoreboard's online); yellow dot "Idle": a tab open but the console paused (away, or another page). -->
 <script lang="ts">
 	import { initialsOf } from '#lib/pictures.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
-	import { api } from '#lib/api.ts';
-	import { on, onOpen } from '#lib/events.ts';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
+	import { presence, watchPresence } from '#lib/presence.svelte.ts';
 
-	type Viewer = { id: string; name: string; picture: string | null };
-	let viewers = $state<Viewer[]>([]);
 	let open = $state(false);
 	let broken = $state(new Set<string>());
 	$effect(() => watchBoard());
+	$effect(() => watchPresence());
+	const viewers = $derived(presence.viewers);
 	const playing = $derived(new Set(board.rows.filter((r) => r.online).map((r) => r.userId)));
-
-	function load() {
-		api<Viewer[]>('GET', '/presence')
-			.then((v) => {
-				viewers = v;
-			})
-			.catch(() => {});
-	}
-
-	$effect(() => {
-		load();
-		const offs = [
-			on('PRESENCE', (v: Viewer[]) => {
-				viewers = v;
-			}),
-			onOpen(load) // our own stream is registered by now, so the list includes us
-		];
-		return () => offs.forEach((off) => off());
-	});
-
 </script>
 
 <div class="presence" class:open role="presentation" onmouseleave={() => (open = false)}>
@@ -57,7 +36,7 @@
 					<span class="initials" aria-hidden="true">{initialsOf(v.id)}</span>
 				{/if}
 				<span class="name"><Name user={v.id} /></span>
-				{#if playing.has(v.id)}<span class="state on" title="Playing">●</span>{:else}<span class="state idle" title="Tab open, Game Boy paused">Idle</span>{/if}
+				{#if playing.has(v.id)}<span class="state on" title="Playing">●</span>{:else}<span class="state idle" title="Idle: tab open, Game Boy paused">●</span>{/if}
 				</a>
 			</li>
 		{:else}
@@ -147,10 +126,7 @@
 		color: #3ecf6e;
 	}
 	.state.idle {
-		padding: 1px 7px;
-		border-radius: 999px;
-		background: color-mix(in srgb, #e8b931 18%, transparent);
-		color: #d9a514;
+		color: var(--idle);
 	}
 	li {
 		font-size: 14px;

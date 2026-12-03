@@ -3,6 +3,7 @@
      status, moves), achievements, badges, stats and their recent feed. GET /players/{id}/profile, fetched again when
      their scoreboard row changes; an older backend without it gets the scoreboard row and achievement catalogue. -->
 <script lang="ts">
+	import { presence, watchPresence } from '#lib/presence.svelte.ts';
 	import { players, title } from '#lib/config.svelte.ts';
 	import NicknameEditor from '#lib/components/NicknameEditor.svelte';
 	import Name from '#lib/components/Name.svelte';
@@ -99,7 +100,7 @@
 	const you = $derived(id === me);
 	const rank = $derived(board.rows.findIndex((r) => r.userId === id));
 	const row = $derived(board.rows[rank] ?? profile?.row);
-	const status = $derived(row ? playerStatus(id, row.online, me, link.state?.lobby ?? [], link.links) : null);
+	const status = $derived(row ? playerStatus(id, row.online, me, link.state?.lobby ?? [], link.links, presence.ids) : null);
 	const version = $derived(row ? versionOf(row.game, board.names) : null);
 	const masks = $derived(row ? badgeMasks(row) : { johto: 0, kanto: 0 });
 	const johto = $derived(bitCount(masks.johto));
@@ -288,6 +289,7 @@
 	let sheet = $state<Profile['party'][number] | null>(null); // the party member whose stats sheet is open
 	const monNote = (m: { level: number; status: string | null; shiny: boolean }) =>
 		[`Lv ${m.level}`, m.status, m.shiny && 'shiny'].filter(Boolean).join(' · ');
+	$effect(() => watchPresence());
 </script>
 
 <svelte:head><title>{title(you ? 'Your profile' : nameOf(id))}</title></svelte:head>

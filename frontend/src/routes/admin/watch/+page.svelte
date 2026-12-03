@@ -12,6 +12,7 @@
 	import Chat from '#lib/components/Chat.svelte';
 	import ChatOverlay from '#lib/components/ChatOverlay.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
+	import Presence from '#lib/components/Presence.svelte';
 
 	onMount(() => {
 		loadMe().then((me) => {
@@ -46,7 +47,7 @@
 <div class="watch-all">
 	<header>
 		<h1 class="pixel"><a href="/admin">Admin</a> / Watch</h1>
-		<span class="header-end">{#if session.me && isAdmin(session.me) && !chatOpen}<button type="button" class="chat-toggle" aria-controls="watch-chat" onclick={toggleChat}>Show chat</button>{/if}<a class="back" href="/play" aria-label="Back to play"><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg><span class="long">Back to play</span><span class="short">Play</span></a>{#if session.me}<UserMenu me={session.me} />{/if}</span>
+		<span class="header-end">{#if session.me && isAdmin(session.me) && !chatOpen}<button type="button" class="chat-toggle" aria-controls="watch-chat" onclick={toggleChat}>Show chat</button>{/if}<Presence /><a class="back" href="/play" aria-label="Back to play"><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg><span class="long">Back to play</span><span class="short">Play</span></a>{#if session.me}<UserMenu me={session.me} />{/if}</span>
 	</header>
 
 	{#if session.me && isAdmin(session.me)}
