@@ -16,7 +16,7 @@ spec:
       labels:
         app: {{ .Chart.Name }}
       annotations:
-        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        checksum/secret: {{ dig "metadata" "resourceVersion" "" (lookup "v1" "Secret" .Release.Namespace .Values.secretName) | quote }}  # a rotated secret restarts it
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       {{- with .Values.nodeSelector }}
@@ -35,13 +35,15 @@ spec:
           value: {{ .Values.javaOpts | quote }}
         - name: SPRING_CONFIG_ADDITIONAL_LOCATION
           value: file:/config/
+        - name: GOOGLE_CLIENT_ID
+          value: {{ .Values.application.google.clientId | quote }}
         {{- if .Values.workers.enabled }}
         - name: PPPP_WORKERS_ROLE   # the web side; the consoles run on the workers (worker.yaml)
           value: brain
         {{- end }}
         envFrom:
-        - secretRef:
-            name: {{ .Chart.Name }}
+        - secretRef:   # from turing-pi-server (config/secrets, sops)
+            name: {{ .Values.secretName }}
         volumeMounts:
         - name: data
           mountPath: /data

@@ -416,7 +416,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   chat-lines, events, ranks, active-days, weekly-reports}; values.yaml holds them all. Code built outside Spring
   (tests) uses `PpppProperties.defaults(admins, dataDir)`. The backend chart's ConfigMap (`ppppv2-backend-config`, at /config,
   `SPRING_CONFIG_ADDITIONAL_LOCATION`) spells out every setting (pppp.*, Redis host, session length) as an application.yml
-  over the jar's; the values live in values.yaml `application` (camelCase), secrets in secret.yaml. A new setting goes
+  over the jar's; the values live in values.yaml `application` (camelCase), secrets in Secret `ppppv2-backend-env` (below). A new setting goes
   in all three: the record, the template, values.yaml. A change restarts the pod. The browser reads what it needs from `GET /api/v1/public/config` (`ConfigController`: link challenge, chat and nickname
   limits, weekly and day zones; `config.svelte.ts`, loaded by the root layout; defaults until then), never a build-time value. The frontend chart's
   nginx `resolver` is a value.
@@ -480,7 +480,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   x Silver and Gold x Silver 2 ms, battles; `CrossWorkerLinkTest`: brain + two workers to the Trade Center.
   Chart `workers.enabled` (off) adds StatefulSet `ppppv2-backend-worker` (3 replicas, on by repo variable PPPP_WORKERS; one per node by required
   anti-affinity, `workers.consolesEach` 6 as their PPPP_CONSOLES_MAX) and makes the backend pod the brain; needs
-  `application.workers.secret`. Metric `pppp_workers`.
+  PPPP_WORKERS_SECRET in `ppppv2-backend-env`; on in prod by repo variable PPPP_WORKERS=true. Metric `pppp_workers`.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
@@ -488,10 +488,14 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   frontend}:{version,sha,latest}`, both charts as OCI packages `oci://ghcr.io/tomassirio/charts/ppppv2-*` (image tag
   = version), the backend jar built as that version (Dockerfile `versions:set` from `PPPP_VERSION`: the start-up log's "PpppApplication v2.2.25"), the deploy job stamping the checkout's Chart.yaml version/appVersion with it (helm list), a GitHub Release `v{version}` (commits since the last one, chart .tgz attached), then, once approved (the `prod`
   environment's required reviewer: tomassirio; deploy when nobody is playing), Helm releases `ppppv2-backend` / `ppppv2-frontend` in namespace `ppppv2`; GitHub environment `prod`:
-  secrets TWINGATE_SERVICE_KEY, KUBECONFIG_CONTENT, GOOGLE_CLIENT_SECRET; vars GOOGLE_CLIENT_ID, PPPP_ADMINS).
+  secrets TWINGATE_SERVICE_KEY, KUBECONFIG_CONTENT; vars GOOGLE_CLIENT_ID, PPPP_ADMINS, PPPP_WORKERS).
+  Every secret lives in turing-pi-server, sops: the backend's (GOOGLE_CLIENT_SECRET, PPPP_WORKERS_SECRET) in
+  config/secrets/secrets.yaml `apps.ppppv2`, applied by its cluster-secrets chart as Secret `ppppv2-backend-env`
+  (values `secretName`; the chart makes no Secret); the CI ones in config/github/PPPPv2.yaml + common.yaml, pushed by
+  its scripts/sync-github-secrets.sh.
   Namespace and `ppppv2-data-pvc` (NFS 192.168.2.150:/volume1/PPPPv2) come from turing-pi-server's storage chart; v1
   stays in `pppp` with its own /volume1/PPPP. KUBECONFIG_CONTENT = `kubectl config view --raw --minify --flatten
-  --context turing | base64` (the k3s admin certificate: renew yearly, also in turing-pi-server). Public hostname
+  --context turing | base64` (the k3s admin certificate: renew yearly in turing-pi-server's config/github/common.yaml, then its sync script). Public hostname
   https://pppp-v2.tomassir.io: a Cloudflare Tunnel route to `ppppv2-frontend.ppppv2:80`, set in the Cloudflare
   dashboard. The ROMs were copied to the volume's data/roms by hand (2026-11-23). v1's data was archived on 2026-11-23 to v1's
   `data/v1-archive-20261123/` (local, gitignored).
