@@ -1,7 +1,4 @@
 {{- if .Values.workers.enabled }}
-{{- if not .Values.application.workers.secret }}
-{{- fail "workers.enabled needs application.workers.secret (the brain turns workers away without one)" }}
-{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -19,7 +16,7 @@ spec:
       labels:
         app: {{ .Chart.Name }}-worker
       annotations:
-        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        checksum/secret: {{ dig "metadata" "resourceVersion" "" (lookup "v1" "Secret" .Release.Namespace .Values.secretName) | quote }}  # a rotated secret restarts it
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       # One worker per node: each gets a Pi's cores to itself.
@@ -42,13 +39,15 @@ spec:
           value: {{ .Values.javaOpts | quote }}
         - name: SPRING_CONFIG_ADDITIONAL_LOCATION
           value: file:/config/
+        - name: GOOGLE_CLIENT_ID
+          value: {{ .Values.application.google.clientId | quote }}
         - name: PPPP_WORKERS_ROLE   # dials the brain at pppp.workers.brain; HOSTNAME (the pod) is its name
           value: worker
         - name: PPPP_CONSOLES_MAX   # this worker's share: the brain places on workers with room
           value: {{ .Values.workers.consolesEach | quote }}
         envFrom:
-        - secretRef:
-            name: {{ .Chart.Name }}
+        - secretRef:   # from turing-pi-server (config/secrets, sops)
+            name: {{ .Values.secretName }}
         volumeMounts:
         - name: data
           mountPath: /data

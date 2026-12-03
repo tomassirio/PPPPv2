@@ -228,8 +228,6 @@ jobs:
       # Both releases at once (one Twingate connection); the step fails if either does, after printing both logs.
       - name: Deploy backend and frontend
         env:
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          PPPP_WORKERS_SECRET: ${{ secrets.PPPP_WORKERS_SECRET }}
           # Repo variable PPPP_WORKERS=true runs the Game Boys on one worker per node (the backend pod becomes the brain).
           PPPP_WORKERS: ${{ vars.PPPP_WORKERS || 'false' }}
           PPPP_ADMINS: ${{ vars.PPPP_ADMINS }}
@@ -250,8 +248,6 @@ jobs:
             --set image.tag="$IMAGE_TAG" \
             --set-string application.admins="$ADMINS" \
             --set-string application.google.clientId="${{ vars.GOOGLE_CLIENT_ID }}" \
-            --set-string application.google.clientSecret="$GOOGLE_CLIENT_SECRET" \
-            --set-string application.workers.secret="$PPPP_WORKERS_SECRET" \
             --set workers.enabled="$PPPP_WORKERS" \
             --wait --timeout 15m > backend.log 2>&1 &  # the workers start one after another, ~1.5 min each
           backend=$!
