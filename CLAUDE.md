@@ -112,7 +112,15 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (Cable Club, Time Capsule) fall through, so she walks in as herself; her partner sees Kris when she picked no sprite
   (`PlayerConsoles.cableSprite`, wPlayerGender). Link sessions end only after 3 readings in a row outside the link
   rooms (`pppp.link.leave-readings`), and `Bus.wramBank` tells WRAM bank 7 (SVBK reads FF) from DMG mode.
-  Short receptionists (`PokecenterDig.shortReceptionists`): "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
+  New rooms (Crystal only, `CableClubRooms.patch`, last in the insert chain): the Trade Center looks like Crystal's
+  unused MOBILE_TRADE_ROOM (its Mobile Adapter emblem carpeted over) and the Colosseum like BATTLE_TOWER_BATTLE_ROOM,
+  each keeping the Cable Club's chairs and table (steps 3-6 of row 4, collision included). Each gets its own tileset in
+  a slot no map uses (0 trade, 32 battle): the borrowed tileset with the furniture tiles in ids its blocks leave free,
+  its 64 blocks plus the new ones, PalMap in bank $13, the rest in bank $76; no LoadSpecialMapPalette case knows those
+  ids, so they take the indoor colours. The Battle Tower room is 4 blocks wide: the Colosseum's warps, table and
+  chairs move a step left (chairs x 2 and 5, `CableClubRooms.chairs`); Ghosts adds 16 px to a Crystal player's x
+  there, so ghosts sit right across games. Gold and Silver keep the old rooms (`CableClubRoomsTest` on data/'s Crystal).
+: "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
   "Would you like to ...?" (the intro's yesorno + iffalse become an sjump); Text_MustSaveGame's writetext + yesorno + iffalse
   become an sjump (it saves for the link without asking), and "Please come in." + waitbutton jump to closetext.
   Short nurse (`PokecenterDig.shortNurse`, all three games): no greeting, "Heal?" (Yes/No), "Healing...", no "fully
@@ -127,7 +135,13 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   menu's "Save?" (Yes/No) and "Saving..."; "<PLAYER> saved the game." stays; saving over their own file skips "There is already a save file. Is it OK to overwrite?" (`ownSaveAsk`: AskOverwriteSaveFile's .yoursavefile becomes jr .ok; another player's file still asks).
   Pictures: sameboy_jni.c copies the frame at vblank (`frame`) and hands out only that; linked consoles run past their
   vblank while the peer catches up and draw every frame (half-drawn frames showed as torn or doubled screens).
-  The friend in TradeCenter/Colosseum walks as the peer's chosen sprite and colour: `PlayerConsoles.link` patches both friend
+  The friend object in TradeCenter/Colosseum is invisible (`PokecenterDig.invisibleFriend`, a frame hook setting
+  INVISIBLE_F on every object struct but the player's while in a link room; it still blocks its chair): the partner shows
+  as their live ghost (`Ghosts.peers` = `linkedWith` / on the brain `LinkService.partner`; a link room shows only the
+  partner's ghost, no radar, notes or stains); on the frame it spawns, its sprites are also taken out of the shadow OAM
+  (the page in rDMA), and the hook switches SVBK to bank 1 for a look when another bank is in, so it never shows. Your own
+  chair (`Ghosts.seat`: the kept friend's map object index, 1 = (3,4), 2 = (6,4), says the other is yours) gets gold
+  corner brackets (`Ghosts.bracket`, 18x18 round the chair) drawn into the frame while you are not on it. Its sprite bytes are still patched: `PlayerConsoles.link` patches both friend
   objects' sprite and palette bytes in each running ROM (`PlayerSprites.cableFriend`, `EmulatorHost.patchRom`); unlink puts Chris back.
   A linked player's console keeps running when they leave /play (ScreenWebSocketHandler). `PokecenterDigTest` runs
   the real ROMs and parked states in `data/` (skipped without them).

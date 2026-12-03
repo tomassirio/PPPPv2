@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,8 @@ public class Ghosts {
     private static final int SIZE = 16, SCREEN_W = 160, SCREEN_H = 144;
     private static final int OBJECT_PALETTE = 6, OBJECT_DIRECTION = 8, SCRIPT_READ = 1, WALKING_SPRITE = 1, SPRITE_CHRIS = 1,
             SPRITE_ENTRY = 6, FRAME_BYTES = 4 * 16, NUM_SPRITES = 0x66; // overworld_sprite: dw gfx; db size, bank, type, palette
-    /** The link rooms show the real partner, a ghost would stand on top of them. */
+    /** The link rooms: each pair has its own, so there a player sees only their partner (on the chair of the friend object,
+     *  which PokecenterDig.invisibleFriend hides). */
     private static final Set<String> LINK_ROOMS = Set.of("TRADE_CENTER", "COLOSSEUM", "TIME_CAPSULE",
             "MOBILE_TRADE_ROOM", "MOBILE_BATTLE_ROOM");
     /** constants/sprite_data_constants.asm PAL_OW_*: red, blue, green, brown, pink, silver, tree, rock (the main colour). */
@@ -147,21 +149,69 @@ public class Ghosts {
             camera.anchored = true;
             camera.map = here;
         }
-        if (!camera.anchored || here == null || !here.equals(camera.map) || LINK_ROOMS.contains(here)) {
-            spots.remove(userId); // a new map not redrawn yet, or a link room
+        if (!camera.anchored || here == null || !here.equals(camera.map)) {
+            spots.remove(userId); // a new map not redrawn yet
             marks.remove(userId);
             onScreen.put(userId, List.of());
             drawn.remove(userId);
             return;
         }
-        int x = world(tileX, scrollX, camera.anchorX), y = world(tileY, scrollY, camera.anchorY);
+        // Crystal's Colosseum (CableClubRooms) is a step narrower: everyone is placed as in the others' rooms.
+        int shift = at == CRYSTAL && "COLOSSEUM".equals(here) ? SIZE : 0;
+        int x = world(tileX, scrollX, camera.anchorX) + shift, y = world(tileY, scrollY, camera.anchorY);
         int id = player[0] & 0xFF, palette = player[OBJECT_PALETTE] & 7, facing = player[OBJECT_DIRECTION] >> 2 & 3;
         stand(new Mark(userId, here, x, y, cartridgeId, id, palette, facing, true), sprite(game, id, palette, facing, x, y));
         List<Drawn> ghosts = new ArrayList<>();
         List<OnScreen> seen = inView(userId, here, x, y, ghosts);
         drawAll(userId, pixels, ghosts);
+        if (SEATED.contains(here)) {
+            int[] seat = seat(host.readBytes(at.playerStruct, OBJECTS * OBJECT_LENGTH), CableClubRooms.chairs(at == CRYSTAL, here));
+            if (seat != null && (tileX != seat[0] || tileY != seat[1])) { // sprites stand 4 px above their step
+                bracket(pixels, SCREEN_X + SIZE * seat[0] - (x - shift) - 1, SCREEN_Y + SIZE * seat[1] - y + 4);
+            }
+        }
         onScreen.put(userId, seen);
     }
+
+    /** The rooms with two chairs: pret maps/TradeCenter.asm and Colosseum.asm, the console between (3,4) and (6,4). */
+    private static final Set<String> SEATED = Set.of("TRADE_CENTER", "COLOSSEUM");
+    private static final int OBJECTS = 13, OBJECT_LENGTH = 0x28, OBJECT_MAP_OBJECT_INDEX = 1, SEAT_GOLD = 0xF8C838;
+
+    /**
+     * The player's own chair in a link room (x, y in steps), from the object structs (wPlayerStruct on, OBJECT_LENGTH
+     * each): the friend object the room's callback kept (map object 1 sits on the chair at x chairs[0], 2 at
+     * chairs[1], row 4) has the other one. null when neither is there.
+     */
+    public static int[] seat(byte[] structs, int[] chairs) {
+        if (structs == null) return null;
+        for (int i = 1; i < OBJECTS; i++) {
+            int o = i * OBJECT_LENGTH;
+            if (structs[o] == 0) continue;
+            int index = structs[o + OBJECT_MAP_OBJECT_INDEX];
+            if (index == 1) return new int[] {chairs[1], 4};
+            if (index == 2) return new int[] {chairs[0], 4};
+        }
+        return null;
+    }
+
+    /**
+     * Gold corner brackets round the chair whose step's top left is at x + 1, y: an 18x18 box, the chair (12x13 px,
+     * 2-13 across and 3-15 down its step) 3 px from each side.
+     */
+    static void bracket(int[] pixels, int x, int y) {
+        int n = BRACKET;
+        for (int k = 0; k < 5; k++) {
+            for (int[] c : new int[][] {{k, 0}, {0, k}, {n - 1 - k, 0}, {n - 1, k}, {k, n - 1}, {0, n - 1 - k}, {n - 1 - k, n - 1}, {n - 1, n - 1 - k}}) {
+                int px = x + c[0], py = y + c[1];
+                if (px < 0 || px >= SCREEN_W || py < 0 || py >= SCREEN_H) continue;
+                int i = py * SCREEN_W + px, under = pixels[i];
+                pixels[i] = mix(SEAT_GOLD >> 16 & 0xFF, under >> 16 & 0xFF) << 16 | mix(SEAT_GOLD >> 8 & 0xFF, under >> 8 & 0xFF) << 8
+                        | mix(SEAT_GOLD & 0xFF, under & 0xFF);
+            }
+        }
+    }
+
+    private static final int BRACKET = 18;
 
     /** One of this process's players stands here (frame, each frame they are free). */
     void stand(Mark m, int[] sprite) {
@@ -174,7 +224,8 @@ public class Ghosts {
         List<OnScreen> seen = new ArrayList<>(List.of(new OnScreen(userId, SCREEN_X, SCREEN_Y)));
         spots.forEach((other, s) -> {
             int sx = SCREEN_X + s.x - x, sy = SCREEN_Y + s.y - y;
-            if (other.equals(userId) || !here.equals(s.map) || sx <= -SIZE || sx >= SCREEN_W || sy <= -SIZE || sy >= SCREEN_H) return;
+            if (other.equals(userId) || !here.equals(s.map) || !sees(userId, other, here) || sx <= -SIZE || sx >= SCREEN_W
+                    || sy <= -SIZE || sy >= SCREEN_H) return;
             if (s.sprite != null) ghosts.add(new Drawn(s.sprite, sx, sy));
             seen.add(new OnScreen(other, sx, sy));
         });
@@ -246,7 +297,7 @@ public class Ghosts {
     public List<OnScreen> radar(String userId) {
         if (!features.on(Feature.RADAR)) return List.of();
         Spot me = spots.get(userId);
-        if (me == null || onScreen(userId).isEmpty()) return List.of();
+        if (me == null || LINK_ROOMS.contains(me.map) || onScreen(userId).isEmpty()) return List.of();
         List<OnScreen> near = new ArrayList<>();
         spots.forEach((other, s) -> {
             int dx = s.x - me.x, dy = s.y - me.y, sx = SCREEN_X + dx, sy = SCREEN_Y + dy;
@@ -266,13 +317,25 @@ public class Ghosts {
      */
     public Where where(String userId) {
         Spot s = spots.get(userId);
-        return s == null || onScreen(userId).isEmpty() ? null : new Where(s.map, s.x, s.y);
+        return s == null || LINK_ROOMS.contains(s.map) || onScreen(userId).isEmpty() ? null : new Where(s.map, s.x, s.y);
     }
 
     /** Where the player last stood free in the overworld: kept through a battle (Bloodstains), null in a link room or a fresh map. */
     public Where lastStood(String userId) {
         Spot s = spots.get(userId);
-        return s == null ? null : new Where(s.map, s.x, s.y);
+        return s == null || LINK_ROOMS.contains(s.map) ? null : new Where(s.map, s.x, s.y);
+    }
+
+    /** Who is at the other end of a player's link cable (null: none): PlayerConsoles here, the link sessions on the brain. */
+    private volatile Function<String, String> peers = user -> null;
+
+    public void peers(Function<String, String> peers) {
+        this.peers = peers;
+    }
+
+    /** Everyone sees everyone on a map, but in a link room only their own partner. */
+    private boolean sees(String viewer, String other, String map) {
+        return !LINK_ROOMS.contains(map) || other.equals(peers.apply(viewer));
     }
 
     /** The player left: they vanish from everyone's screen. */

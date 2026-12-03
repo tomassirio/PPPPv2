@@ -8,8 +8,11 @@ import dev.pppp.TestRedis;
 import dev.pppp.emulator.Button;
 import dev.pppp.service.LinkService;
 import dev.pppp.service.PlayerConsoles;
+import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.ProgressTracker;
 import dev.pppp.service.worker.ConsoleRouter;
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -169,6 +173,7 @@ class CrossWorkerLinkTest {
         assertThat(map(A)).isEqualTo("TRADE_CENTER");
         assertThat(map(B)).isEqualTo("TRADE_CENTER");
         // pret maps/TradeCenter.asm: the console from (3,4) facing right or (6,4) facing left; the friend has the other.
+        shot("target/trade-center-entry.png"); // A's chair marked while they walk to it
         int[] seatA = {6, 4}, seatB = {6, 4};
         for (int i = 0; i < 30; i++) {
             if (i == 12 && toward(A, seatA) != null) seatA = new int[] {3, 4};
@@ -177,7 +182,14 @@ class CrossWorkerLinkTest {
             if (ma == null && mb == null) break;
             tap(ma, mb);
         }
+        assertThat(Ghosts.seat(router.readBytes(A, 0xD4D6, 13 * 0x28), new int[] {3, 6})).as("A's own chair, marked on their screen").isEqualTo(seatA);
+        assertThat(Ghosts.seat(router.readBytes(B, 0xD4D6, 13 * 0x28), new int[] {3, 6})).as("B's own chair").isEqualTo(seatB);
         tap(seatA[0] == 6 ? Button.LEFT : Button.RIGHT, seatB[0] == 6 ? Button.LEFT : Button.RIGHT);
+        // The friend object on the other chair is invisible (PokecenterDig.invisibleFriend): the partner's ghost is drawn there.
+        Thread.sleep(500);
+        assertThat(workers.get(router.worker(A)).getBean(Ghosts.class).onScreen(A)).extracting(Ghosts.OnScreen::user).containsExactly(A, B);
+        assertThat(workers.get(router.worker(B)).getBean(Ghosts.class).onScreen(B)).extracting(Ghosts.OnScreen::user).containsExactly(B, A);
+        shot("target/trade-center.png");
         tap(Button.A, Button.A); // talk to the console: "PLEASE WAIT!"
         boolean exchanged = false;
         for (int s = 0; s < 120 && !exchanged; s++) {
@@ -189,6 +201,17 @@ class CrossWorkerLinkTest {
         link.unplug(A);
         assertThat(router.peerOf(A)).isNull();
         assertThat(consolesOf(B).linkedWith(B)).isNull();
+    }
+
+    /** A's next frame as a PNG, for a look by eye. */
+    private void shot(String file) throws Exception {
+        int[][] seen = new int[1][];
+        consolesOf(A).onFrame((user, px) -> { if (user.equals(A)) seen[0] = px.clone(); });
+        Thread.sleep(300);
+        if (seen[0] == null) return;
+        var img = new BufferedImage(160, 144, BufferedImage.TYPE_INT_RGB);
+        img.setRGB(0, 0, 160, 144, seen[0], 0, 160);
+        ImageIO.write(img, "png", new File(file));
     }
 
     private static void waitFor(BooleanSupplier condition, String what) throws InterruptedException {

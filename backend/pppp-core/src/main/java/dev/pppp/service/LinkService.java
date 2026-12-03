@@ -99,6 +99,12 @@ public class LinkService {
         consoles.onLost(this::left); // their worker went away: as if they left
     }
 
+    /** Who the player is in a link session with, or null. */
+    public synchronized String partner(String userId) {
+        SessionEvent s = sessions.get(userId);
+        return s == null ? null : s.a().equals(userId) ? s.b() : s.a();
+    }
+
     public synchronized LinkState state(String userId) {
         long now = System.currentTimeMillis();
         Challenge in = challenges.get(userId);

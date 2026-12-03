@@ -9,6 +9,7 @@ import dev.pppp.exception.ConsolesFullException;
 import dev.pppp.repository.CartridgeRepository;
 import dev.pppp.repository.PlayerRepository;
 import dev.pppp.service.game.AaaaCalls;
+import dev.pppp.service.game.CableClubRooms;
 import dev.pppp.service.game.Credits;
 import dev.pppp.service.game.Intro;
 import dev.pppp.service.game.Ghosts;
@@ -117,6 +118,7 @@ public class PlayerConsoles {
         this.cartridges = cartridges;
         this.files = files;
         this.ghosts = ghosts;
+        ghosts.peers(this::linkedWith); // a link room shows only the partner's ghost
     }
 
     /** The player's cartridge id, or null before they picked. */
@@ -866,13 +868,15 @@ public class PlayerConsoles {
             if (features.on(Feature.CREDITS)) rom = Credits.patch(rom, words.credits());
             rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS), brand.name());
             rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
-            return intro ? Intro.patch(rom, brand, words, features, face) : rom;
+            if (intro) rom = Intro.patch(rom, brand, words, features, face);
+            return CableClubRooms.patch(rom); // last: it takes zeros the others left
         });
         if (aaaa) {
             host.afterFrame(red::nicknames);
             host.afterFrame(AaaaCalls.battles(outcome -> battleListeners.forEach(l -> l.accept(userId, outcome))));
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
+        host.afterFrame(PokecenterDig.invisibleFriend()); // the partner's live ghost (Ghosts) stands in its place
         // Crystal's "Apache Helicopter": a boy to the game, walking as the Sailor (rebuilt off the emulator's thread).
         if (helicopter) host.afterFrame(Intro.helicopter(() -> Thread.ofVirtual().start(() -> {
             try {
