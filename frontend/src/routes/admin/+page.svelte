@@ -76,15 +76,15 @@
 					<a class="tool" href="/admin/watch" aria-label="Watch everyone">
 						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
 							><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg
-						>Watch<span class="long"> everyone</span></a
+						><span>Watch<span class="long"> everyone</span></span></a
 					>
 					{#if feature('mystery-gifts')}<button type="button" class="tool" aria-label="Mystery Gift" onclick={() => gifts?.showModal()}>
-						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg><span class="long">Mystery </span>Gift
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg><span><span class="long">Mystery </span>Gift</span>
 					</button>{/if}
 					<button type="button" class="tool danger-tool" aria-label="Clear system messages" onclick={clearSystem} title="Removes all System and Admin messages; players’ messages stay">
 						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
 							><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg
-						>Clear<span class="long"> system messages</span>
+						><span>Clear<span class="long"> system messages</span></span>
 					</button>
 				</nav>
 			</div>
@@ -111,6 +111,7 @@
 	.tool {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center; /* svg + one label span: the gap only between them */
 		gap: 8px;
 		height: 38px !important;
 		padding: 0 14px !important;
