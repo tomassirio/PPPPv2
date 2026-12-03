@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-@SpringBootTest
+@SpringBootTest(properties = "pppp.jobs.link=1h") // the tests sweep by hand; a scheduled one between would count readings too
 @DirtiesContext
 @AutoConfigureMockMvc
 @Import(TestRedis.class)
