@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.pppp.config.PpppProperties;
+import dev.pppp.model.Note;
 import dev.pppp.repository.NoteRepository;
 import dev.pppp.service.CartridgeService;
 import java.util.List;
@@ -69,6 +71,17 @@ class NoteServiceTest {
         }
         stand("a", "ROUTE_31", 11, 0);
         assertThat(notes.visible("a").size() + 1).isLessThanOrEqualTo(notes.perPlayer + 1);
+    }
+
+    @Test
+    void notesOlderThanTheRetentionGo() {
+        long day = 86_400_000L, now = System.currentTimeMillis();
+        when(repo.all()).thenReturn(List.of(
+                new Note("old", "a", "ROUTE_29", 10, 7, "Try AAAA", now - 91 * day),
+                new Note("kept", "a", "ROUTE_29", 11, 7, "Try AAAA", now - 89 * day)));
+        stand("b", "ROUTE_29", 10, 7);
+        assertThat(notes.visible("b")).extracting(NoteService.Shown::id).containsExactly("kept");
+        verify(repo).delete("old");
     }
 
     @Test

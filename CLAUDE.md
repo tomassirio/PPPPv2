@@ -285,7 +285,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
 - Done: notes on the ground (Dark Souls style). Holding A ~0.7 s while free in the overworld (Gamepad, nobody nearby)
   opens `NoteComposer`: a phrase + one word (from the ROM: the 251 Pokémon, every item, the 251 moves; or `NoteService.THINGS`;
   `GET /api/v1/notes/words`), left on the tile the player stands still on (`GET /api/v1/notes/spot` 409 otherwise,
-  `POST /api/v1/notes`). Keyed by pret map constant + tile, so all three games share them; 10 newest per player, one
+  `POST /api/v1/notes`). Keyed by pret map constant + tile, so all three games share them; 50 newest per player and 90 days (`pppp.retention.notes`), one
   per tile. Redis hash `pibs:notes` (id -> JSON), raters in set `pibs:notes:good:{id}`. `/ws/screen`'s text message
   carries `notes` in view (`NoteService.visible`, via `Ghosts.where`): orange glows on the screen; standing on one shows
   it with Good (`POST /{id}/good`) or Remove (`DELETE /{id}`, author or admin).
@@ -300,7 +300,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
 - Done: bloodstains, daily rewards, group Pokédex, Wonder Trade.
   `Bloodstains` (every 500 ms, wBattleMode/wBattleResult LOSE, foe from wEnemyMon*, wOTClassName + `PokemonGen2.trainerName`
   via TrainerGroups; link battles none) leaves a red mark on the tile the battle began on (`Ghosts.lastStood`), Redis hash
-  `pibs:bloodstains`, 48 h, 5 per player; `/ws/screen` and `/ws/watch` carry `stains`, GameScreen draws them and
+  `pibs:bloodstains`, 90 days, 50 per player; `/ws/screen` and `/ws/watch` carry `stains`, GameScreen draws them and
   "X blacked out here / to Leader Whitney's Miltank Lv 20". Replays (`Replays`): every running console's last 5 s of
   game time at 15 fps in memory (a picture that doesn't change counts 1 s at most), written on a loss as a GIF played once
   to `data/replays/{stainId}.gif` (deleted with the stain); `GET /api/v1/bloodstains/{id}/replay.gif`; `Shown.replayMs`.
@@ -405,7 +405,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   minutes at unlock; ProgressTracker.rate) -> pppp_hours_to_avg/_players{step}. TrainerLog.shinies ("OT:DVs" ever in the
   party) -> pppp_shinies; pppp_eggs_hatched. `pibs:stats` hash (StatsRepository; giftsSent/giftsDelivered from
   GiftRepository, accessAccepted/accessWaitSeconds/accessRejected from AccessRequestRepository.counted) ->
-  pppp_gifts{state sent|delivered|waiting}, pppp_access_*; pppp_notes_rated, pppp_note_goods. Later features: pppp_bloodstains (last 48 h),
+  pppp_gifts{state sent|delivered|waiting}, pppp_access_*; pppp_notes_rated, pppp_note_goods. Later features: pppp_bloodstains (those kept),
   pppp_group_dex{state seen|caught}, pppp_wonder_pool, pppp_aaaa_calls{call} (players it rang for), pppp_konami_gifts;
   pppp_events_total also counts WATCH_REACTION, WONDER_TRADE/ARRIVED/POOL, DEX_FIRST, DAY_PLAYED (the dashboard's Community row). Timer pppp_play_session
   (a /ws/screen socket open to close, SLO buckets 1m-4h). The Redis-heavy gauges are built at most once a minute. Scraped by turing-pi-server's Prometheus (job
@@ -416,7 +416,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   at}, `days` {zone: where a day starts for daily rewards, Wonder Trade, active players and rank moves; UTC},
   `people` {nickname-max, access-requests, presence-timeout}, `cartridges` {min-size, max-size}, `progress`
   {battery-every, battery-every-in-tower}, `consoles` also {snapshot-every, history}, `gifts` {waiting-reminder}, `retention` {bloodstains,
-  bloodstains-per-player, blackouts, notes-per-player, printouts, replay, link-history, feed-reactions, chat-reactions,
+  bloodstains-per-player, blackouts, notes, notes-per-player, printouts, replay, link-history, feed-reactions, chat-reactions,
   chat-lines, events, ranks, active-days, weekly-reports}; values.yaml holds them all. Code built outside Spring
   (tests) uses `PpppProperties.defaults(admins, dataDir)`. The backend chart's ConfigMap (`ppppv2-backend-config`, at /config,
   `SPRING_CONFIG_ADDITIONAL_LOCATION`) spells out every setting (pppp.*, Redis host, session length) as an application.yml

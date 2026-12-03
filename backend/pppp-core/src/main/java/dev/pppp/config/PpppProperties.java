@@ -210,8 +210,9 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     }
 
     /** How much is kept, and for how long. */
-    public record Retention(@DefaultValue("48h") Duration bloodstains, @DefaultValue("5") int bloodstainsPerPlayer,
-                            @DefaultValue("40d") Duration blackouts, @DefaultValue("10") int notesPerPlayer,
+    public record Retention(@DefaultValue("90d") Duration bloodstains, @DefaultValue("50") int bloodstainsPerPlayer,
+                            @DefaultValue("40d") Duration blackouts, @DefaultValue("90d") Duration notes,
+                            @DefaultValue("50") int notesPerPlayer,
                             @DefaultValue("20") int printouts, @DefaultValue("5s") Duration replay,
                             @DefaultValue("200") int linkHistory, @DefaultValue("30d") Duration feedReactions,
                             @DefaultValue("30d") Duration chatReactions, @DefaultValue("5000") int chatLines,
