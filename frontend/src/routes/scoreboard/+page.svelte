@@ -3,6 +3,7 @@
      by a column, a page at a time (?page=, from 1; ?size= rows a page, 25 by default). Rows open the Pib's profile.
      Live from board.svelte.ts; paged here, since every row is already on the page for the live updates. -->
 <script lang="ts">
+	import Medals from '#lib/components/Medals.svelte';
 	import { presence, watchPresence } from '#lib/presence.svelte.ts';
 	import { config, players, title } from '#lib/config.svelte.ts';
 	import Crown from '#lib/components/Crown.svelte';
@@ -111,7 +112,7 @@
 						<span class="head">
 							<span class="ring"><Avatar user={r.userId} size={i === 0 ? 68 : 56} /></span>
 							<span class="info">
-								<b class="name"><Name user={r.userId} colored label={r.userId === session.me?.id ? 'You' : undefined} /></b>
+								<span class="name-line"><b class="name"><Name user={r.userId} colored label={r.userId === session.me?.id ? 'You' : undefined} /></b><Medals ids={r.medals} size={i === 0 ? 26 : 22} /></span>
 								<span class="row xs meta">
 									{#if v}<span class="chip g-{v}"><span class="cart-dot"></span>{v}</span>{/if}
 									<span class="muted">{r.badges} badges · {r.caught} caught</span>
@@ -170,7 +171,7 @@
 						<span class="row c-who">
 							<Avatar user={r.userId} />
 							<span class="grow">
-								<b class="name"><Name user={r.userId} colored /></b>
+								<span class="name-line"><b class="name"><Name user={r.userId} colored /></b><Medals ids={r.medals} size={20} /></span>
 								<span class="row xs status-{st.kind}"><span class="status-dot"></span>{st.label}{#if where}<span class="muted ell">· {where}</span>{/if}{#if v}<span class="muted">·&nbsp;<span class="ver-{v}">{v}</span></span>{/if}</span>
 							</span>
 						</span>
@@ -315,6 +316,17 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+	}
+	/* The name, then the medals they hold (Elite Four, AAAA). */
+	.name-line {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.name-line .name {
+		min-width: 0;
 	}
 	.grow {
 		flex: 1;

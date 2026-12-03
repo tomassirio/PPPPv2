@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.37',
+		date: '2026-12-03',
+		items: [
+			'Medals! Beat the Elite Four and a gold medal shines next to your name; beat AAAA on Mt. Silver for a silver one. They show on your profile, in Your run and on every scoreboard. Hover one to see what it is for.',
+			'Profiles: the Link cable card stays beside your party on smaller screens instead of dropping below it.'
+		]
+	},
+	{
 		version: '2.2.36',
 		date: '2026-12-03',
 		items: [

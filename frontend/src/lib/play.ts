@@ -182,6 +182,8 @@ export type ScoreRow = {
 	trainerName?: string | null;
 	/** Gold/Silver/Crystal: 0-2 the steps towards the Cable Club opening, 3 open; -1 or absent: another game. */
 	cableClub?: number;
+	/** Medal achievements held: 'champion-of-johto' (the Elite Four), 'the-silent-summit' (Red). */
+	medals?: string[];
 };
 export type MonStatus = 'PSN' | 'PAR' | 'SLP' | 'BRN' | 'FRZ' | 'FNT';
 export type PartyMon = { species: number; level: number; hpPercent?: number; status?: MonStatus | null; shiny?: boolean; egg?: boolean; tier?: Tier | null };

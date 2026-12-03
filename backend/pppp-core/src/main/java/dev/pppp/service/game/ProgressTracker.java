@@ -692,7 +692,8 @@ public class ProgressTracker {
                     consoles.game(userId), running.contains(userId), t.score(), t.title(), t.grade(), points(a),
                     a.size(), members(c), c.location(), c.playTime(), c.johtoBadges(), c.kantoBadges(), c.trainerName(),
                     ScoreRow.Link.of(log), profile(userId) instanceof PokemonGen2 ? clubStep(userId, cableClub(c, log))
-                            : cableClubMode(userId) == null ? -1 : clubStep(userId, TrainerCard.CABLE_CLUB_OPEN)));
+                            : cableClubMode(userId) == null ? -1 : clubStep(userId, TrainerCard.CABLE_CLUB_OPEN),
+                    ScoreRow.MEDALS.stream().filter(a::containsKey).toList()));
         }
         // Ranked by the uncapped total (activity points + achievement points); the capped Trainer Score order of
         // pibs:scoreboard breaks ties (the sort is stable).

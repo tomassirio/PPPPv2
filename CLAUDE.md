@@ -507,6 +507,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Chart `workers.enabled` (off) adds StatefulSet `ppppv2-backend-worker` (3 replicas, on by repo variable PPPP_WORKERS; one per node by required
   anti-affinity, `workers.consolesEach` 6 as their PPPP_CONSOLES_MAX) and makes the backend pod the brain; needs
   PPPP_WORKERS_SECRET in `ppppv2-backend-env`; on in prod by repo variable PPPP_WORKERS=true. Metric `pppp_workers`.
+- Done: medals beside a Pib's name (`Medals.svelte`, pixel art): gold for the Elite Four (`champion-of-johto`), silver
+  for AAAA on Mt. Silver (`the-silent-summit`), only once earned. `ScoreRow.medals` (`ScoreRow.MEDALS` they hold);
+  shown on the profile, Your run, the /play Scoreboard tab and /scoreboard (podium and table).
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
