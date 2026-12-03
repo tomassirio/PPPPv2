@@ -156,16 +156,18 @@ public class Ghosts {
             drawn.remove(userId);
             return;
         }
-        int x = world(tileX, scrollX, camera.anchorX), y = world(tileY, scrollY, camera.anchorY);
+        // Crystal's Colosseum (CableClubRooms) is a step narrower: everyone is placed as in the others' rooms.
+        int shift = at == CRYSTAL && "COLOSSEUM".equals(here) ? SIZE : 0;
+        int x = world(tileX, scrollX, camera.anchorX) + shift, y = world(tileY, scrollY, camera.anchorY);
         int id = player[0] & 0xFF, palette = player[OBJECT_PALETTE] & 7, facing = player[OBJECT_DIRECTION] >> 2 & 3;
         stand(new Mark(userId, here, x, y, cartridgeId, id, palette, facing, true), sprite(game, id, palette, facing, x, y));
         List<Drawn> ghosts = new ArrayList<>();
         List<OnScreen> seen = inView(userId, here, x, y, ghosts);
         drawAll(userId, pixels, ghosts);
         if (SEATED.contains(here)) {
-            int[] seat = seat(host.readBytes(at.playerStruct, OBJECTS * OBJECT_LENGTH));
-            if (seat != null && (tileX != seat[0] || tileY != seat[1])) {
-                bracket(pixels, SCREEN_X + SIZE * seat[0] - x - 1, SCREEN_Y + SIZE * seat[1] - y + 4); // sprites stand 4 px above their step
+            int[] seat = seat(host.readBytes(at.playerStruct, OBJECTS * OBJECT_LENGTH), CableClubRooms.chairs(at == CRYSTAL, here));
+            if (seat != null && (tileX != seat[0] || tileY != seat[1])) { // sprites stand 4 px above their step
+                bracket(pixels, SCREEN_X + SIZE * seat[0] - (x - shift) - 1, SCREEN_Y + SIZE * seat[1] - y + 4);
             }
         }
         onScreen.put(userId, seen);
@@ -177,17 +179,17 @@ public class Ghosts {
 
     /**
      * The player's own chair in a link room (x, y in steps), from the object structs (wPlayerStruct on, OBJECT_LENGTH
-     * each): the friend object the room's callback kept (map object 1 sits at (3,4), 2 at (6,4)) has the other one.
-     * null when neither is there.
+     * each): the friend object the room's callback kept (map object 1 sits on the chair at x chairs[0], 2 at
+     * chairs[1], row 4) has the other one. null when neither is there.
      */
-    public static int[] seat(byte[] structs) {
+    public static int[] seat(byte[] structs, int[] chairs) {
         if (structs == null) return null;
         for (int i = 1; i < OBJECTS; i++) {
             int o = i * OBJECT_LENGTH;
             if (structs[o] == 0) continue;
             int index = structs[o + OBJECT_MAP_OBJECT_INDEX];
-            if (index == 1) return new int[] {6, 4};
-            if (index == 2) return new int[] {3, 4};
+            if (index == 1) return new int[] {chairs[1], 4};
+            if (index == 2) return new int[] {chairs[0], 4};
         }
         return null;
     }

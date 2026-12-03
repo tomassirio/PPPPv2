@@ -10,7 +10,8 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-03',
 		items: [
 			'In the Trade Center and the Colosseum your partner is now their live ghost, moving as they move, instead of a still figure on the other chair.',
-			'Your own chair in those rooms is marked with gold corners until you sit on it.'
+			'Your own chair in those rooms is marked with gold corners until you sit on it.',
+			'Crystal: the Trade Center and the Colosseum are redecorated: a yellow trade hall with its big swap machine, and a battle room with a giant Poké Ball on the floor.'
 		]
 	},
 	{

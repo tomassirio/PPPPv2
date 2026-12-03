@@ -182,8 +182,8 @@ class CrossWorkerLinkTest {
             if (ma == null && mb == null) break;
             tap(ma, mb);
         }
-        assertThat(Ghosts.seat(router.readBytes(A, 0xD4D6, 13 * 0x28))).as("A's own chair, marked on their screen").isEqualTo(seatA);
-        assertThat(Ghosts.seat(router.readBytes(B, 0xD4D6, 13 * 0x28))).as("B's own chair").isEqualTo(seatB);
+        assertThat(Ghosts.seat(router.readBytes(A, 0xD4D6, 13 * 0x28), new int[] {3, 6})).as("A's own chair, marked on their screen").isEqualTo(seatA);
+        assertThat(Ghosts.seat(router.readBytes(B, 0xD4D6, 13 * 0x28), new int[] {3, 6})).as("B's own chair").isEqualTo(seatB);
         tap(seatA[0] == 6 ? Button.LEFT : Button.RIGHT, seatB[0] == 6 ? Button.LEFT : Button.RIGHT);
         // The friend object on the other chair is invisible (PokecenterDig.invisibleFriend): the partner's ghost is drawn there.
         Thread.sleep(500);

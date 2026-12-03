@@ -112,7 +112,15 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (Cable Club, Time Capsule) fall through, so she walks in as herself; her partner sees Kris when she picked no sprite
   (`PlayerConsoles.cableSprite`, wPlayerGender). Link sessions end only after 3 readings in a row outside the link
   rooms (`pppp.link.leave-readings`), and `Bus.wramBank` tells WRAM bank 7 (SVBK reads FF) from DMG mode.
-  Short receptionists (`PokecenterDig.shortReceptionists`): "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
+  New rooms (Crystal only, `CableClubRooms.patch`, last in the insert chain): the Trade Center looks like Crystal's
+  unused MOBILE_TRADE_ROOM (its Mobile Adapter emblem carpeted over) and the Colosseum like BATTLE_TOWER_BATTLE_ROOM,
+  each keeping the Cable Club's chairs and table (steps 3-6 of row 4, collision included). Each gets its own tileset in
+  a slot no map uses (0 trade, 32 battle): the borrowed tileset with the furniture tiles in ids its blocks leave free,
+  its 64 blocks plus the new ones, PalMap in bank $13, the rest in bank $76; no LoadSpecialMapPalette case knows those
+  ids, so they take the indoor colours. The Battle Tower room is 4 blocks wide: the Colosseum's warps, table and
+  chairs move a step left (chairs x 2 and 5, `CableClubRooms.chairs`); Ghosts adds 16 px to a Crystal player's x
+  there, so ghosts sit right across games. Gold and Silver keep the old rooms (`CableClubRoomsTest` on data/'s Crystal).
+: "Welcome to the PPPPv2 TRADE/BATTLE CENTER." with no
   "Would you like to ...?" (the intro's yesorno + iffalse become an sjump); Text_MustSaveGame's writetext + yesorno + iffalse
   become an sjump (it saves for the link without asking), and "Please come in." + waitbutton jump to closetext.
   Short nurse (`PokecenterDig.shortNurse`, all three games): no greeting, "Heal?" (Yes/No), "Healing...", no "fully

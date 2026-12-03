@@ -9,6 +9,7 @@ import dev.pppp.exception.ConsolesFullException;
 import dev.pppp.repository.CartridgeRepository;
 import dev.pppp.repository.PlayerRepository;
 import dev.pppp.service.game.AaaaCalls;
+import dev.pppp.service.game.CableClubRooms;
 import dev.pppp.service.game.Credits;
 import dev.pppp.service.game.Intro;
 import dev.pppp.service.game.Ghosts;
@@ -867,7 +868,8 @@ public class PlayerConsoles {
             if (features.on(Feature.CREDITS)) rom = Credits.patch(rom, words.credits());
             rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS), brand.name());
             rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
-            return intro ? Intro.patch(rom, brand, words, features, face) : rom;
+            if (intro) rom = Intro.patch(rom, brand, words, features, face);
+            return CableClubRooms.patch(rom); // last: it takes zeros the others left
         });
         if (aaaa) {
             host.afterFrame(red::nicknames);
