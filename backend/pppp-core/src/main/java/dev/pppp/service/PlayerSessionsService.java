@@ -58,6 +58,16 @@ public class PlayerSessionsService {
         chat.postAdmin(adminId + " closed the Game Boy of " + userId);
     }
 
+    /**
+     * Adds a copy of their game as it is now to the save history (PlayerConsoles.snapshot). NotFoundException when no
+     * console is in memory; IllegalStateException while linked or when its state could not be saved.
+     */
+    public void snapshot(String adminId, String userId) {
+        if (!consoles.running().contains(userId)) throw new NotFoundException("No console running for " + userId);
+        if (!consoles.snapshot(userId)) throw new IllegalStateException("Could not save their Game Boy's state");
+        chat.postAdmin(adminId + " saved the Game Boy of " + userId + " to its history");
+    }
+
     /** The player's save history (PlayerConsoles.snapshot), newest first; empty without a game. */
     public List<CartridgeRepository.Snapshot> history(String userId) {
         String game = players.game(userId);

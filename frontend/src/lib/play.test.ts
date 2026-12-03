@@ -92,6 +92,8 @@ describe('scoreboard status', () => {
 		expect(playerStatus('b@x', true, 'me@x', lobby, links)).toEqual({ kind: 'battle', label: 'Ready to battle' });
 		expect(playerStatus('c@x', true, 'me@x', lobby, links).kind).toBe('playing');
 		expect(playerStatus('c@x', false, 'me@x', lobby, links).kind).toBe('offline');
+		expect(playerStatus('c@x', false, 'me@x', lobby, links, new Set(['c@x'])).kind).toBe('idle');
+		expect(playerStatus('c@x', true, 'me@x', lobby, links, new Set(['c@x'])).kind).toBe('playing');
 	});
 	it('ranks and colours', () => {
 		expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '101st']);

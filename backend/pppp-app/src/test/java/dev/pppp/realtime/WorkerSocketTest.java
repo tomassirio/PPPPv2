@@ -7,6 +7,7 @@ import dev.pppp.PpppApplication;
 import dev.pppp.TestRedis;
 import dev.pppp.emulator.Button;
 import dev.pppp.emulator.TestRom;
+import dev.pppp.model.LiveEvent;
 import dev.pppp.service.PlayerConsoles;
 import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.worker.ConsoleStatus;
@@ -31,6 +32,7 @@ import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
@@ -63,6 +65,7 @@ class WorkerSocketTest {
     @Autowired PlayerConsoles brainConsoles;
     @Autowired WorkerHub hub;
     @Autowired RedisConnectionDetails redis;
+    @Autowired ConfigurableApplicationContext brain;
     ConfigurableApplicationContext worker;
 
     @BeforeEach
@@ -92,6 +95,21 @@ class WorkerSocketTest {
         waitFor(() -> router.awake().contains("pib@x.y"), "the worker to say it plays"); // the scoreboard's "online"
         assertThatThrownBy(() -> router.call("pib@x.y", "link", Map.of("peer", "nobody@x.y")))
                 .isInstanceOf(IllegalStateException.class).hasMessage("Both consoles must be open to link");
+    }
+
+    @Test
+    void aWorkersScoreboardSaysWhoIsOnlineEverywhere() {
+        brainConsoles.pick("pib@x.y", "test");
+        router.call("pib@x.y", "open", null);
+        waitFor(() -> router.awake().contains("pib@x.y"), "the worker to say it plays");
+        List<LiveEvent> events = new CopyOnWriteArrayList<>();
+        brain.addApplicationListener(ApplicationListener.<LiveEvent>forPayload(events::add));
+        // As a worker without pib's console would send it: pib offline
+        worker.getBean(WorkerClient.class).note("event", null, Map.of("type", "SCOREBOARD_CHANGED",
+                "payload", List.of(Map.of("userId", "pib@x.y", "online", false))));
+        waitFor(() -> events.stream().anyMatch(e -> "SCOREBOARD_CHANGED".equals(e.type())
+                && e.payload() instanceof List<?> rows && !rows.isEmpty() && rows.get(0) instanceof Map<?, ?> row
+                && Boolean.TRUE.equals(row.get("online"))), "the brain to say pib is online");
     }
 
     @Test

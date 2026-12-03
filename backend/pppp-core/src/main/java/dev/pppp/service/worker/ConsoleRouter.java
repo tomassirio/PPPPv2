@@ -246,6 +246,10 @@ public class ConsoleRouter {
         return Boolean.TRUE.equals(call(user, "close", null));
     }
 
+    public boolean snapshot(String user) {
+        return Boolean.TRUE.equals(call(user, "snapshot", null));
+    }
+
     public void setSpeed(String user, double speed) {
         call(user, "setSpeed", Map.of("speed", speed));
     }

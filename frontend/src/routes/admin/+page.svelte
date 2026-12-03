@@ -71,22 +71,15 @@
 			<div class="side-col">
 				<AccessRequestsPanel />
 				<CartridgesPanel />
-				<!-- Everyday actions, under the side panels (People is the page). -->
-				<nav class="toolbar" aria-label="Admin actions">
-					<a class="tool" href="/admin/watch" aria-label="Watch everyone">
-						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-							><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg
-						>Watch<span class="long"> everyone</span></a
-					>
-					{#if feature('mystery-gifts')}<button type="button" class="tool" aria-label="Mystery Gift" onclick={() => gifts?.showModal()}>
-						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg><span class="long">Mystery </span>Gift
-					</button>{/if}
-					<button type="button" class="tool danger-tool" aria-label="Clear system messages" onclick={clearSystem} title="Removes all System and Admin messages; players’ messages stay">
-						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-							><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg
-						>Clear<span class="long"> system messages</span>
-					</button>
-				</nav>
+				<!-- Everyday actions, under the side panels (People is the page): two tiles, then the rare destructive one. -->
+				<section class="panel tools" aria-labelledby="tools-h">
+					<h2 id="tools-h" class="pixel">Tools</h2>
+					<div class="tiles">
+						<a class="tile" href="/admin/watch"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg><span>Watch everyone</span></a>
+						{#if feature('mystery-gifts')}<button type="button" class="tile" onclick={() => gifts?.showModal()}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M5 12v9h14v-9M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5M12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5" /></svg><span>Mystery Gift</span></button>{/if}
+					</div>
+					<button type="button" class="clear" onclick={clearSystem} title="Removes all System and Admin messages; players’ messages stay"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>Clear system messages</button>
+				</section>
 			</div>
 		</main>
 		<dialog class="gifts-dialog" bind:this={gifts} aria-label="Mystery Gift" onclick={(e) => e.target === gifts && gifts?.close()}>
@@ -103,30 +96,52 @@
 </div>
 
 <style>
-	.toolbar {
+	/* Two equal tiles (one fills the row when Mystery Gifts are off); !important: admin.css styles every button. */
+	.tiles {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
+	.tile {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-	}
-	.tool {
-		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		gap: 8px;
-		height: 38px !important;
-		padding: 0 14px !important;
+		height: auto !important;
+		min-height: 84px;
+		padding: 12px 8px !important;
 		border: 1px solid var(--border-strong) !important;
 		border-radius: 10px !important;
-		background: var(--panel) !important;
-		color: var(--text);
+		background: var(--bg) !important;
+		color: var(--text) !important;
 		font: 600 14px var(--body-font, inherit);
+		text-align: center;
 		text-decoration: none;
 		cursor: pointer;
 	}
-	.tool:hover {
+	.tile svg {
+		color: var(--accent-text);
+	}
+	.tile:hover {
 		border-color: var(--accent-text) !important;
 	}
-	.danger-tool {
-		color: var(--danger);
+	.clear {
+		align-self: flex-start;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: auto !important;
+		padding: 2px 0 !important;
+		border: 0 !important;
+		background: none !important;
+		color: var(--danger) !important;
+		font: 600 13px var(--body-font, inherit);
+		cursor: pointer;
+	}
+	.clear:hover {
+		text-decoration: underline;
 	}
 	.layout {
 		display: grid !important;

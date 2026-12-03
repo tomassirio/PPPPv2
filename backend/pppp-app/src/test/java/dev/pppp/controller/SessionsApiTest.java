@@ -175,4 +175,16 @@ class SessionsApiTest {
         mvc.perform(post("/api/v1/admin/sessions/seen@x.y/close").with(ADMIN).with(csrf())).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/admin/sessions/nobody@x.y/save").with(ADMIN)).andExpect(status().isNotFound());
     }
+
+    @Test
+    void anAdminSavesAConsoleToItsHistoryNow() throws Exception {
+        pick("snap@x.y");
+        consoles.limits(Duration.ofSeconds(60), Duration.ofMinutes(15));
+        consoles.open("snap@x.y");
+        mvc.perform(post("/api/v1/admin/sessions/snap@x.y/snapshot").with(PIB).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/sessions/snap@x.y/snapshot").with(ADMIN).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/admin/sessions/snap@x.y/history").with(ADMIN)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(post("/api/v1/admin/sessions/nobody@x.y/snapshot").with(ADMIN).with(csrf())).andExpect(status().isNotFound());
+    }
 }

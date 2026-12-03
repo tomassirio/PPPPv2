@@ -18,7 +18,7 @@
 	import GameScreen from '#lib/components/GameScreen.svelte';
 	import GameToasts from '#lib/components/GameToasts.svelte';
 	import ChatOverlay from '#lib/components/ChatOverlay.svelte';
-	import PartyIcons from '#lib/components/PartyIcons.svelte';
+	import PartyCards from '#lib/components/PartyCards.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
 	import { activityText, ago, type Profile } from '#lib/play.ts';
 	import { color, cover, type Cartridge } from '#lib/cartridges.ts';
@@ -100,6 +100,16 @@
 			() => api('POST', `/admin/sessions/${encodeURIComponent(id)}/history/${s.stamp}/restore`),
 			`Put ${nameOf(id)}'s game back to ${at}? Their Game Boy closes now; what they have now is kept as the newest copy.`
 		);
+		loadSession();
+		loadHistory();
+	}
+
+	// Save now: a copy of their game as it is into the save history (POST /admin/sessions/{id}/snapshot).
+	let saving = $state(false);
+	async function saveNow() {
+		saving = true;
+		await act(`Save ${nameOf(id)}'s Game Boy`, () => api('POST', `/admin/sessions/${encodeURIComponent(id)}/snapshot`));
+		saving = false;
 		loadSession();
 		loadHistory();
 	}
@@ -186,6 +196,8 @@
 	// Paused: it stopped but its state could not be saved, so it stays in memory (Close tries again).
 	const LABEL = { RUNNING: 'Running', IDLE: 'Idle', PAUSED: 'Paused (not saved)', CLOSED: 'Turned off' };
 	const row = $derived(profile?.row);
+	// Opened from /admin/watch's Manage: the breadcrumb leads back there.
+	const fromWatch = $derived(page.url.searchParams.get('from') === 'watch');
 	const pct = (n: number, of: number) => `${Math.min(100, Math.round((n / of) * 100))}%`;
 	const cartOf = (id: string | null | undefined) => carts.find((c) => c.id === id);
 	const cart = $derived(cartOf(gb?.cartridgeId ?? row?.game));
@@ -199,7 +211,7 @@
 
 <div class="admin">
 	<header>
-		<h1 class="pixel"><a class="crumb" href="/admin">Admin</a> / Player</h1>
+		<h1 class="pixel"><a class="crumb" href="/admin">Admin</a> / {#if fromWatch}<a class="crumb" href="/admin/watch">Watch</a> / {/if}Player</h1>
 		<span class="header-end"
 			><a class="play" href="/play"
 				><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg>Back to play</a
@@ -352,10 +364,10 @@
 							<div><dt>Link</dt><dd>{row.link?.wins ?? 0} W · {row.link?.losses ?? 0} L<small>{row.link?.trades ?? 0} trades</small></dd></div>
 							<div><dt>Play time</dt><dd>{profile.stats.playTime ?? '–'}</dd></div>
 						</dl>
-						{#if row.party?.length}
+						{#if profile.party.length}
 							<div class="party">
 								<span class="label">Party</span>
-								<PartyIcons party={row.party} size={36} />
+								<PartyCards party={profile.party} hpPercents={row.party?.map((m) => m.hpPercent)} />
 							</div>
 						{/if}
 					{:else}
@@ -424,10 +436,22 @@
 									</div>
 								</dl>
 							{/if}
-							<button type="button" class="history-open" onclick={openHistory}>
-								<span><b>Save history</b><small>{history.length ? `${history.length} ${history.length === 1 ? 'copy' : 'copies'} · newest ${when(history[0].at)}` : 'No copies yet'}</small></span>
-								<span aria-hidden="true">›</span>
-							</button>
+							<div class="history-row">
+								<button type="button" class="history-open" onclick={openHistory}>
+									<span><b>Save history</b><small>{history.length ? `${history.length} ${history.length === 1 ? 'copy' : 'copies'} · newest ${when(history[0].at)}` : 'No copies yet'}</small></span>
+									<span aria-hidden="true">›</span>
+								</button>
+								{#if gb && gb.state !== 'CLOSED'}<button
+										type="button"
+										class="save-now"
+										onclick={saveNow}
+										disabled={saving || !!gb.linkedWith}
+										title={gb.linkedWith ? 'Not while linked' : 'Adds a copy of their game as it is now to the save history'}
+										><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+											><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7V3M8 21v-7h8v7" /></svg
+										>{saving ? 'Saving…' : 'Save now'}</button
+									>{/if}
+							</div>
 						{/if}
 					</div>
 				</section>
@@ -736,9 +760,23 @@
 		text-transform: uppercase;
 		color: var(--muted);
 	}
-	.history-open {
-		width: 100%;
+	.history-row {
 		margin-top: 12px;
+		display: flex;
+		gap: 8px;
+		align-items: stretch;
+	}
+	.save-now {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: auto !important;
+	}
+	.history-open {
+		flex: 1;
+		min-width: 0;
+		width: 100%;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

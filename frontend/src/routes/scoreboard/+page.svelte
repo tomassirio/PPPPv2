@@ -3,6 +3,7 @@
      by a column, a page at a time (?page=, from 1; ?size= rows a page, 25 by default). Rows open the Pib's profile.
      Live from board.svelte.ts; paged here, since every row is already on the page for the live updates. -->
 <script lang="ts">
+	import { presence, watchPresence } from '#lib/presence.svelte.ts';
 	import { config, players, title } from '#lib/config.svelte.ts';
 	import Crown from '#lib/components/Crown.svelte';
 	import RankNumber from '#lib/components/RankNumber.svelte';
@@ -61,8 +62,9 @@
 		if (current !== 1) go(1);
 	}
 	const href = (user: string) => `/pib/${encodeURIComponent(user)}`;
-	const status = (user: string, online: boolean) => playerStatus(user, online, session.me?.id, link.state?.lobby ?? [], link.links);
+	const status = (user: string, online: boolean) => playerStatus(user, online, session.me?.id, link.state?.lobby ?? [], link.links, presence.ids);
 	const dexHover = new DexHover(); // the podium's party tiles
+	$effect(() => watchPresence());
 </script>
 
 <svelte:head><title>{title('Scoreboard')}</title></svelte:head>
