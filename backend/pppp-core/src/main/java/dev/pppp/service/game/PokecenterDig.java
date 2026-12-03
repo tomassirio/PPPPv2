@@ -5,6 +5,7 @@ import dev.pppp.service.PlayerConsoles;
 import dev.pppp.emulator.Bus;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -460,10 +461,50 @@ public class PokecenterDig {
         return -1;
     }
 
-    /** Bill's PC: "When you change a #MON BOX, data will be saved. OK?" becomes "Change box and save?" (Yes/No kept). */
+    /**
+     * Bill's PC changes box without asking (engine/menus/save.asm ChangeBoxSaveGame, bank 5): "When you change a #MON
+     * BOX, data will be saved. OK?" becomes "Changing to Box n…" (n: `text_decimal wMenuSelection`, the box picked,
+     * 1-based; three `text_dots` keep it up for 30 frames), its `call YesNoBox` an `and a` (Yes), and the game saves
+     * silently: Crystal's "Saving..." is dropped and its SavedTheGame becomes SaveGameData, Gold/Silver's
+     * SavingDontTurnOffThePower (text and save) too. Saving over another player's file still asks (AskOverwriteSaveFile);
+     * the player's own is skipped by {@link #ownSaveAsk}. Anything not found as pret has it is left alone.
+     */
     static void shortBoxChange(byte[] rom) {
-        rewrite(rom, text("When you change a", LINE, POKE, "MON BOX, data", CONT, "will be saved. OK?", DONE),
-                text("Change box and", LINE, "save?", DONE));
+        byte[] old = text("When you change a", LINE, POKE, "MON BOX, data", CONT, "will be saved. OK?", DONE);
+        int at = indexOf(rom, old);
+        if (at < 0 || indexOf(rom, old, at + 1) >= 0) return;
+        int local = at % 0x4000 + 0x4000;
+        int stub = indexOf(rom, new byte[] {0x16, (byte) local, (byte) (local >> 8), (byte) (at / 0x4000)});
+        if (stub < 0) return;
+        int sl = stub % 0x4000 + 0x4000;
+        int s = indexOf(rom, new byte[] {(byte) 0xD5, 0x21, (byte) sl, (byte) (sl >> 8), (byte) 0xCD}, stub / 0x4000 * 0x4000);
+        if (s < 0 || s / 0x4000 != stub / 0x4000 || (rom[s + 7] & 0xFF) != 0xCD || (rom[s + 15] & 0xFF) != 0xCD) return;
+        // push de; ld hl; call MenuTextbox (+4); call YesNoBox (+7); call ExitMenu; jr c; call AskOverwriteSaveFile (+15);
+        // jr c; call PauseGameLogic; then Crystal: call SavingDontTurnOffThePower (+23); call SaveBox; pop de (+29);
+        // ld a, e; ld [wCurBox], a; call LoadBox; call SavedTheGame (+37). Gold/Silver: call SaveBox; pop de (+26); ld a, e;
+        // ld [wCurBox], a; call LoadBox; call SavingDontTurnOffThePower (+34).
+        boolean crystal = rom[s + 29] == (byte) 0xD1, gold = rom[s + 26] == (byte) 0xD1;
+        // SaveGameData (call _SaveGameData; ret) sits just before AskOverwriteSaveFile, in the same bank
+        int saveGameData = (rom[s + 16] & 0xFF | (rom[s + 17] & 0xFF) << 8) - 4;
+        int sg = s / 0x4000 * 0x4000 + saveGameData - 0x4000;
+        if (!crystal && !gold || (rom[sg] & 0xFF) != 0xCD || (rom[sg + 3] & 0xFF) != 0xC9) return;
+        int menuSelection = crystal ? 0xCF74 : 0xCEAB; // wMenuSelection: pokecrystal11.sym, pokegold.sym (= pokesilver.sym)
+        byte[] changing = concat(text("Changing to", LINE, "Box "), new byte[] {0x50, 0x09, (byte) menuSelection,
+                (byte) (menuSelection >> 8), 0x12, 0x0C, 0x03, 0x50}); // text_decimal 1 byte 2 digits, text_dots 3, text_end
+        if (changing.length > old.length) return;
+        System.arraycopy(changing, 0, rom, at, changing.length);
+        rom[s + 7] = (byte) 0xA7; // and a: carry clear, as a Yes
+        rom[s + 8] = rom[s + 9] = 0;
+        int call = crystal ? s + 37 : s + 34;
+        if (crystal) rom[s + 23] = rom[s + 24] = rom[s + 25] = 0;
+        rom[call + 1] = (byte) saveGameData;
+        rom[call + 2] = (byte) (saveGameData >> 8);
+    }
+
+    private static byte[] concat(byte[] a, byte[] b) {
+        byte[] out = Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
     }
 
     private static boolean button(byte b) {

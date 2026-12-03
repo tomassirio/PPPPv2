@@ -9,8 +9,11 @@ import dev.pppp.emulator.EmulatorHost;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.IntUnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -132,7 +135,7 @@ class AaaaCallsTest {
                 return null;
             });
             byte[] many = PokecenterDig.text("so many");
-            many = java.util.Arrays.copyOfRange(many, 1, many.length);
+            many = Arrays.copyOfRange(many, 1, many.length);
             int callee = built.callees().get(AaaaCalls.Stage.UNKNOWN);
             for (int i = 0; i < 2; i++) {
                 List<byte[]> screens = call(host, game, built, callee, tilemap, bytes(0xE6, 0xE6, 0xE6), bytes(0xE8, 0xE8, 0xE8, 0xE8));
@@ -145,18 +148,98 @@ class AaaaCallsTest {
             host.patchRom(AaaaCalls.contact(built, AaaaCalls.Stage.REVEALED));
             byte[] lmao = PokecenterDig.text("LMAOCHAMP");
             call(host, game, built, built.callers().get("lost"), tilemap, bytes(0x80, 0x80, 0x80, 0x80, 0x9C),
-                    java.util.Arrays.copyOfRange(lmao, 1, lmao.length));
+                    Arrays.copyOfRange(lmao, 1, lmao.length));
             System.out.println("AAAA called " + state.getParent().getFileName() + "'s " + cart);
         } finally {
             host.shutdown();
         }
     }
 
+    /**
+     * A wild catch filled the box: Script_SpecialBillCall rings Dr. Egg, who changes to the next box with room (skipping
+     * a full one) and saves without asking; once every other box is full he says so and the box stays.
+     */
+    @ParameterizedTest(allowZeroInvocations = true)
+    @MethodSource("states")
+    void drEggChangesAFullBox(Path state) throws Exception {
+        String cart = state.getFileName().toString().replace(".state", "");
+        Path rom = Path.of("../../data/roms").resolve(cart + ".gbc");
+        byte[] original = Files.readAllBytes(rom);
+        var game = PokecenterDig.game(original).orElse(null);
+        AaaaCalls.Built built = AaaaCalls.build(original);
+        assumeTrue(game != null && built != null, "not Gold, Silver or Crystal");
+        AaaaCalls.Layout at = built.at();
+        int tilemap = at.crystal() ? 0xC4A0 : 0xC3A0, billCall = at.crystal() ? 0x4255 : 0x425D;
+        EmulatorHost host = new EmulatorHost();
+        Path sav = Files.createTempDirectory("boxfull").resolve("game.sav");
+        host.insert("game", rom, sav, r -> AaaaCalls.patch(PokecenterDig.patch(r), AaaaCalls.Stage.UNKNOWN));
+        host.powerOn();
+        try {
+            host.loadState(Files.readAllBytes(state));
+            assumeTrue(free(host, game), state.getParent().getFileName() + ": not free in the overworld");
+            assumeTrue(host.withBus(bus -> bus.getByte(at.crystal() ? 0xCFCD : 0xD19A)) != 0, "never saved");
+            int box = curBox(host, at);
+            int full = (box + 1) % 14, room = (box + 2) % 14;
+            boxCounts(host, i -> i == room ? 5 : 20);
+            byte[] egg = PokecenterDig.text("DR.EGG");
+            egg = Arrays.copyOfRange(egg, 1, egg.length);
+            byte[] changed = PokecenterDig.text("I changed it to");
+            call(host, game, built, bus -> billCall(at, bus, billCall), tilemap, egg, Arrays.copyOfRange(changed, 1, changed.length));
+            assertThat(curBox(host, at)).as("past full box " + (full + 1)).isEqualTo(room);
+
+            boxCounts(host, i -> 20);
+            byte[] chenas = PokecenterDig.text("tenes todas las"); // the line before the scroll
+            call(host, game, built, bus -> billCall(at, bus, billCall), tilemap, egg, Arrays.copyOfRange(chenas, 1, chenas.length));
+            assertThat(curBox(host, at)).as("no box with room: stays").isEqualTo(room);
+            System.out.println("Dr. Egg changed " + state.getParent().getFileName() + "'s box to " + (room + 1));
+        } finally {
+            host.shutdown();
+        }
+    }
+
+    /** wCurBox, read while WRAM bank 1 is in (Crystal keeps it at $DB72). */
+    private static int curBox(EmulatorHost host, AaaaCalls.Layout at) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            byte[] b = host.readBytes(at.curBox(), 1);
+            if (b != null) return b[0] & 0xFF;
+            Thread.sleep(10);
+        }
+        throw new IllegalStateException("WRAM bank 1 never in");
+    }
+
+    /** Script_SpecialBillCall through the map re-entry script queue, as the end of a battle that filled the box. */
+    private static boolean billCall(AaaaCalls.Layout at, Bus bus, int script) {
+        bus.setByte(at.reentry() + 1, 0x24);
+        bus.setByte(at.reentry() + 2, script & 0xFF);
+        bus.setByte(at.reentry() + 3, script >> 8);
+        bus.setByte(at.reentry(), 1);
+        return true;
+    }
+
+    /** Writes each box's count byte (sBoxN: bank 2 for boxes 1-7, bank 3 for 8-14, $450 apart). */
+    private static void boxCounts(EmulatorHost host, IntUnaryOperator count) {
+        host.withBus(bus -> {
+            bus.setByte(0x0000, 0x0A);
+            for (int i = 0; i < 14; i++) {
+                bus.setByte(0x4000, 2 + i / 7);
+                bus.setByte(0xA000 + 0x450 * (i % 7), count.applyAsInt(i));
+            }
+            bus.setByte(0x0000, 0x00);
+            return null;
+        });
+    }
+
     /** Rings script and waits for name on the caller ID and text in the box, then presses A until free again. */
     private static List<byte[]> call(EmulatorHost host, PokecenterDig.Game game, AaaaCalls.Built built, int script,
                                      int tilemap, byte[] name, byte[] text) throws Exception {
+        return call(host, game, built, bus -> AaaaCalls.ring(built, bus, script), tilemap, name, text);
+    }
+
+    private static List<byte[]> call(EmulatorHost host, PokecenterDig.Game game, AaaaCalls.Built built,
+                                     Function<Bus, Boolean> ring, int tilemap, byte[] name, byte[] text)
+            throws Exception {
         assertThat(free(host, game)).as("free before the call").isTrue();
-        host.withBus(bus -> AaaaCalls.ring(built, bus, script));
+        host.withBus(ring);
         List<byte[]> screens = new ArrayList<>();
         boolean sawName = false, sawText = false;
         for (int i = 0; i < 300 && !(sawName && sawText); i++) {

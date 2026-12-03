@@ -79,10 +79,10 @@ class NurseTest {
 
     @ParameterizedTest(allowZeroInvocations = true)
     @MethodSource("roms")
-    void changingBoxAsksShort(Path file) throws Exception {
+    void changingBoxDoesNotAsk(Path file) throws Exception {
         byte[] rom = Files.readAllBytes(file);
         assumeTrue(PokecenterDig.game(rom).isPresent(), "not Gold, Silver or Crystal");
-        assertThat(str(PokecenterDig.patch(rom))).contains(str(PokecenterDig.text("Change box and", 0x4F, "save?", 0x57)))
+        assertThat(str(PokecenterDig.patch(rom))).contains(str(PokecenterDig.text("Changing to", 0x4F, "Box ", 0x50, 0x09)))
                 .doesNotContain(str(PokecenterDig.text("When you change a")));
     }
 
