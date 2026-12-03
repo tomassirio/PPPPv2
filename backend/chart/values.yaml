@@ -19,17 +19,15 @@ resources:
 
 javaOpts: "-XX:MaxRAMPercentage=75"
 
-# The backend gets a Pi to itself (turing-02 idles otherwise): all 4 cores for the Game Boys. Its data is on NFS, so
-# any node works; change or clear ({}) this to move it.
-nodeSelector:
-  kubernetes.io/hostname: turing-02
+# Any node: its data is on NFS. Pin it (kubernetes.io/hostname: turing-02) to give it a Pi to itself.
+nodeSelector: {}
 
 # Console workers (templates/worker.yaml): with enabled, this pod is the brain (web, chat, links) and the Game Boys
 # run on these, one per node, same image (pppp.workers.role=worker). Needs application.workers.secret.
 # ponytail: off until a brain and one worker have been played on (docs/superpowers/plans/2026-12-02-console-workers.md).
 workers:
   enabled: false
-  replicas: 5        # one per node (required anti-affinity): the five Pis
+  replicas: 3        # one per node (required anti-affinity); at most the five Pis
   consolesEach: 6    # Game Boys awake at once per worker (pppp.consoles.max on the workers)
   resources:
     limits:

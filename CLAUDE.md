@@ -478,7 +478,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   CABLE frames relayed by the brain (`ConsoleRouter.peerOf`; the worker sends them before anything queued). A cut
   ends the link session ("CUT"). `NetworkCableTest` (data/'s games, real threads): trades Crystal x Crystal 0/5 ms,
   x Silver and Gold x Silver 2 ms, battles; `CrossWorkerLinkTest`: brain + two workers to the Trade Center.
-  Chart `workers.enabled` (off) adds StatefulSet `ppppv2-backend-worker` (5 replicas, one per node by required
+  Chart `workers.enabled` (off) adds StatefulSet `ppppv2-backend-worker` (3 replicas, on by repo variable PPPP_WORKERS; one per node by required
   anti-affinity, `workers.consolesEach` 6 as their PPPP_CONSOLES_MAX) and makes the backend pod the brain; needs
   `application.workers.secret`. Metric `pppp_workers`.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
