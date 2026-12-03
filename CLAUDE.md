@@ -410,6 +410,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   pppp_events_total also counts WATCH_REACTION, WONDER_TRADE/ARRIVED/POOL, DEX_FIRST, DAY_PLAYED (the dashboard's Community row). Timer pppp_play_session
   (a /ws/screen socket open to close, SLO buckets 1m-4h). The Redis-heavy gauges are built at most once a minute. Scraped by turing-pi-server's Prometheus (job
   `ppppv2-backend-prod`, labels project=ppppv2 ...); Grafana dashboard `services/grafana/dashboards/ppppv2.json` there.
+  With workers the brain's console gauges add up every worker (ConsoleRouter sessions/status); each worker pod is
+  also scraped (job `ppppv2-workers-prod`, project=ppppv2-workers, labels worker + node) and exposes only its own
+  consoles' gauges plus `pppp_consoles_max` (its cap) and the JVM; the brain alone has players, Redis, links, events.
 - Done: configuration. `PpppProperties` (`pppp.*`, every default today's value via `@DefaultValue`): `consoles`
   {inactivity, grace, unwatched}, `link` {challenge-ttl, away-limit, stranded-limit}, `chat` {max-length,
   message-every, wave-every, pray-every, reaction-every, prayer-max-length, prayers-kept, prayers-for}, `weekly` {zone,

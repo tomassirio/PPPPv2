@@ -66,6 +66,9 @@ public class GameMetrics implements MeterBinder {
     /** pppp.days.zone (active players by day) and pppp.retention.bloodstains (the stains gauge). */
     private final ZoneId dayZone;
     private final Duration stainsFor;
+    /** A worker exposes only its own consoles' gauges (Prometheus job ppppv2-workers-prod); the brain has the rest. */
+    private final boolean worker;
+    private final int max;
 
     public GameMetrics(ConsoleRouter consoles, LinkService link, EventPublisher events, ScreenWebSocketHandler screens,
                        AudioWebSocketHandler audio, WatchWebSocketHandler watch, ProgressRepository progress,
@@ -75,6 +78,8 @@ public class GameMetrics implements MeterBinder {
                        WonderRepository wonder, PlayerRepository players,
                        PpppProperties props) {
         this.dayZone = props.days().zone();
+        this.worker = props.workers().role() == PpppProperties.Role.WORKER;
+        this.max = props.consoles().max();
         this.stainsFor = props.retention().bloodstains();
         this.stains = stains;
         this.dex = dex;
@@ -118,6 +123,8 @@ public class GameMetrics implements MeterBinder {
         gauge(r, "pppp_emulator_cpu_cores", "CPU the emulator threads used over their last second, in cores", m -> timing(EmulatorHost.Timing::emulateCpuMs));
         gauge(r, "pppp_emulator_listeners_cores", "Wall time spent handing frames and sound to sockets, in cores", m -> timing(EmulatorHost.Timing::listenersMs));
         gauge(r, "pppp_emulator_hooks_cores", "Wall time in per-frame game hooks, in cores", m -> timing(EmulatorHost.Timing::hooksMs));
+        gauge(r, "pppp_consoles_max", "Game Boys allowed awake at once here (pppp.consoles.max; 0 = no cap)", m -> max);
+        if (worker) return; // the rest is the brain's: players, Redis, links, events
 
         gauge(r, "pppp_players_online", "Players with a tab open", m -> events.viewers().size());
         gauge(r, "pppp_scoreboard_players", "Players on the scoreboard", m -> progress.ranking().size());
@@ -304,7 +311,7 @@ public class GameMetrics implements MeterBinder {
     /** One counter per counted live event: pppp_events_total{type, detail, kind} (detail: chat kind or link status; kind: TRADE/BATTLE). */
     @EventListener
     public void count(LiveEvent e) {
-        if (registry == null || !COUNTED.contains(e.type())) return;
+        if (registry == null || worker || !COUNTED.contains(e.type())) return;
         String detail = switch (e.payload()) {
             case ChatMessage m -> m.kind();
             case LinkState.SessionEvent s -> s.status();
