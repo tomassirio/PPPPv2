@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.36',
+		date: '2026-12-03',
+		items: [
+			'In the Trade Center and the Colosseum your partner is now their live ghost, moving as they move, instead of a still figure on the other chair.',
+			'Your own chair in those rooms is marked with gold corners until you sit on it.'
+		]
+	},
+	{
 		version: '2.2.35',
 		date: '2026-12-03',
 		items: [

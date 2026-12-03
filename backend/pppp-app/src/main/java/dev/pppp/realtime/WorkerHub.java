@@ -8,6 +8,7 @@ import dev.pppp.model.GameSummary;
 import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.ProgressTracker;
 import org.springframework.context.event.EventListener;
+import dev.pppp.service.LinkService;
 import dev.pppp.service.worker.ConsoleRouter;
 import dev.pppp.service.worker.Wire;
 import java.io.IOException;
@@ -69,7 +70,7 @@ public class WorkerHub extends AbstractWebSocketHandler {
     private final List<BiConsumer<String, Wire.Binary>> binaries = new CopyOnWriteArrayList<>();
 
     WorkerHub(ConsoleRouter router, Ghosts ghosts, ProgressTracker tracker, ApplicationEventPublisher events, ObjectMapper json,
-              PpppProperties props) {
+              PpppProperties props, LinkService links) {
         this.router = router;
         this.tracker = tracker;
         this.ghosts = ghosts;
@@ -81,6 +82,7 @@ public class WorkerHub extends AbstractWebSocketHandler {
         if (props.workers().role() == PpppProperties.Role.BRAIN) {
             router.transport(this::send);
             tracker.awake(router::awake);
+            ghosts.peers(links::partner); // the brain has no consoles: who is linked comes from the sessions
         }
     }
 

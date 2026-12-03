@@ -127,7 +127,13 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   menu's "Save?" (Yes/No) and "Saving..."; "<PLAYER> saved the game." stays; saving over their own file skips "There is already a save file. Is it OK to overwrite?" (`ownSaveAsk`: AskOverwriteSaveFile's .yoursavefile becomes jr .ok; another player's file still asks).
   Pictures: sameboy_jni.c copies the frame at vblank (`frame`) and hands out only that; linked consoles run past their
   vblank while the peer catches up and draw every frame (half-drawn frames showed as torn or doubled screens).
-  The friend in TradeCenter/Colosseum walks as the peer's chosen sprite and colour: `PlayerConsoles.link` patches both friend
+  The friend object in TradeCenter/Colosseum is invisible (`PokecenterDig.invisibleFriend`, a frame hook setting
+  INVISIBLE_F on every object struct but the player's while in a link room; it still blocks its chair): the partner shows
+  as their live ghost (`Ghosts.peers` = `linkedWith` / on the brain `LinkService.partner`; a link room shows only the
+  partner's ghost, no radar, notes or stains); on the frame it spawns, its sprites are also taken out of the shadow OAM
+  (the page in rDMA), and the hook switches SVBK to bank 1 for a look when another bank is in, so it never shows. Your own
+  chair (`Ghosts.seat`: the kept friend's map object index, 1 = (3,4), 2 = (6,4), says the other is yours) gets gold
+  corner brackets (`Ghosts.bracket`, 18x18 round the chair) drawn into the frame while you are not on it. Its sprite bytes are still patched: `PlayerConsoles.link` patches both friend
   objects' sprite and palette bytes in each running ROM (`PlayerSprites.cableFriend`, `EmulatorHost.patchRom`); unlink puts Chris back.
   A linked player's console keeps running when they leave /play (ScreenWebSocketHandler). `PokecenterDigTest` runs
   the real ROMs and parked states in `data/` (skipped without them).

@@ -5,6 +5,7 @@ import dev.pppp.service.PlayerConsoles;
 import dev.pppp.emulator.Bus;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -754,6 +755,70 @@ public class PokecenterDig {
                 if (u8(bus, at.mapGroup) != pc2f[0] || u8(bus, at.mapGroup + 1) != pc2f[1]) return;
                 bus.setByte(timeout + 1, 2);
                 extensions++;
+            }
+        };
+    }
+
+    /**
+     * A frame hook: in the Trade Center and the Colosseum the friend object (the partner as the game draws them, on
+     * the other chair) is made invisible (OBJECT_FLAGS1 bit INVISIBLE_F, constants/map_object_constants.asm) but still
+     * stands there, so the chair stays taken; the partner's live ghost (Ghosts) is drawn on it instead. Object structs
+     * from wPlayerStruct (pokecrystal11.sym D4D6, pokegold D1FD), OBJECT_LENGTH $28, NUM_OBJECT_STRUCTS 13.
+     */
+    public static Consumer<Bus> invisibleFriend() {
+        return new Consumer<>() {
+            Boolean crystal;
+            int[][] rooms;
+
+            @Override
+            public void accept(Bus bus) {
+                if (crystal == null) {
+                    crystal = crystal(bus);
+                    if (crystal == null) {
+                        crystal = Boolean.FALSE;
+                        rooms = new int[0][];
+                        return;
+                    }
+                    String[][] ids = PokemonGen2.mapConstants(crystal);
+                    var found = new ArrayList<int[]>();
+                    for (int g = 1; g < ids.length; g++) {
+                        for (int n = 1; n < ids[g].length; n++) {
+                            if ("TRADE_CENTER".equals(ids[g][n]) || "COLOSSEUM".equals(ids[g][n])) found.add(new int[] {g, n});
+                        }
+                    }
+                    rooms = found.toArray(new int[0][]);
+                }
+                if (rooms.length == 0) return;
+                // The structs are in WRAM bank 1; Crystal often has another bank in between frames: look there anyway.
+                int bank = bus.wramBank();
+                if (bank != 1) bus.setByte(0xFF70, 1); // SVBK
+                try {
+                    hide(bus);
+                } finally {
+                    if (bank != 1) bus.setByte(0xFF70, bank);
+                }
+            }
+
+            private void hide(Bus bus) {
+                Layout at = crystal ? CRYSTAL : GOLD_SILVER;
+                int group = u8(bus, at.mapGroup), number = u8(bus, at.mapGroup + 1);
+                boolean inRoom = false;
+                for (int[] r : rooms) inRoom |= r[0] == group && r[1] == number;
+                if (!inRoom) return;
+                int structs = crystal ? 0xD4D6 : 0xD1FD;
+                for (int i = 1; i < 13; i++) {
+                    int o = structs + i * 0x28;
+                    if (u8(bus, o) == 0 || (u8(bus, o + 4) & 1) != 0) continue;
+                    bus.setByte(o + 4, u8(bus, o + 4) | 1);
+                    // The frame that spawned it already put it in the shadow OAM, which the next VBlank copies from
+                    // the page in rDMA: take its sprites (OBJECT_SPRITE_TILE at 2, a walking sprite's 12 tiles) out.
+                    int tile = u8(bus, o + 2), oam = u8(bus, 0xFF46) << 8;
+                    if (oam < 0xC000 || oam > 0xDF00) continue;
+                    for (int s = 0; s < 40; s++) {
+                        int t = u8(bus, oam + 4 * s + 2);
+                        if (t >= tile && t < tile + 12) bus.setByte(oam + 4 * s, 0); // Y 0: off screen
+                    }
+                }
             }
         };
     }

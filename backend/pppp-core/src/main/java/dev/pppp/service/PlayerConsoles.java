@@ -117,6 +117,7 @@ public class PlayerConsoles {
         this.cartridges = cartridges;
         this.files = files;
         this.ghosts = ghosts;
+        ghosts.peers(this::linkedWith); // a link room shows only the partner's ghost
     }
 
     /** The player's cartridge id, or null before they picked. */
@@ -873,6 +874,7 @@ public class PlayerConsoles {
             host.afterFrame(AaaaCalls.battles(outcome -> battleListeners.forEach(l -> l.accept(userId, outcome))));
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
+        host.afterFrame(PokecenterDig.invisibleFriend()); // the partner's live ghost (Ghosts) stands in its place
         // Crystal's "Apache Helicopter": a boy to the game, walking as the Sailor (rebuilt off the emulator's thread).
         if (helicopter) host.afterFrame(Intro.helicopter(() -> Thread.ofVirtual().start(() -> {
             try {
