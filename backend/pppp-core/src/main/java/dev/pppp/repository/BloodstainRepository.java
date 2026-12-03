@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Bloodstains in the Redis hash "pibs:bloodstains" (id -> Bloodstain as JSON), and every blackout of the last 40 days
- * in the sorted set "pibs:blackouts" (the stain's JSON, scored by its time): stains go after 48 h, the weekly report
+ * in the sorted set "pibs:blackouts" (the stain's JSON, scored by its time): stains go after pppp.retention.bloodstains, the weekly report
  * counts a week.
  */
 @Repository

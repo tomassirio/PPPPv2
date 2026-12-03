@@ -172,10 +172,11 @@ application:
     aaaa: true
     shortTexts: true
   retention:
-    bloodstains: 48h
-    bloodstainsPerPlayer: 5
+    bloodstains: 90d
+    bloodstainsPerPlayer: 50
     blackouts: 40d        # the weekly report's blackout log
-    notesPerPlayer: 10
+    notes: 90d
+    notesPerPlayer: 50
     printouts: 20
     replay: 5s            # the clip kept for a bloodstain
     linkHistory: 200

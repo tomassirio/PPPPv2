@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.33',
+		date: '2026-12-03',
+		items: ['Notes on the ground and bloodstains now stay for 90 days (and up to 50 of each per Pib), so leaving a new note no longer wipes your older ones. The ones that went missing are back.']
+	},
+	{
 		version: '2.2.31',
 		date: '2026-12-03',
 		items: [

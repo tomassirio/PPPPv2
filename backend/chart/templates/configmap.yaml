@@ -149,6 +149,7 @@ data:
         bloodstains: {{ .Values.application.retention.bloodstains | quote }}
         bloodstains-per-player: {{ .Values.application.retention.bloodstainsPerPlayer }}
         blackouts: {{ .Values.application.retention.blackouts | quote }}
+        notes: {{ .Values.application.retention.notes | quote }}
         notes-per-player: {{ .Values.application.retention.notesPerPlayer }}
         printouts: {{ .Values.application.retention.printouts }}
         replay: {{ .Values.application.retention.replay | quote }}

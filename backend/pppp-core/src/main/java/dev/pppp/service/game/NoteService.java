@@ -7,6 +7,7 @@ import dev.pppp.model.Note;
 import dev.pppp.repository.NoteRepository;
 import dev.pppp.service.CartridgeService;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Service;
  * move as the ROM names them, or one of THINGS), so they need no moderation. A player leaves one where they stand, free in the
  * overworld (Ghosts.where); they show on every Gold, Silver and Crystal screen that has the tile in view (visible,
  * sent with the screen's name tags) and read out to whoever stands on it, who can rate it Good. A player keeps their
- * pppp.retention.notes-per-player newest, one per tile. All notes stay in memory (a few hundred at most); Redis keeps them.
+ * pppp.retention.notes-per-player newest, one per tile; a note goes after pppp.retention.notes. All notes stay in memory (a few hundred at most); Redis keeps them.
  */
 @Service
 public class NoteService {
@@ -36,6 +37,7 @@ public class NoteService {
             "patience", "running away", "grinding", "fishing", "a trade", "a link battle", "Mt. Silver", "AAAA",
             "friendship", "despair", "victory", "good luck");
     final int perPlayer;
+    private final Duration keep;
     private final PpppProperties.Features features;
     private static final int STEP = 16, SCREEN_W = 160, SCREEN_H = 144;
 
@@ -55,6 +57,7 @@ public class NoteService {
 
     public NoteService(NoteRepository repo, Ghosts ghosts, CartridgeService cartridges, PpppProperties props) {
         this.perPlayer = props.retention().notesPerPlayer();
+        this.keep = props.retention().notes();
         this.features = props.flags();
         this.repo = repo;
         this.ghosts = ghosts;
@@ -142,8 +145,13 @@ public class NoteService {
         Ghosts.Where w = ghosts.where(userId);
         if (w == null) return List.of();
         load();
+        long since = System.currentTimeMillis() - keep.toMillis();
         List<Shown> out = new ArrayList<>();
         for (Note n : notes) {
+            if (n.at() < since) {
+                remove(n.id());
+                continue;
+            }
             if (!n.map().equals(w.map())) continue;
             int sx = Ghosts.SCREEN_X + n.x() * STEP - w.x(), sy = Ghosts.SCREEN_Y + n.y() * STEP - w.y();
             if (sx <= -STEP || sx >= SCREEN_W || sy <= -STEP || sy >= SCREEN_H) continue;

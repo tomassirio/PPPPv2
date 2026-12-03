@@ -51,7 +51,7 @@ class PpppPropertiesTest {
         var source = new MapConfigurationPropertySource(Map.of("pppp.retention.bloodstains", "12h", "pppp.days.zone", "America/New_York"));
         var p = new Binder(source).bindOrCreate("pppp", PpppProperties.class);
         assertThat(p.retention().bloodstains()).isEqualTo(Duration.ofHours(12));
-        assertThat(p.retention().bloodstainsPerPlayer()).isEqualTo(5);
+        assertThat(p.retention().bloodstainsPerPlayer()).isEqualTo(50);
         assertThat(p.days().zone()).isEqualTo(ZoneId.of("America/New_York"));
     }
 
