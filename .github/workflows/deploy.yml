@@ -229,6 +229,9 @@ jobs:
       - name: Deploy backend and frontend
         env:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          PPPP_WORKERS_SECRET: ${{ secrets.PPPP_WORKERS_SECRET }}
+          # Repo variable PPPP_WORKERS=true runs the Game Boys on one worker per node (the backend pod becomes the brain).
+          PPPP_WORKERS: ${{ vars.PPPP_WORKERS || 'false' }}
           PPPP_ADMINS: ${{ vars.PPPP_ADMINS }}
           OWNER: ${{ github.repository_owner }}
         run: |
@@ -248,6 +251,8 @@ jobs:
             --set-string application.admins="$ADMINS" \
             --set-string application.google.clientId="${{ vars.GOOGLE_CLIENT_ID }}" \
             --set-string application.google.clientSecret="$GOOGLE_CLIENT_SECRET" \
+            --set-string application.workers.secret="$PPPP_WORKERS_SECRET" \
+            --set workers.enabled="$PPPP_WORKERS" \
             --wait --timeout 5m > backend.log 2>&1 &
           backend=$!
           helm upgrade --install ppppv2-frontend ./frontend/chart \
