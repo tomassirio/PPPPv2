@@ -253,7 +253,7 @@ jobs:
             --set-string application.google.clientSecret="$GOOGLE_CLIENT_SECRET" \
             --set-string application.workers.secret="$PPPP_WORKERS_SECRET" \
             --set workers.enabled="$PPPP_WORKERS" \
-            --wait --timeout 5m > backend.log 2>&1 &
+            --wait --timeout 15m > backend.log 2>&1 &  # the workers start one after another, ~1.5 min each
           backend=$!
           helm upgrade --install ppppv2-frontend ./frontend/chart \
             --namespace "$NAMESPACE" \
@@ -268,9 +268,19 @@ jobs:
           echo "::group::frontend"; cat frontend.log; echo "::endgroup::"
           exit $failed
 
+      # Where each worker runs and whether it reached the brain ("Worker ... connected").
+      - name: Workers
+        if: ${{ vars.PPPP_WORKERS == 'true' }}
+        run: |
+          kubectl rollout status statefulset/ppppv2-backend-worker -n "$NAMESPACE" --timeout 15m
+          kubectl get pods -l app=ppppv2-backend-worker -n "$NAMESPACE" -o wide
+          kubectl logs ppppv2-backend-0 -n "$NAMESPACE" --since=20m | grep "WorkerHub" || true
+
       - name: Show state on failure
         if: failure()
         run: |
           kubectl get pods,svc,pvc -n "$NAMESPACE" || true
           kubectl logs -l app=ppppv2-backend -n "$NAMESPACE" --tail=100 || true
+          kubectl get events -n "$NAMESPACE" --field-selector type=Warning --sort-by=.lastTimestamp | tail -20 || true
+          kubectl logs -l app=ppppv2-backend-worker -n "$NAMESPACE" --tail=50 --prefix || true
           kubectl logs -l app=ppppv2-frontend -n "$NAMESPACE" --tail=50 || true
