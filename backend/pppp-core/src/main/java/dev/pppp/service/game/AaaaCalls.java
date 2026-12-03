@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +21,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.IntSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -92,27 +95,33 @@ public class AaaaCalls {
      * Per game: PhoneContacts, GetCallerName.NotTrainer's {@code ld hl} (+4), NonTrainerCallerNames and its length,
      * Script_ReceivePhoneCall (all bank $24); WRAM wCurCaller, wCallerContact, wMapReentryScriptQueueFlag, wBattleMode
      * (wOtherTrainerClass +2, wBattleType +3), wLinkMode, wBattleResult, wInBattleTowerBattle (Crystal only); script
-     * opcodes pause and end (the others are the same in both: macros/scripts/events.asm).
+     * opcodes pause and end (the others are the same in both: macros/scripts/events.asm). For Dr. Egg's box-full call:
+     * Script_SpecialBillCall.LoadBillScript (bank $24, its {@code ld e, PHONE_BILL}), wCurBox, wScriptVar,
+     * wGameLogicPaused, OpenSRAM, CloseSRAM (bank 0), SaveGameData, AskOverwriteSaveFile, SaveBox, LoadBox (bank 5).
      */
     record Layout(boolean crystal, int contacts, int namesLd, int names, int nameCount, int receiveCall, int curCaller,
                   int callerContact, int reentry, int battleMode, int linkMode, int battleResult, int towerBattle,
-                  int pause, int end) {}
+                  int pause, int end, int loadBill, int curBox, int scriptVar, int paused, int openSram, int closeSram,
+                  int saveGameData, int askOverwrite, int saveBox, int loadBox) {}
 
     static final Layout CRYSTAL = new Layout(true, 0x445F, 0x43C9, 0x43D6, 6, 0x4241, 0xDBF9, 0xD03F, 0xD45C,
-            0xD22D, 0xC2DC, 0xD0EE, 0xCFC0, 0x8B, 0x91),
+            0xD22D, 0xC2DC, 0xD0EE, 0xCFC0, 0x8B, 0x91, 0x425C, 0xDB72, 0xC2DD, 0xC2CD, 0x2FCB, 0x2FE1,
+            0x4B85, 0x4B89, 0x4E0C, 0x5021),
             GOLD_SILVER = new Layout(false, 0x443A, 0x43BD, 0x43CD, 5, 0x4249, 0xD943, 0xCF2A, 0xD183,
-                    0xD116, 0xD042, 0xCFE9, -1, 0x8A, 0x90);
+                    0xD116, 0xD042, 0xCFE9, -1, 0x8A, 0x90, 0x4264, 0xD8BC, 0xD173, 0xC1CC, 0x30E1, 0x30F1,
+                    0x4C23, 0x4C27, 0x4DF6, 0x5065);
 
     private static final int PHONE_BANK = 0x24, SCRIPT_BANK = 3, SCRIPTS = 0x7B00, SCRIPTS_END = 0x7F00,
             NAMES = 0x7FC0, NAMES_END = 0x8000, CONTACT = 8, CONTACT_SIZE = 12, SCRIPT2_BANK = 9, ANYTIME = 7,
-            UNKNOWN_NAME = 6, AAAA_NAME = 7, FLAG_1 = 2046, FLAG_2 = 2047;
-    private static final int SJUMP_FAR = 0x04, IFTRUE = 0x09, ADDCELLNUM = 0x28, CHECKEVENT = 0x31, CLEAREVENT = 0x32,
+            UNKNOWN_NAME = 6, AAAA_NAME = 7, EGG_NAME = 8, EGG_CONTACT = 9, PHONE_BILL = 3, SAVE_BANK = 5,
+            FLAG_1 = 2046, FLAG_2 = 2047;
+    private static final int CALLASM = 0x0E, IFEQUAL = 0x06, SJUMP_FAR = 0x04, IFTRUE = 0x09, ADDCELLNUM = 0x28, CHECKEVENT = 0x31, CLEAREVENT = 0x32,
             SETEVENT = 0x33, WRITETEXT = 0x4C, LD_HL = 0x21, TERMINATOR = 0x50;
     /** pret: RED is trainer class $3f; WIN 0, LOSE 1 (wBattleResult, under BATTLERESULT_BITMASK); BATTLETYPE_CANLOSE 1. */
     private static final int RED = 0x3F, WIN = 0, LOSE = 1, CANLOSE = 1, RESULT_MASK = 0x3F;
 
     /** Where things went in bank 3: each call's caller script, the ring script, the three callee scripts. */
-    record Built(Layout at, byte[] rom, Map<String, Integer> callers, int ring, Map<Stage, Integer> callees) {}
+    record Built(Layout at, byte[] rom, Map<String, Integer> callers, int ring, Map<Stage, Integer> callees, int boxFull) {}
 
     private final PlayerConsoles consoles;
     private final PlayerRepository players;
@@ -261,19 +270,25 @@ public class AaaaCalls {
         Layout at = crystal ? CRYSTAL : GOLD_SILVER;
         int contact = offset(PHONE_BANK, at.contacts()) + CONTACT * CONTACT_SIZE, ld = offset(PHONE_BANK, at.namesLd());
         int[] unused = {0, 0, 0xFF, 0xFF, 0}; // TRAINER_NONE, PHONE_00, N_A, no callee time
-        for (int i = 0; i < unused.length; i++) if ((rom[contact + i] & 0xFF) != unused[i]) return null;
+        for (int i = 0; i < unused.length; i++) {
+            if ((rom[contact + i] & 0xFF) != unused[i] || (rom[contact + CONTACT_SIZE + i] & 0xFF) != unused[i]) return null;
+        }
+        int loadBill = offset(PHONE_BANK, at.loadBill()), saveGameData = offset(SAVE_BANK, at.saveGameData());
+        if ((rom[loadBill] & 0xFF) != 0x1E || rom[loadBill + 1] != PHONE_BILL || (rom[loadBill + 2] & 0xFF) != 0xC3
+                || (rom[saveGameData] & 0xFF) != 0xCD || (rom[saveGameData + 3] & 0xFF) != 0xC9) return null;
         if ((rom[ld] & 0xFF) != LD_HL || u16(rom, ld + 1) != at.names()) return null;
         if (!zero(rom, offset(SCRIPT_BANK, SCRIPTS), offset(SCRIPT_BANK, SCRIPTS_END))
                 || !zero(rom, offset(PHONE_BANK, NAMES), offset(PHONE_BANK, NAMES_END))) return null;
         byte[] out = rom.clone();
 
-        // Names: the game's, padded with "----------" (index 0) up to 6, then ??? and AAAA.
-        int table = offset(PHONE_BANK, NAMES), strings = NAMES + 2 * (AAAA_NAME + 1);
+        // Names: the game's, padded with "----------" (index 0) up to 6, then ???, AAAA and Dr. Egg.
+        int table = offset(PHONE_BANK, NAMES), strings = NAMES + 2 * (EGG_NAME + 1);
         for (int i = 0; i < UNKNOWN_NAME; i++) put16(out, table + 2 * i, u16(rom, offset(PHONE_BANK, at.names()) + 2 * (i < at.nameCount() ? i : 0)));
         String colon = crystal ? ":" : "";
-        for (String name : new String[] {"???" + colon, RomText.word(aaaa.name(), 7, "AAAA") + colon}) {
-            byte[] s = name(name);
-            put16(out, table + 2 * (name.startsWith("?") ? UNKNOWN_NAME : AAAA_NAME), strings);
+        String[] ours = {"???" + colon, RomText.word(aaaa.name(), 7, "AAAA") + colon, "DR.EGG" + colon};
+        for (int i = 0; i < ours.length; i++) {
+            byte[] s = name(ours[i]);
+            put16(out, table + 2 * (UNKNOWN_NAME + i), strings);
             System.arraycopy(s, 0, out, offset(PHONE_BANK, strings), s.length);
             strings += s.length;
         }
@@ -319,8 +334,84 @@ public class AaaaCalls {
         int lost = texts.get("lost"), beaten = texts.get("beaten");
         int laughing = asm.put(WRITETEXT, lost & 0xFF, lost >> 8, at.end());
         int thanks = asm.put(WRITETEXT, beaten & 0xFF, beaten >> 8, at.end());
+        int boxFull = boxFull(asm::put, () -> asm.pc, at);
+        // Contact 9 is Dr. Egg (name 8, never on the Pokégear) calling with it; the box-full call loads him, not Bill.
+        int egg = contact + CONTACT_SIZE;
+        out[egg + 1] = EGG_NAME;
+        out[egg + 9] = SCRIPT_BANK;
+        put16(out, egg + 10, boxFull);
+        out[loadBill + 1] = EGG_CONTACT;
         if (asm.pc > SCRIPTS_END) throw new IllegalStateException("AAAA's calls outgrew bank 3's free space");
-        return new Built(at, out, callers, ring, Map.of(Stage.UNKNOWN, unknown, Stage.REVEALED, laughing, Stage.BEATEN, thanks));
+        return new Built(at, out, callers, ring, Map.of(Stage.UNKNOWN, unknown, Stage.REVEALED, laughing, Stage.BEATEN, thanks),
+                boxFull);
+    }
+
+    /** Dr. Egg's words: the box he changed to (wScriptVar, 1-based), every box full, the save refused. */
+    static final Object[] CHANGED = {"Your box is full,", LINE, "I changed it to", CONT, "Box "},
+            ALL_FULL = {"Chimwenwencha", LINE, "tenes todas las", CONT, "cajas chenas"},
+            REFUSED = {"Your box is full,", LINE, "but I could not", CONT, "save the game."};
+
+    /**
+     * Dr. Egg's box-full call, in place of Bill's (Script_reloadmapafterbattle rings Script_SpecialBillCall when a wild
+     * catch filled the box: BATTLERESULT_BOX_FULL). Its caller script (bank 3) runs {@code callasm} of the routine below,
+     * then says which box he changed to, or that every box is full, or that the save was refused. The routine (bank 3,
+     * GB code) finds the next box after wCurBox with room (count byte of sBoxN: bank 2 $a000 + $450 per box for 1-7, bank 3
+     * for 8-14; wrapping from 14 to 1; the current box is the one full), then does what ChangeBoxSaveGame does after its
+     * Yes/No, silently: AskOverwriteSaveFile (asks only over another player's file), SaveBox, wCurBox, LoadBox,
+     * SaveGameData (bank 5, by FarCall). wScriptVar: the new box 1-14, 0 none with room, $FF refused. Returns the script.
+     */
+    static int boxFull(Function<int[], Integer> put, IntSupplier pc, Layout at) {
+        int changed = put.apply(bytes(concat(PokecenterDig.text(CHANGED), new byte[] {0x50, 0x09, (byte) at.scriptVar(),
+                (byte) (at.scriptVar() >> 8), 0x12, 0x00, (byte) 0xE8, (byte) 0x57}))); // text_decimal, "." done
+        int full = put.apply(bytes(PokecenterDig.text(text(ALL_FULL))));
+        int refused = put.apply(bytes(PokecenterDig.text(text(REFUSED))));
+        int cb = at.curBox(), sv = at.scriptVar(), pz = at.paused();
+        int code = put.apply(new int[] {
+                0xFA, cb & 0xFF, cb >> 8,     //      ld a, [wCurBox]
+                0x47, 0x4F,                   //      ld b, a; ld c, a
+                0x0C, 0x79, 0xFE, 14,         // next: inc c; ld a, c; cp NUM_BOXES
+                0x38, 0x02, 0xAF, 0x4F,       //      jr c, .in; xor a; ld c, a
+                0xB8, 0x28, 0x55,             // in:  cp b; jr z, .none (back at the full one)
+                0xC5,                         //      push bc
+                0x21, 0x00, 0xA0,             //      ld hl, sBox1
+                0x11, 0x50, 0x04,             //      ld de, $450
+                0x06, 0x02, 0xFE, 0x07,       //      ld b, BANK(sBox1); cp 7
+                0x38, 0x03, 0xD6, 0x07, 0x04, //      jr c, .mul; sub 7; inc b (sBox8 on in bank 3)
+                0xA7, 0x28, 0x04,             // mul: and a; jr z, .read
+                0x19, 0x3D, 0x18, 0xF9,       //      add hl, de; dec a; jr .mul
+                0x78, 0xCD, at.openSram() & 0xFF, at.openSram() >> 8, // read: ld a, b; call OpenSRAM
+                0x7E, 0xCD, at.closeSram() & 0xFF, at.closeSram() >> 8, // ld a, [hl] (the count); call CloseSRAM (keeps af)
+                0xC1, 0xFE, 20, 0x30, 0xD1,   //      pop bc; cp MONS_PER_BOX; jr nc, .next
+                0xC5, 0x3E, SAVE_BANK, 0x21, at.askOverwrite() & 0xFF, at.askOverwrite() >> 8, 0xCF, // farcall AskOverwriteSaveFile
+                0xC1, 0x38, 0x2A,             //      pop bc; jr c, .refused (FarCall keeps f and bc)
+                0x3E, 0x01, 0xEA, pz & 0xFF, pz >> 8, // ld [wGameLogicPaused], TRUE
+                0xC5, 0x3E, SAVE_BANK, 0x21, at.saveBox() & 0xFF, at.saveBox() >> 8, 0xCF, // farcall SaveBox
+                0xC1, 0x79, 0xEA, cb & 0xFF, cb >> 8, // pop bc; ld [wCurBox], c
+                0x3E, SAVE_BANK, 0x21, at.loadBox() & 0xFF, at.loadBox() >> 8, 0xCF, // farcall LoadBox
+                0x3E, SAVE_BANK, 0x21, at.saveGameData() & 0xFF, at.saveGameData() >> 8, 0xCF, // farcall SaveGameData
+                0xAF, 0xEA, pz & 0xFF, pz >> 8, // ld [wGameLogicPaused], FALSE
+                0xFA, cb & 0xFF, cb >> 8, 0x3C, // ld a, [wCurBox]; inc a
+                0x18, 0x05,                   //      jr .store
+                0xAF, 0x18, 0x02,             // none: xor a; jr .store
+                0x3E, 0xFF,                   // refused: ld a, $FF
+                0xEA, sv & 0xFF, sv >> 8, 0xC9}); // store: ld [wScriptVar], a; ret
+        int script = pc.getAsInt(), none = script + 16, no = none + 4;
+        put.apply(new int[] {CALLASM, SCRIPT_BANK, code & 0xFF, code >> 8, IFEQUAL, 0, none & 0xFF, none >> 8,
+                IFEQUAL, 0xFF, no & 0xFF, no >> 8, WRITETEXT, changed & 0xFF, changed >> 8, at.end(),
+                WRITETEXT, full & 0xFF, full >> 8, at.end(), WRITETEXT, refused & 0xFF, refused >> 8, at.end()});
+        return script;
+    }
+
+    private static int[] bytes(byte[] b) {
+        int[] out = new int[b.length];
+        for (int i = 0; i < b.length; i++) out[i] = b[i] & 0xFF;
+        return out;
+    }
+
+    private static byte[] concat(byte[] a, byte[] b) {
+        byte[] out = Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
     }
 
     /**

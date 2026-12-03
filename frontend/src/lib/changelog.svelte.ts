@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.31',
+		date: '2026-12-03',
+		items: [
+			'Changing boxes in the PC is quick: pick a box and it says "Changing to Box n…" and saves on its own, no questions.',
+			'Box full after a catch? Dr. Egg calls instead of Bill, switches you to the next box with room and saves for you. If every box is full, he lets you know.'
+		]
+	},
+	{
 		version: '2.2.26',
 		date: '2026-12-02',
 		items: ["Other Pibs' profiles show their party's stars, stats, friendship and moves too, even if they haven't played since: read from their last save.", 'Legendaries stand out: Mewtwo, Lugia and Ho-Oh are the new S+ tier (Titan), with a dark violet frame and a gold flare going round it. The legendary birds and beasts (Articuno, Zapdos, Moltres, Raikou, Entei, Suicune) are S, in the red-gold frame, and count more towards your Trainer Score than before.']

@@ -117,7 +117,11 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   healed" line, then her goodbye (`NurseTest` on data/'s ROMs). Short field moves (`PokecenterDig.shortFieldMoves`): "Surf?", "Cut?",
   "Strength?", "Whirlpool?", "Headbutt?", "Rock Smash?", "Waterfall?" (Yes/No kept); the "<MON> used X!" lines and
   "can move boulders" say nothing (text_ram -> text_end), Surf's/Waterfall's waitbutton jumped past. Bill's PC:
-  "Change box and save?" (`shortBoxChange`). Short save (`PokecenterDig.shortSave`): the Start
+  changing box asks nothing (`shortBoxChange`: "Changing to Box n…" via text_decimal wMenuSelection, YesNoBox -> `and a`,
+  the save silent: SaveGameData in place of the save texts). Box full after a wild catch: Dr. Egg calls instead of Bill
+  (`AaaaCalls.boxFull`, with the AAAA flag: Script_SpecialBillCall loads contact 9, "DR.EGG", whose caller script runs GB
+  code in bank 3 that picks the next box with room, wrapping 14 -> 1, then AskOverwriteSaveFile, SaveBox, LoadBox,
+  SaveGameData; every box full: "Chimwenwencha tenes todas las cajas chenas"; `drEggChangesAFullBox` on data/'s games). Short save (`PokecenterDig.shortSave`): the Start
   menu's "Save?" (Yes/No) and "Saving..."; "<PLAYER> saved the game." stays; saving over their own file skips "There is already a save file. Is it OK to overwrite?" (`ownSaveAsk`: AskOverwriteSaveFile's .yoursavefile becomes jr .ok; another player's file still asks).
   Pictures: sameboy_jni.c copies the frame at vblank (`frame`) and hands out only that; linked consoles run past their
   vblank while the peer catches up and draw every frame (half-drawn frames showed as torn or doubled screens).
