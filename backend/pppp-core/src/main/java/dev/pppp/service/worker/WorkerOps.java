@@ -122,6 +122,9 @@ public class WorkerOps {
             case "close" -> {
                 return consoles.close(user);
             }
+            case "snapshot" -> {
+                return consoles.snapshot(user);
+            }
             case "hold" -> consoles.hold(user, Button.valueOf((String) a.get("button")), (Boolean) a.get("down"));
             case "press" -> consoles.press(user, (String) a.get("command"), number(a, "repeat").intValue());
             case "pin" -> consoles.pin(user, (Boolean) a.get("on"));

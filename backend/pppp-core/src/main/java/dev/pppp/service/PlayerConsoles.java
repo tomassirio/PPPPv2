@@ -213,6 +213,29 @@ public class PlayerConsoles {
         }
     }
 
+    /**
+     * One snapshot now (the admin's "Save now"): an awake console is flushed and parked first; a paused one already is.
+     * False when none is in memory or its state could not be parked; IllegalStateException while linked (its lockstep
+     * peer would wait out the park).
+     */
+    public boolean snapshot(String userId) {
+        if (linkedWith(userId) != null) throw new IllegalStateException("Not while linked");
+        boolean[] done = {false};
+        consoles.computeIfPresent(userId, (k, c) -> {
+            boolean parked = c.host().status().paused();
+            if (!parked) {
+                c.host().flushBattery();
+                parked = park(k, c);
+            }
+            if (parked) {
+                files.keepHistory(k, c.cartridgeId(), history);
+                done[0] = true;
+            }
+            return c;
+        });
+        return done[0];
+    }
+
     /** Untouched for too long (or closed): tell the listeners, pull their link cable, then pause and park the state. */
     public void idle(String userId) {
         left(userId);

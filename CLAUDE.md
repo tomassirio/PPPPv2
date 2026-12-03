@@ -29,7 +29,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   with 4410. The next open boots from the parked state. Admin: People's Manage opens `/admin/players/{id}`: their
   Game Boy (`GET /api/v1/admin/sessions/{userId}`: RUNNING / IDLE / PAUSED-not-saved / CLOSED, last action, pause or
   shutdown time, .sav and .state info; `POST /{userId}/close`; `GET /{userId}/save` downloads the .sav), its screen live
-  while it runs (admins may watch any running console on /ws/watch/{id}) or powered off, stats, Reset run. Laid out as a
+  while it runs (admins may watch any running console on /ws/watch/{id}) or powered off, stats, Reset run. Opened from /admin/watch (`?from=watch`) its breadcrumb leads back there. Overview shows the party as the profile's cards
+  (`PartyCards`, shared with /pib). Laid out as a
   control room: one bar with who they are and every action (Profile, Gift in a dialog, Download save, Close Game Boy,
   Reset under ⋯); the screen on the left (sticky); God message on the right above a card with tabs Overview (stats,
   party), Recent, Link cable, Game Boy (save and resume point).
@@ -39,7 +40,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (the state predates the game's last save; resuming it would flush the older save over the newer). `PlayerConsoles.snapshot`
   (every 5 min) flushes and parks each awake, unlinked console and copies both files to `saves/{user}/history/`
   (`CartridgeRepository.keepHistory`, `{id}-{UTC yyyyMMdd-HHmmss.SSS}.sav/.state`, newest 36 = 3 h). Admin player page, Game Boy tab: "Save history" lists them (`GET /api/v1/admin/sessions/{id}/history`
-  {stamp, at}); Restore (`POST .../history/{stamp}/restore`, `PlayerSessionsService.restore`) closes the console, copies
+  {stamp, at}); Save now (`POST .../snapshot`, `PlayerConsoles.snapshot(user)`:
+  flush + park + a history copy; 404 when not in memory, 409 while linked); Restore (`POST .../history/{stamp}/restore`, `PlayerSessionsService.restore`) closes the console, copies
   the current files into the history (undo), then puts that copy back (no .state in it: theirs is removed).
 - Done: god messages. `POST /api/v1/admin/players/{userId}/god-message` {text} (1-200 chars; 409 when they have no
   tab open; not stored; admin chat logs it) sends `GOD_MESSAGE` {text, at} to that player's /ws/events sockets only

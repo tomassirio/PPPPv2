@@ -42,6 +42,13 @@ public class SessionsController {
         return ResponseEntity.noContent().build();
     }
 
+    /** A copy of their game as it is now, into the save history; 404 when no console is in memory, 409 while linked. */
+    @PostMapping("/{userId}/snapshot")
+    public ResponseEntity<Void> snapshot(@PathVariable String userId, Authentication auth) {
+        sessions.snapshot(CurrentUser.id(auth), userId.toLowerCase(Locale.ROOT));
+        return ResponseEntity.noContent().build();
+    }
+
     /** Their save history, newest first: {stamp, at}. */
     @GetMapping("/{userId}/history")
     public List<CartridgeRepository.Snapshot> history(@PathVariable String userId) {
