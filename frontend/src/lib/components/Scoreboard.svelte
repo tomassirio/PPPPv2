@@ -6,6 +6,7 @@
      that Pib's profile; a "⋮" above it when it does not follow the row before (fitItems' gap). Then "Full scoreboard".
      Rows from board.svelte.ts. -->
 <script lang="ts">
+	import Medals from '#lib/components/Medals.svelte';
 	import { presence, watchPresence } from '#lib/presence.svelte.ts';
 	import { players } from '#lib/config.svelte.ts';
 	import RankNumber from '#lib/components/RankNumber.svelte';
@@ -79,6 +80,7 @@
 						<span class="mid">
 							<span class="line">
 								<b class="name"><span class="sr-only">{rank}. </span><Name user={r.userId} colored /></b>
+								<Medals ids={r.medals} size={18} />
 								{#if you}<span class="you-tag">You</span>{/if}
 							</span>
 							<span class="sub">

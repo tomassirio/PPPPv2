@@ -5,6 +5,7 @@
      from src/lib/assets/badges, others (Gold/Silver/Crystal's Johto 8) drawn from the player's ROM by
      /api/v1/game/badges/{index}.png, a letter in a circle if that fails. Pips only for a profile without named badges. -->
 <script lang="ts">
+	import Medals from '#lib/components/Medals.svelte';
 	import RunSummary from '#lib/components/RunSummary.svelte';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import { game, watchGame } from '#lib/game.svelte.ts';
@@ -81,6 +82,7 @@
 		<h2 id="run-h">Your run{#if version}<span class="version ver-{version}"> · <span class="wide">Pokémon </span>{version}</span>{/if}</h2>
 		<span class="head-end">
 			{#if mine?.trainerName}<span class="trainer"><span class="muted xs wide">Trainer</span> <b class="pixel">{mine.trainerName}</b></span>{/if}
+			<Medals ids={mine?.medals} size={22} />
 			{#if daily.data?.days}<button type="button" class="day" onclick={() => (daily.open = true)} title="Daily rewards">Day {daily.data.days}</button>{/if}
 		</span>
 	</div>

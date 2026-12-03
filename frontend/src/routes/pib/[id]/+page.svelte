@@ -6,6 +6,7 @@
 	import { presence, watchPresence } from '#lib/presence.svelte.ts';
 	import { players, title } from '#lib/config.svelte.ts';
 	import NicknameEditor from '#lib/components/NicknameEditor.svelte';
+	import Medals from '#lib/components/Medals.svelte';
 	import Name from '#lib/components/Name.svelte';
 	import RunSummary from '#lib/components/RunSummary.svelte';
 	import PartyCards from '#lib/components/PartyCards.svelte';
@@ -243,6 +244,7 @@
 	const partners = $derived(profile?.stats.partners ?? []);
 	let finding = $state(false); // the Find someone to link with dialog
 	const got = $derived(achievements.filter((a) => a.unlocked).length);
+	const medals = $derived(achievements.filter((a) => a.unlocked).map((a) => a.id));
 	const tiers = $derived(
 		RARITIES.map((r) => ({ rarity: r, got: achievements.filter((a) => a.rarity === r && a.unlocked).length, of: achievements.filter((a) => a.rarity === r).length }))
 	);
@@ -329,8 +331,11 @@
 			<div class="row who">
 				<span class="av status-{status.kind}"><Avatar user={id} size={64} /><i class="status-dot" aria-hidden="true"></i></span>
 				<div class="col">
-					<NicknameEditor user={id} editable={you} headingId="pib-h" />
-					{#if row.trainerName}<span class="muted small">Trainer <b class="pixel tname">{row.trainerName}</b></span>{/if}
+					<div class="row name-row">
+						<NicknameEditor user={id} editable={you} headingId="pib-h" />
+						<span class="medals-wide"><Medals ids={medals} /></span>
+					</div>
+					{#if row.trainerName}<span class="muted small trainer-line">Trainer <b class="pixel tname">{row.trainerName}</b><span class="medals-phone"><Medals ids={medals} size={24} /></span></span>{/if}
 					<div class="row xs wrap">
 						{#if version}<span class="chip g-{version}"><span class="cart-dot"></span>{version}</span>{/if}
 						<span class="chip status-{status.kind}"><span class="status-dot"></span>{status.label}</span>
@@ -1017,6 +1022,24 @@
 	.who {
 		gap: 18px;
 	}
+	/* The nickname block has the @username under it: line the medals up with the name and its pencil (32px). */
+	.name-row {
+		gap: 8px;
+		flex-wrap: wrap;
+		align-items: flex-start;
+	}
+	.name-row :global(.medals) {
+		margin-top: 1px;
+	}
+	.trainer-line {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.medals-phone {
+		display: none;
+		margin-left: 6px;
+	}
 	.av {
 		position: relative;
 		flex: none;
@@ -1233,7 +1256,7 @@
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 360px;
+		grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
 		gap: 20px;
 		align-items: start;
 	}
@@ -2022,8 +2045,12 @@
 		opacity: 0.45;
 	}
 	@media (max-width: 1180px) {
-		.grid,
 		.grid.badges {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (max-width: 760px) {
+		.grid {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
@@ -2042,6 +2069,13 @@
 		}
 		.who > .col {
 			align-items: center;
+		}
+		/* The medals beside the trainer name: beside the nickname they pushed it off centre. */
+		.medals-wide {
+			display: none;
+		}
+		.medals-phone {
+			display: inline-flex;
 		}
 		.who :global(.wrap) {
 			justify-content: center;
