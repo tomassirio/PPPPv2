@@ -367,9 +367,16 @@ public class LinkService {
         bits.remove(s.a());
         bits.remove(s.b());
         log.info("Link {} {} and {} ended: {}", s.kind(), s.a(), s.b(), reason);
-        consoles.pin(s.a(), false);
-        consoles.pin(s.b(), false);
-        consoles.unlink(userId); // parks both consoles
+        // Each step on its own: a worker not answering must not leave the session half ended (arrows locked, the
+        // cable in, browsers still showing it linked), as on 2026-12-04.
+        for (Runnable step : List.<Runnable>of(() -> consoles.pin(s.a(), false), () -> consoles.pin(s.b(), false),
+                () -> consoles.unlink(userId))) { // unlink parks both consoles
+            try {
+                step.run();
+            } catch (RuntimeException e) {
+                log.warn("Ending link {} and {}: {}", s.a(), s.b(), e.getMessage());
+            }
+        }
         events.publishEvent(new LiveEvent("LINK_SESSION", new SessionEvent(s.a(), s.b(), s.kind(), s.since(), "ENDED", reason)));
     }
 

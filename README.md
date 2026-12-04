@@ -110,7 +110,7 @@ browser ──HTTP/WS───▶ nginx ──▶ Spring Boot ──▶ Redis   
 
 | Part | Stack |
 | --- | --- |
-| `backend/` | Java 21, Spring Boot 3.5, Maven modules: `pppp-emulator` (SameBoy through JNI, link cable, no Spring), `pppp-core` (services, Redis repositories, game reading, ROM patches, scoring), `pppp-app` (controllers, security, WebSockets) |
+| `backend/` | Java 25, Spring Boot 3.5, Maven modules: `pppp-emulator` (SameBoy through JNI, link cable, no Spring), `pppp-core` (services, Redis repositories, game reading, ROM patches, scoring), `pppp-app` (controllers, security, WebSockets) |
 | `frontend/` | SvelteKit + Svelte 5 runes, TypeScript, Vite, static SPA served by nginx |
 | Auth | Google sign-in (OIDC), only for emails on the allowlist. Sessions in Redis |
 | Live updates | WebSockets: `/ws/events` (one per tab) for scoreboard, chat, presence, lobby, link sessions and progress; `/ws/screen`, `/ws/audio` and `/ws/input` for each player's own console; `/ws/watch/{id}` for spectators and admins |
@@ -120,7 +120,7 @@ Not included: ROMs. Bring your own legally dumped cartridges and upload them fro
 
 ## Running it
 
-You need Java 21, Maven, Node 22+, Docker (for Redis and the integration tests), git, make, a C compiler and
+You need Java 25, Maven, Node 22+, Docker (for Redis and the integration tests), git, make, a C compiler and
 [RGBDS](https://rgbds.gbdev.io) (for SameBoy's boot ROM), and a Google OAuth client with
 `http://localhost:5173/login/oauth2/code/google` as a redirect URI.
 

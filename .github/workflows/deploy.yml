@@ -91,7 +91,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           cache: maven
 
       # SameBoy (the emulator core, C) for the runner's own CPU, so the tests can run consoles; the image builds its
