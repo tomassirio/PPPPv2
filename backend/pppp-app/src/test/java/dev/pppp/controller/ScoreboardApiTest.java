@@ -56,6 +56,7 @@ class ScoreboardApiTest {
     @DynamicPropertySource
     static void dataDir(DynamicPropertyRegistry r) {
         r.add("pppp.data-dir", DATA::toString);
+        r.add("pppp.jobs.reigns", () -> "1h"); // the reign test crowns by hand
     }
 
     @Autowired MockMvc mvc;
@@ -275,5 +276,30 @@ class ScoreboardApiTest {
         mvc.perform(get("/api/v1/players/gold@x.y/achievements").with(misty))
                 .andExpect(jsonPath("$.achievements[?(@.id == 'the-silent-summit')].name").value(org.hamcrest.Matchers.contains("The Silent Summit")))
                 .andExpect(jsonPath("$.achievements[?(@.id == 'the-silent-summit')].note").isNotEmpty());
+    }
+
+    @Autowired dev.pppp.repository.ReignRepository reigns;
+
+    @Test
+    @Order(5)
+    void theLongestRunAtNumberOneWearsTheMedal() throws Exception {
+        redis.delete(List.of("pibs:reign", "pibs:reigns", "pibs:reign:best"));
+        long h = 3_600_000L, now = System.currentTimeMillis();
+        reigns.crown("gold@x.y", now - 6 * h);
+        reigns.crown("gold@x.y", now - 5 * h); // still first: the same run
+        reigns.crown("misty@x.y", now - h); // gold's 5 h run ends
+        assertThat(reigns.holder(now)).isEqualTo("gold@x.y");
+        assertThat(reigns.between(now - 2 * h, now + h)).extracting(dev.pppp.model.Reign::user)
+                .containsExactly("gold@x.y", "misty@x.y");
+        assertThat(reigns.between(now - 2 * h, now + h).get(0).ms()).isEqualTo(h); // cut to the window
+        RequestPostProcessor misty = user("misty@x.y").roles("PLAYER");
+        mvc.perform(get("/api/v1/players/gold@x.y/profile").with(misty)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reign.from").value(now - 6 * h))
+                .andExpect(jsonPath("$.reign.to").value(now - h))
+                .andExpect(jsonPath("$.reign.current").value(false))
+                .andExpect(jsonPath("$.row.medals").value(org.hamcrest.Matchers.hasItem("longest-reign")))
+                .andExpect(jsonPath("$.achievements[0].share").isNumber());
+        reigns.forget("gold@x.y");
+        assertThat(reigns.holder(System.currentTimeMillis())).isEqualTo("misty@x.y");
     }
 }

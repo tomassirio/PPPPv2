@@ -20,6 +20,7 @@
 	import ChatOverlay from '#lib/components/ChatOverlay.svelte';
 	import PartyCards from '#lib/components/PartyCards.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
+	import { fillWindow, fitDrops } from '#lib/fit.ts';
 	import { activityText, ago, type Profile } from '#lib/play.ts';
 	import { color, cover, type Cartridge } from '#lib/cartridges.ts';
 	import { nameOf, needPicture, usernameOf } from '#lib/pictures.svelte.ts';
@@ -265,9 +266,11 @@
 			</div>
 		</section>
 
-		<main class="room">
-			<!-- What they see, staying in view while the right side scrolls. -->
-			<div class="stage">
+		<!-- Desktop: exactly the window's room (fillWindow), so the page never scrolls; the screen shrinks to leave the
+		     party room under it, the party compacts (fitDrops), and the tab pane scrolls inside its card. -->
+		<main class="room" use:fillWindow={{ min: 480, minWidth: 1000 }}>
+			<!-- What they see, with their party under it. -->
+			<div class="stage" class:has-party={!!profile?.party.length}>
 				<div class="screen">
 					{#if gb?.state === 'RUNNING'}
 								<!-- What they see: their screen with name tags, chat bubbles, notes and god messages (GameScreen),
@@ -290,6 +293,12 @@
 						<span>Last action <b>{when(gb.lastActive)}</b></span>
 						<span>{gb.linkedWith ? 'Linked with' : gb.state === 'RUNNING' ? 'Pauses' : 'Shuts down'} <b>{gb.linkedWith ? nameOf(gb.linkedWith) : gb.closesAt ? `in ${left(gb.closesAt)}` : '–'}</b></span>
 					</p>
+				{/if}
+				{#if row && profile?.party.length}
+					<section class="party" aria-label="{nameOf(id)}'s party" use:fitDrops>
+						<span class="label">Party</span>
+						<div class="cards" data-squeeze="3"><PartyCards party={profile.party} hpPercents={row.party?.map((m) => m.hpPercent)} fill /></div>
+					</section>
 				{/if}
 			</div>
 			<div class="side">
@@ -364,12 +373,6 @@
 							<div><dt>Link</dt><dd>{row.link?.wins ?? 0} W · {row.link?.losses ?? 0} L<small>{row.link?.trades ?? 0} trades</small></dd></div>
 							<div><dt>Play time</dt><dd>{profile.stats.playTime ?? '–'}</dd></div>
 						</dl>
-						{#if profile.party.length}
-							<div class="party">
-								<span class="label">Party</span>
-								<PartyCards party={profile.party} hpPercents={row.party?.map((m) => m.hpPercent)} />
-							</div>
-						{/if}
 					{:else}
 						<p class="muted">No run yet: they have not picked a game.</p>
 					{/if}
@@ -603,11 +606,51 @@
 	}
 	@media (min-width: 1000px) {
 		.room {
-			grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
+			/* Wide enough on the left for the party's three columns (PartyCards: 640px and up). */
+			grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+			align-items: stretch;
 		}
 		.stage {
-			position: sticky;
-			top: 16px;
+			container-type: size;
+			min-height: 0;
+		}
+		/* The bezel is about 0.9 x its width + 27px tall: the screen takes at most the column's height (less the facts
+		   line); with the party under it, what is left over two rows of compact party cards (~380px), at most 55%. */
+		.screen {
+			align-self: center;
+			width: min(100%, calc((100cqh - 54px) / 0.9));
+		}
+		.has-party .screen {
+			width: min(100%, calc((min(100cqh - 380px, 55cqh) - 27px) / 0.9));
+		}
+		.stage .party {
+			flex: 1;
+			min-height: 0;
+			container-type: size;
+			overflow: hidden;
+			padding-right: 8px; /* room for the tier tags sticking out of the right-hand cards */
+		}
+		.stage .cards {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+		}
+		/* Past PartyCards' own steps (stat rows, then half the moves): the moves go too. */
+		.cards:global(.squeezed) :global(.moves) {
+			display: none;
+		}
+		.side {
+			min-height: 0;
+		}
+		.side > .card {
+			flex: 1;
+			min-height: 0;
+		}
+		.side .pane {
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
 		}
 	}
 	.tablist {

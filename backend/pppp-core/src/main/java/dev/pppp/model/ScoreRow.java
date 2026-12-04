@@ -13,13 +13,16 @@ import java.util.List;
  * and how many different Pibs they have linked with.
  * cableClub: how far a Gold/Silver/Crystal player is towards the Cable Club opening (TrainerCard.cableClub: 3 is
  * open), -1 for another game (nothing to wait for).
- * medals: the medal achievements they hold, shown beside their name (MEDALS: the Elite Four, Red on Mt. Silver).
+ * medals: the medal achievements they hold, shown beside their name (MEDALS: the Elite Four, Red on Mt. Silver;
+ * LONGEST_REIGN: the longest run at #1 of anyone).
  */
 public record ScoreRow(String userId, int points, int badges, int caught, int seen, String game, boolean online,
                        int trainerScore, String title, String grade, int achievementPoints, int achievementsUnlocked,
                        List<Member> party, String location, String playTime, int johtoBadges, int kantoBadges,
                        String trainerName, Link link, int cableClub, List<String> medals) {
     public static final List<String> MEDALS = List.of("champion-of-johto", "the-silent-summit");
+    /** Not an achievement: whoever had the longest run at #1 (Reigns). */
+    public static final String LONGEST_REIGN = "longest-reign";
 
     /** Without the Cable Club step (unknown: -1). */
     public ScoreRow(String userId, int points, int badges, int caught, int seen, String game, boolean online,

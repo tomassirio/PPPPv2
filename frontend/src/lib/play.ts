@@ -182,7 +182,7 @@ export type ScoreRow = {
 	trainerName?: string | null;
 	/** Gold/Silver/Crystal: 0-2 the steps towards the Cable Club opening, 3 open; -1 or absent: another game. */
 	cableClub?: number;
-	/** Medal achievements held: 'champion-of-johto' (the Elite Four), 'the-silent-summit' (Red). */
+	/** Medals held: 'champion-of-johto' (the Elite Four), 'the-silent-summit' (Red), 'longest-reign' (longest run at #1). */
 	medals?: string[];
 };
 export type MonStatus = 'PSN' | 'PAR' | 'SLP' | 'BRN' | 'FRZ' | 'FNT';
@@ -370,7 +370,12 @@ export type ProfileAchievement = {
 	goal?: number | null;
 	rarity?: Rarity;
 	hidden?: boolean;
+	/** Percent of players on the scoreboard who have it, one decimal (newer backends). */
+	share?: number;
 };
+
+/** "12%", "under 1%", or null for none yet: how many players have an achievement. */
+export const shareText = (share: number) => (share <= 0 ? null : share < 1 ? 'under 1%' : `${Math.round(share)}%`);
 export type Profile = {
 	row: ScoreRow;
 	party: ProfileMon[];
@@ -379,7 +384,20 @@ export type Profile = {
 	recent: ScoreEvent[];
 	/** Where they are on the Pokégear town map (x, y in its 160x144 screen), for the location's hover; null unknown. */
 	pin?: { region: 'johto' | 'kanto'; x: number; y: number } | null;
+	/** Their longest run at #1 on the scoreboard (current: going on now); null when never first. */
+	reign?: Reign | null;
 };
+/** A run at #1 on the scoreboard (Reign.java), epoch ms; current: still first (to = when it was read). */
+export type Reign = { user: string; from: number; to: number; current: boolean };
+
+/** A stretch of time, its two largest units: "2d 5h", "5h 12m", "12m", "under a minute". */
+export function duration(ms: number): string {
+	const m = Math.floor(ms / 60_000);
+	const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
+	if (d) return h ? `${d}d ${h}h` : `${d}d`;
+	if (h) return min ? `${h}h ${min}m` : `${h}h`;
+	return m ? `${m}m` : 'under a minute';
+}
 /** GET /players/{userId}/achievements (Achievement.java): the older backend's catalogue with unlock times. */
 export type CatalogueEntry = { id: string; name: string; description: string; points: number; unlockedAt: number | null };
 

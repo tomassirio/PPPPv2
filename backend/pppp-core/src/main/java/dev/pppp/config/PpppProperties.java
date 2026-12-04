@@ -217,5 +217,6 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                             @DefaultValue("200") int linkHistory, @DefaultValue("30d") Duration feedReactions,
                             @DefaultValue("30d") Duration chatReactions, @DefaultValue("5000") int chatLines,
                             @DefaultValue("10000") int events, @DefaultValue("3d") Duration ranks,
-                            @DefaultValue("40d") Duration activeDays, @DefaultValue("60d") Duration weeklyReports) {}
+                            @DefaultValue("40d") Duration activeDays, @DefaultValue("60d") Duration weeklyReports,
+                            @DefaultValue("40d") Duration reigns) {}
 }

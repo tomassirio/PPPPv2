@@ -115,6 +115,7 @@ data:
         aaaa-calls: {{ .Values.application.jobs.aaaaCalls | quote }}
         bloodstains: {{ .Values.application.jobs.bloodstains | quote }}
         printouts: {{ .Values.application.jobs.printouts | quote }}
+        reigns: {{ .Values.application.jobs.reigns | quote }}
       gifts:
         waiting-reminder: {{ .Values.application.gifts.waitingReminder | quote }}
       progress:
@@ -161,3 +162,4 @@ data:
         ranks: {{ .Values.application.retention.ranks | quote }}
         active-days: {{ .Values.application.retention.activeDays | quote }}
         weekly-reports: {{ .Values.application.retention.weeklyReports | quote }}
+        reigns: {{ .Values.application.retention.reigns | quote }}

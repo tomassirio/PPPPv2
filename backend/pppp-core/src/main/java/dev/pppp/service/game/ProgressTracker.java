@@ -20,6 +20,9 @@ import dev.pppp.model.TrainerCard;
 import dev.pppp.model.TrainerLog;
 import dev.pppp.model.TrainerScore;
 import dev.pppp.repository.ProgressRepository;
+import dev.pppp.repository.ReignRepository;
+import dev.pppp.model.Reign;
+import java.util.stream.Stream;
 import dev.pppp.service.CartridgeService;
 import dev.pppp.service.PlayerConsoles;
 import java.io.IOException;
@@ -105,7 +108,8 @@ public class ProgressTracker {
 
     public ProgressTracker(PlayerConsoles consoles, CartridgeService cartridges, ProgressRepository repo,
                            ApplicationEventPublisher events, dev.pppp.repository.PlayerRepository players,
-                           LinkHistoryRepository history, PpppProperties props) {
+                           LinkHistoryRepository history, ReignRepository reigns, PpppProperties props) {
+        this.reigns = reigns;
         this.sramEvery = props.progress().batteryEvery().toMillis();
         this.sramEveryInTower = props.progress().batteryEveryInTower().toMillis();
         this.catalogue = Achievements.catalogue().stream().map(a -> a.worded(props.brand().player(), props.brand().players())).toList();
@@ -117,6 +121,9 @@ public class ProgressTracker {
         this.repo = repo;
         this.events = events;
     }
+
+    /** Runs at #1 (the longest-reign medal, profiles). */
+    private final ReignRepository reigns;
 
     @Scheduled(fixedDelayString = "${pppp.jobs.progress:1s}")
     public void poll() {
@@ -547,6 +554,7 @@ public class ProgressTracker {
         sramSamples.remove(userId);
         sramReadAt.remove(userId);
         clubModes.remove(userId);
+        reigns.forget(userId);
         events.publishEvent(new Forgotten(userId, true));
         events.publishEvent(new LiveEvent("SCOREBOARD_CHANGED", scoreboard()));
     }
@@ -672,6 +680,16 @@ public class ProgressTracker {
         return repo.ranking().stream().map(id -> repo.milestones(id).get(achievementId)).filter(Objects::nonNull).toList();
     }
 
+    /** Each achievement's share of the players on the scoreboard who have it, in percent (one decimal). */
+    private Map<String, Double> shares() {
+        List<String> all = repo.ranking();
+        Map<String, Integer> n = new HashMap<>();
+        for (String id : all) unlocked.computeIfAbsent(id, repo::achievements).keySet().forEach(a -> n.merge(a, 1, Integer::sum));
+        Map<String, Double> out = new HashMap<>();
+        n.forEach((a, c) -> out.put(a, Math.round(c * 1000.0 / all.size()) / 10.0));
+        return out;
+    }
+
     /** How many players on the scoreboard have unlocked the achievement (metrics). */
     public long unlockedBy(String achievementId) {
         return repo.ranking().stream().filter(id -> unlocked.computeIfAbsent(id, repo::achievements).containsKey(achievementId)).count();
@@ -681,6 +699,7 @@ public class ProgressTracker {
     public List<ScoreRow> scoreboard() {
         Set<String> running = awake.get(); // "online": playing now; a paused console is offline
         List<ScoreRow> rows = new ArrayList<>();
+        String reignHolder = reigns.holder(System.currentTimeMillis());
         for (String userId : repo.ranking()) {
             Progress p = awarded.computeIfAbsent(userId, repo::progress);
             TrainerScore t = trainers.computeIfAbsent(userId, repo::trainer);
@@ -693,7 +712,8 @@ public class ProgressTracker {
                     a.size(), members(c), c.location(), c.playTime(), c.johtoBadges(), c.kantoBadges(), c.trainerName(),
                     ScoreRow.Link.of(log), profile(userId) instanceof PokemonGen2 ? clubStep(userId, cableClub(c, log))
                             : cableClubMode(userId) == null ? -1 : clubStep(userId, TrainerCard.CABLE_CLUB_OPEN),
-                    ScoreRow.MEDALS.stream().filter(a::containsKey).toList()));
+                    Stream.concat(ScoreRow.MEDALS.stream().filter(a::containsKey),
+                            userId.equals(reignHolder) ? Stream.of(ScoreRow.LONGEST_REIGN) : Stream.empty()).toList()));
         }
         // Ranked by the uncapped total (activity points + achievement points); the capped Trainer Score order of
         // pibs:scoreboard breaks ties (the sort is stable).
@@ -731,6 +751,7 @@ public class ProgressTracker {
         TrainerLog log = logs.computeIfAbsent(userId, repo::log);
         Map<String, Long> a = unlocked.computeIfAbsent(userId, repo::achievements);
         Map<String, Integer> done = counts.computeIfAbsent(userId, repo::counts);
+        Map<String, Double> shares = shares();
         List<PlayerProfile.Entry> entries = catalogue.stream().map(c -> c.seenBy(a.get(c.id()))).map(x -> {
             Integer goal = x.hidden() ? null : Achievements.goal(x.id(), row.game() != null && row.game().toLowerCase().contains("crystal"));
             // The Pokédex counts are the scoreboard's caught count, the one shown everywhere else.
@@ -745,11 +766,11 @@ public class ProgressTracker {
                 default -> 0;
             });
             return new PlayerProfile.Entry(x.id(), x.category(), x.name(), x.description(), x.points(), x.rarity(),
-                    x.hidden(), x.unlockedAt() != null, progress, goal);
+                    x.hidden(), x.unlockedAt() != null, progress, goal, shares.getOrDefault(x.id(), 0.0));
         }).toList();
         return new PlayerProfile(row, card.party(), entries, new PlayerProfile.Stats(row.caught(), row.seen(),
                 card.playTime(), log.trades(), log.linkWins(), log.linkLosses(), partners(userId, log)), repo.newest(userId, 10),
-                card.pin());
+                card.pin(), reigns.longest(System.currentTimeMillis()).get(userId));
     }
 
     /**
