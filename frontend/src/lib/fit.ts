@@ -96,20 +96,25 @@ export function fitDrops(node: HTMLElement) {
 
 // use:fillWindow: on screens at least minWidth wide, sets the element's height to what is left of the window below
 // it (less whatever the page keeps under it), never below min px, so the page doesn't scroll; elsewhere it leaves the
-// height alone. Re-checks when the window or the page resizes.
-export function fillWindow(node: HTMLElement, { min = 360, minWidth = 761 }: { min?: number; minWidth?: number } = {}) {
+// height alone. max: sets max-height instead, so the element may be shorter. Re-checks when the window or the page
+// resizes.
+export function fillWindow(
+	node: HTMLElement,
+	{ min = 360, minWidth = 761, max = false }: { min?: number; minWidth?: number; max?: boolean } = {}
+) {
+	const prop = max ? 'maxHeight' : 'height';
 	let running = false;
 	const run = () => {
 		if (running) return;
 		running = true;
-		if (innerWidth < minWidth) node.style.height = '';
+		if (innerWidth < minWidth) node.style[prop] = '';
 		else {
 			// Down to the window's bottom, then back by whatever the page still overflows (padding, anything after it).
 			const doc = document.documentElement;
 			let h = Math.floor(innerHeight - (node.getBoundingClientRect().top + scrollY));
-			node.style.height = `${Math.max(min, h)}px`;
+			node.style[prop] = `${Math.max(min, h)}px`;
 			h -= Math.max(0, doc.scrollHeight - innerHeight);
-			node.style.height = `${Math.max(min, h)}px`;
+			node.style[prop] = `${Math.max(min, h)}px`;
 		}
 		running = false;
 	};

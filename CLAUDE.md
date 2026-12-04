@@ -32,8 +32,12 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   while it runs (admins may watch any running console on /ws/watch/{id}) or powered off, stats, Reset run. Opened from /admin/watch (`?from=watch`) its breadcrumb leads back there. Overview shows the party as the profile's cards
   (`PartyCards`, shared with /pib). Laid out as a
   control room: one bar with who they are and every action (Profile, Gift in a dialog, Download save, Close Game Boy,
-  Reset under ⋯); the screen on the left (sticky); God message on the right above a card with tabs Overview (stats,
-  party), Recent, Link cable, Game Boy (save and resume point).
+  Reset under ⋯; Game Boy state, last action and pause/shutdown time as chips); on desktop the page never scrolls:
+  the right column (God message above a card with tabs Overview (score + six stat tiles), Party (`PartyCards fill`, two
+  columns of three, compacted by `fitDrops` until it fits), Recent, Link cable, Game Boy (cartridge with save and
+  resume point, then the newest save-history copies with Restore, as many as fit, All ›)) takes its natural height,
+  capped at the window (`fillWindow max`); the screen on the left is sized from that height, and the other tabs keep
+  Overview's height so switching never resizes it. /admin/watch: your own screen has Manage beside Play.
 - Done: crash safety (after the 2026-11-30 JVM crash, SIGSEGV, lost every running console's play since its last park).
   A .state carries the cartridge RAM, so `PlayerConsoles.start` resumes it only through `EmulatorHost.loadStateIfCurrent`:
   its cart RAM (`SameBoy.cartRam`) must equal the one just loaded from the .sav, else the console boots from the .sav

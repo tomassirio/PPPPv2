@@ -44,6 +44,11 @@
 
 <svelte:head><title>{title('Watch everyone')}</title></svelte:head>
 
+<!-- Manage: their admin player page, whose breadcrumb leads back here (?from=watch). -->
+{#snippet manage(user: string)}
+	<a class="chip" href="/admin/players/{encodeURIComponent(user)}?from=watch"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Manage</a>
+{/snippet}
+
 <div class="watch-all">
 	<header>
 		<h1 class="pixel"><a href="/admin">Admin</a> / Watch</h1>
@@ -55,17 +60,17 @@
 			<section class="screens" aria-label="Running Game Boys">
 				{#if session.me}
 					<figure class="panel">
-						<figcaption><b>{nameOf(session.me.id)}</b><span class="muted">You</span><a class="chip play-chip" href="/play"><svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg>Play</a></figcaption>
+						<figcaption><b>{nameOf(session.me.id)}</b><span class="muted">You</span>{@render manage(session.me.id)}<a class="chip play-chip" href="/play"><svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg>Play</a></figcaption>
 						<div class="live"><GameScreen /><ChatOverlay always /></div>
 					</figure>
 				{/if}
 				{#each online as r (r.userId)}
 					<figure class="panel">
-						<figcaption><b>{nameOf(r.userId)}</b>{#if r.location}<span class="muted">{r.location}</span>{/if}<a class="chip" href="/admin/players/{encodeURIComponent(r.userId)}?from=watch"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Manage</a></figcaption>
+						<figcaption><b>{nameOf(r.userId)}</b>{#if r.location}<span class="muted">{r.location}</span>{/if}{@render manage(r.userId)}</figcaption>
 						<div class="live"><GameScreen watch={r.userId} /><ChatOverlay user={r.userId} always /></div>
 					</figure>
 				{:else}
-					<p class="panel muted">Nobody else is playing right now.</p>
+					<p class="panel muted nobody">Nobody else is playing right now.</p>
 				{/each}
 			</section>
 			<aside id="watch-chat" class="panel chat" aria-label="Chat" hidden={!chatOpen}><Chat onminimize={toggleChat} /></aside>
@@ -153,8 +158,8 @@
 	figcaption {
 		display: flex;
 		align-items: center;
-		min-height: 30px;
-		margin-bottom: 4px;
+		min-height: 26px;
+		margin-bottom: 10px; /* room between the buttons and the screen */
 		gap: 8px;
 		min-width: 0;
 	}
@@ -170,16 +175,22 @@
 		margin-left: auto;
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
-		height: 28px;
-		padding: 0 12px;
+		gap: 4px;
+		height: 24px;
+		padding: 0 9px;
 		border: 1px solid var(--border-strong, var(--border));
 		border-radius: 999px;
 		color: var(--text);
-		font-size: 12px;
+		font-size: 11px;
 		font-weight: 700;
 		text-decoration: none;
 		align-self: center;
+	}
+	.chip + .chip {
+		margin-left: 0;
+	}
+	.nobody {
+		margin: 0; /* level with the screens beside it */
 	}
 	.chip:hover {
 		border-color: var(--accent-text);
