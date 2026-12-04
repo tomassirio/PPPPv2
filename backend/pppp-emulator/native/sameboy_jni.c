@@ -44,6 +44,10 @@ typedef struct Console {
 
 static Console *of(jlong handle) { return (Console *) (intptr_t) handle; }
 
+/* SameBoy's debugger reads commands from stdin (every GB_run polls it): never, a server's stdin is not a console.
+ * Under surefire it is the test JVM's command pipe, which consoles stole bytes from and then blocked on. */
+static char *noInput(GB_gameboy_t *gb) { return NULL; }
+
 static uint32_t rgb(GB_gameboy_t *gb, uint8_t r, uint8_t g, uint8_t b) { return (uint32_t) r << 16 | g << 8 | b; }
 
 // A linked console may run past its vblank while its peer catches up, so the live buffer can be half a frame: only
@@ -307,6 +311,8 @@ JNIEXPORT jlong JNICALL Java_dev_pppp_emulator_SameBoy_create(JNIEnv *env, jclas
     c->rendering = true;
     c->gb = GB_init(GB_alloc(), GB_MODEL_CGB_E);
     GB_set_user_data(c->gb, c);
+    GB_set_input_callback(c->gb, noInput);
+    GB_set_async_input_callback(c->gb, NULL);
     jsize n = (*env)->GetArrayLength(env, bootRom);
     jbyte *b = (*env)->GetByteArrayElements(env, bootRom, NULL);
     GB_load_boot_rom_from_buffer(c->gb, (const unsigned char *) b, n);
