@@ -88,8 +88,10 @@ public class PlayerConsoles {
     /** Players whose arrow keys do nothing: linked, standing at the receptionist until they are in the link room. */
     private final Set<String> pinned = ConcurrentHashMap.newKeySet();
     private static final Set<Button> ARROWS = Set.of(Button.UP, Button.DOWN, Button.LEFT, Button.RIGHT);
-    /** Link cables, one entry per end: userId -> the player at the other end. Guarded by itself. */
-    private final Map<String, String> links = new HashMap<>();
+    /** Link cables, one entry per end: userId -> the player at the other end. Changes are made holding it; reads
+     * ({@link #linkedWith}) take no lock: frame hooks read it on the emulator thread, and link/unlink hold the lock
+     * while waiting on that thread (patchRom, EmulatorHost.unlink), so a locked read there deadlocked the console. */
+    private final Map<String, String> links = new ConcurrentHashMap<>();
     /** The speed each player picked, put back on a console that boots again (after going away, e.g. a phone's
      * screen locking) so it matches what their speed chip shows. Plugging a cable in clears it (back to 1x).
      * ponytail: memory only, a backend restart boots everyone at 1x; a field in pibs:player:{userId} if that matters. */
@@ -395,6 +397,7 @@ public class PlayerConsoles {
         if (c == null) throw new IllegalStateException("Your console is not running");
         touch(userId);
         left(userId);
+        pinned.remove(userId); // a reset always frees the arrows, even if a link session's end never reached here
         unlink(userId);
         releaseAll(userId);
         c.host().reset();
@@ -727,6 +730,8 @@ public class PlayerConsoles {
             peer = links.remove(userId);
             if (peer == null) return null;
             links.remove(peer);
+            pinned.remove(userId); // no cable, no receptionist to walk to
+            pinned.remove(peer);
             Console c = consoles.get(userId);
             if (c != null) EmulatorHost.unlink(c.host());
             for (String id : List.of(userId, peer)) {
@@ -748,9 +753,7 @@ public class PlayerConsoles {
 
     /** The player at the other end of the cable, or null. */
     public String linkedWith(String userId) {
-        synchronized (links) {
-            return links.get(userId);
-        }
+        return links.get(userId);
     }
 
     /** Players whose console is running now (not paused: idle, away or parked). */

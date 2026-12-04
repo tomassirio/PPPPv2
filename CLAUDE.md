@@ -559,7 +559,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   profiles for two players.
 
 ## Backend (`backend/`)
-- Spring Boot 3.5, Java 21, Maven multi-module, MVC layers. Package root `dev.pppp`.
+- Spring Boot 3.5, Java 25, Maven multi-module, MVC layers. Package root `dev.pppp`.
   - `pppp-emulator`: `dev.pppp.emulator` — SameBoy (C) via JNI, one thread per console. No Spring.
     `Bus` is our memory interface (getByte/setByte) for code that pokes a running game.
   - `pppp-core`: `model`, `exception`, `service`, `repository`, `job`, `config` — business logic. No web dependencies; Redis access only in `repository`.

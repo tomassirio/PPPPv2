@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.43',
+		date: '2026-12-04',
+		items: [
+			'Trading and battling over the link cable no longer freezes both Game Boys in the Trade Center or the Colosseum.',
+			'A link that ends badly no longer leaves you unable to walk: Reset always frees your arrow keys.'
+		]
+	},
+	{
 		version: '2.2.39',
 		date: '2026-12-04',
 		items: [
