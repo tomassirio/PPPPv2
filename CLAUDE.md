@@ -341,9 +341,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   taken. Only with the Cable Club open (`ProgressTracker.cableClubOpen`, as link trades; the
   `WonderTile` on the Link cable card takes the card's own `clubClosed` as `locked`). Dialog `WonderTrade.svelte`: pick,
   confirm (the warning: gone for good, the swap is a surprise), send. A player reset also wipes their days, waiting gifts and
-  Wonder Trade keys. Each trade (and each arrival) is saved as a link trade saves (`TradeSave`, pret SaveAfterLinkTrade:
-  wPokemonData over sPokemonData and sBackupPokemonData, checksums moved by the change), so Reset cannot undo it; the
-  game must have been saved once, and no Pokémon holding Mail. Achievements `wonder-sent` (2) and `wonder-received` (5),
+  Wonder Trade keys. Each trade (and each arrival) is also made to the saved party (`TradeSave.save(bus, game, edit)`: the same
+  GiftMon remove/put on sPokemonData and sBackupPokemonData, checksums moved by the change; never WRAM's party copied
+  over it, which once glued unsaved play onto an older save and lost a Pokémon on Reset), so Reset cannot undo it; a
+  full saved party refuses the trade and makes an arrival wait; the game must have been saved once, and no Pokémon holding Mail. Achievements `wonder-sent` (2) and `wonder-received` (5),
   category Link, unlocked as it happens (`ProgressTracker.unlockNow`).
 - Done: link history. `LinkHistoryRepository` (Redis list `pibs:linklog:{userId}`, newest first, 200): BATTLE (WIN/LOSS
   from the save's link record, both teams as last read), TRADE (a new OT+DVs in a trade room, and what left), WONDER
