@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Medals beside a Pib's name: the Elite Four (Hall of Fame, gold) and AAAA on Mt. Silver (silver), only once
-	// earned. ids: the achievement ids they hold (others are ignored); size: the medal's height in px.
+	// Medals beside a Pib's name: the Elite Four (Hall of Fame, gold), AAAA on Mt. Silver (silver), only once earned,
+	// and the longest run at #1 on the scoreboard of anyone (violet, a gold crown; it moves when someone beats it). ids: the achievement ids they hold (others are ignored); size: the medal's height in px.
 	let { ids = [], size = 30 }: { ids?: string[]; size?: number } = $props();
 
 	// Pixel art on a 14x20 grid, [x, y, w, h, part]: a striped ribbon, its clasp, the disc's rim, face, shade and shine,
@@ -14,9 +14,14 @@
 	];
 	const STAR: Px[] = [[6, 11, 2, 2, 'em'], [3, 13, 8, 1, 'em'], [4, 14, 6, 1, 'em'], [5, 15, 4, 1, 'em'], [4, 16, 2, 1, 'em'], [8, 16, 2, 1, 'em']];
 	const PEAK: Px[] = [[6, 12, 2, 1, 'snow'], [5, 13, 4, 1, 'em'], [6, 13, 2, 1, 'snow'], [4, 14, 6, 1, 'em'], [3, 15, 8, 2, 'em']];
+	const CROWN: Px[] = [
+		[3, 11, 1, 1, 'em'], [6, 11, 2, 1, 'em'], [10, 11, 1, 1, 'em'], [3, 12, 2, 1, 'em'], [6, 12, 2, 1, 'em'],
+		[9, 12, 2, 1, 'em'], [3, 13, 8, 3, 'em'], [5, 14, 1, 1, 'gem'], [8, 14, 1, 1, 'gem'], [6, 14, 2, 1, 'snow']
+	];
 	const MEDALS = [
 		{ id: 'champion-of-johto', kind: 'e4', label: 'Champion: beat the Elite Four', px: [...BASE, ...STAR] },
-		{ id: 'the-silent-summit', kind: 'red', label: 'Beat AAAA on Mt. Silver', px: [...BASE, ...PEAK] }
+		{ id: 'the-silent-summit', kind: 'red', label: 'Beat AAAA on Mt. Silver', px: [...BASE, ...PEAK] },
+		{ id: 'longest-reign', kind: 'reign', label: 'Longest reign at #1 of anyone', px: [...BASE, ...CROWN] }
 	];
 	const shown = $derived(MEDALS.filter((m) => ids.includes(m.id)));
 
@@ -84,6 +89,7 @@
 	.hi { fill: var(--shine); }
 	.em { fill: var(--em); }
 	.snow { fill: #fff; }
+	.gem { fill: #e0314b; }
 	.m-red {
 		--metal: #d9dee6;
 		--deep: #3d4450;
@@ -92,6 +98,18 @@
 		--em: #5b6573;
 		--rbn: #c8242b;
 		--rbn2: #1b1b20;
+	}
+	.m-reign {
+		--metal: #b9a3ff;
+		--deep: #2e1d66;
+		--shade: #8a6fe6;
+		--shine: #f1ecff;
+		--em: #f5c842;
+		--rbn: #6a3fd4;
+		--rbn2: #f5c842;
+	}
+	.m-reign .twinkle {
+		animation-delay: 1s;
 	}
 	/* A four-point twinkle over the disc's top right. */
 	.twinkle {

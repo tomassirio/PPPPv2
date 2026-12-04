@@ -510,6 +510,15 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
 - Done: medals beside a Pib's name (`Medals.svelte`, pixel art): gold for the Elite Four (`champion-of-johto`), silver
   for AAAA on Mt. Silver (`the-silent-summit`), only once earned. `ScoreRow.medals` (`ScoreRow.MEDALS` they hold);
   shown on the profile, Your run, the /play Scoreboard tab and /scoreboard (podium and table).
+- Done: reigns at #1 (`Reigns`, brain only, every 10 s `pppp.jobs.reigns`: the scoreboard's first row with points; `ReignRepository`:
+  hash `pibs:reign` {user, since}, sorted set `pibs:reigns` "user|from|to" by end, `pppp.retention.reigns` 40d, hash
+  `pibs:reign:best` user -> "from|to" for good; a player reset forgets theirs). The longest run of anyone is a third medal
+  (`ScoreRow.LONGEST_REIGN` "longest-reign", violet with a gold crown; SCOREBOARD_CHANGED when it changes hands);
+  Achievement entries carry `share` (% of scoreboard players holding it, `ProgressTracker.shares`), shown in each achievement card. `PlayerProfile.reign` (their longest, the live one included) shows as a "Longest run at #1" tile on the profile.
+  Weekly report version 3 (`WeeklyReport.VERSION`; a kept older one is made again; v3 adds `moves` (ranks at week start vs end, the start replayed as today's total minus the stream's later points), `moments`, `catches`, `dexFirsts`, `rivalries` (link history), per-Pib rarest/days; story bits in frontend `lib/weekly.ts`): `everyone` (each Pib's week), `days`
+  (points Monday..Sunday), `reigns` (runs at #1 cut to the week), `lastTotals` / `lastPlayers` / `lastPoints` (last
+  week's kept report). `WeeklyReport.svelte`: headline, podium, Your week, King of the hill (longest run + a timeline),
+  the week's rhythm, totals with ▲/▼, Awards, blackouts, rarest.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

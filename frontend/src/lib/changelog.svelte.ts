@@ -6,6 +6,17 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.38',
+		date: '2026-12-03',
+		items: [
+			'A new medal: the crown. Whoever stays #1 on the scoreboard the longest in one go wears it, and it moves the moment someone beats that run.',
+			"Profiles show your longest run at #1 (or how long you've been on top right now), for everyone to see.",
+			"The weekly report tells the week's story: who held #1 and for how long (with a timeline of the week), climbers and fallers, the big moments, the best catches, the Pibs' Pokédex firsts, link rivalries, and your own week against last week.",
+			'Achievements show how many Pibs have each one.',
+			'Profiles fit the screen without scrolling: a new Badges & stats tab and a livelier Link cable card with your recent links.'
+		]
+	},
+	{
 		version: '2.2.37',
 		date: '2026-12-03',
 		items: [

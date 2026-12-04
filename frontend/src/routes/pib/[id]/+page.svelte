@@ -4,9 +4,10 @@
      their scoreboard row changes; an older backend without it gets the scoreboard row and achievement catalogue. -->
 <script lang="ts">
 	import { presence, watchPresence } from '#lib/presence.svelte.ts';
-	import { players, title } from '#lib/config.svelte.ts';
+	import { config, players, title } from '#lib/config.svelte.ts';
 	import NicknameEditor from '#lib/components/NicknameEditor.svelte';
 	import Medals from '#lib/components/Medals.svelte';
+	import { fillWindow, fitDrops } from '#lib/fit.ts';
 	import Name from '#lib/components/Name.svelte';
 	import RunSummary from '#lib/components/RunSummary.svelte';
 	import PartyCards from '#lib/components/PartyCards.svelte';
@@ -30,15 +31,18 @@
 	import { on } from '#lib/events.ts';
 	import { act, left, link, watchLink } from '#lib/link.svelte.ts';
 	import {
+		ago,
 		badgeMasks,
 		bitCount,
 		clubClosed,
+		duration,
 		hpColor,
 		JOHTO,
 		KANTO,
 		playerStatus,
 		profileFrom,
 		progressPct,
+		shareText,
 		RARITIES,
 		shownAchievements,
 		topLevel,
@@ -233,9 +237,21 @@
 	// A ball clicked pins its card (clicking it again unpins; another moves the pin); hover and focus only preview.
 	let peek = $state<string | null>(null);
 	let historyOpen = $state(false);
+	// The three newest link battles and trades, shown on the Link cable card (all of them: LinkHistory).
+	type LinkEntry = { kind: 'BATTLE' | 'TRADE' | 'WONDER'; at: number; partner: string | null; result: 'WIN' | 'LOSS' | null };
+	let recentLinks = $state<LinkEntry[] | null>(null);
+	$effect(() => {
+		const user = id;
+		recentLinks = null;
+		api<LinkEntry[]>('GET', `/players/${encodeURIComponent(user)}/link-history`).then(
+			(e) => user === id && (recentLinks = e.slice(0, 3)),
+			() => (recentLinks = [])
+		);
+	});
 	let pinned = $state<string | null>(null);
 	const peeked = $derived(linkAch.find((a) => a.id === peek) ?? null);
 	// Link record: the profile's stats when the backend has them, else the scoreboard row's.
+	const gotLink = $derived(linkAch.filter((a) => a.unlocked).length);
 	const lr = $derived({
 		wins: profile?.stats.linkWins ?? row?.link?.wins ?? 0,
 		losses: profile?.stats.linkLosses ?? row?.link?.losses ?? 0,
@@ -244,7 +260,11 @@
 	const partners = $derived(profile?.stats.partners ?? []);
 	let finding = $state(false); // the Find someone to link with dialog
 	const got = $derived(achievements.filter((a) => a.unlocked).length);
-	const medals = $derived(achievements.filter((a) => a.unlocked).map((a) => a.id));
+	// Achievement medals as unlocked here, plus the scoreboard's own (the longest reign at #1).
+	const medals = $derived([...achievements.filter((a) => a.unlocked).map((a) => a.id), ...(row?.medals ?? []).filter((m) => m === 'longest-reign')]);
+	/** "123:52" (H:MM) as "123h 52m". */
+	const hours = (t: string) => t.replace(/^(\d+):(\d+)$/, (_, h, m) => (m === '00' ? `${h}h` : `${h}h ${Number(m)}m`));
+	const when = (ms: number) => new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 	const tiers = $derived(
 		RARITIES.map((r) => ({ rarity: r, got: achievements.filter((a) => a.rarity === r && a.unlocked).length, of: achievements.filter((a) => a.rarity === r).length }))
 	);
@@ -374,6 +394,13 @@
 				>{#if size >= 30}<span class="tn">{a.name ?? '???'}</span>{/if}</button
 			>
 		{/snippet}
+		{#snippet owned(share: number)}
+			<!-- How many players have it: a thin bar and the percent. -->
+			<span class="owned">
+				<span class="obar" aria-hidden="true"><b style:width="{Math.max(share > 0 ? 2 : 0, share)}%"></b></span>
+				<span class="xs">{#if shareText(share)}<b>{shareText(share)}</b> of {config.brand.players} have it{:else}No {config.brand.player} has it yet{/if}</span>
+			</span>
+		{/snippet}
 		{#snippet card(pk: ShownAchievement | undefined)}
 			{@const pct = pk ? progressPct(pk) : null}
 			<div class="peek slot {pk?.rarity ?? 'common'}" class:empty={!pk} role="status">
@@ -383,6 +410,7 @@
 						<span class="xs">{pk.unlocked ? 'Unlocked' : 'Locked'} · {pk.points} pts</span>
 					</div>
 					<span class="muted small">{pk.description ?? 'A secret, until someone unlocks it.'}</span>
+					{#if pk.share != null}{@render owned(pk.share)}{/if}
 					{#if pct != null && pk.progress != null && pk.goal != null}
 						<div class="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax={pk.goal} aria-valuenow={pk.progress}>
 							<span class="track"><b style:width="{pct}%"></b></span>
@@ -417,16 +445,16 @@
 			ontouchcancel={swipeEnd}
 		>
 			{#if tab === 'overview'}
-				<div class="grid fill">
+				<div class="grid fill overview" use:fillWindow>
 					<div class="col">
-						<section class="card party" aria-labelledby="party-h">
+						<section class="card party" aria-labelledby="party-h" use:fitDrops>
 							<div class="between"><h2 id="party-h">Party · {profile.party.length} of 6</h2></div>
 								<PartyCards party={profile.party} hpPercents={row.party?.map((m) => m.hpPercent)} fill />
 						</section>
 					</div>
-					<div class="col">
+					<div class="col linkcol">
 						<!-- Link cable: the heart of v2. Record, trades, who they linked with, the Link achievements, and the buttons. -->
-						<section class="card linkcard" aria-labelledby="link-h">
+						<section class="card linkcard" aria-labelledby="link-h" use:fitDrops>
 							<div class="between">
 								<h2 id="link-h" class="linkh">
 									<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"
@@ -446,30 +474,36 @@
 							{#if closed}
 								<CableClubLocked step={row?.cableClub ?? 0} who={you ? undefined : nameOf(id)} />
 							{:else}
-							<!-- Three numbers in one panel, like the points/rank/rating summary. -->
-							<dl class="linkstats">
-								<div><dt>Won</dt><dd class="w">{lr.wins}</dd></div>
-								<div><dt>Lost</dt><dd class="l">{lr.losses}</dd></div>
-								<div><dt>Trades</dt><dd>{lr.trades}</dd></div>
-								{#if lr.wins + lr.losses}
-									<span class="winbar" role="img" aria-label="{Math.round((lr.wins * 100) / (lr.wins + lr.losses))}% of link battles won"
-										><b style:width="{(lr.wins * 100) / (lr.wins + lr.losses)}%"></b></span
-									>
-								{/if}
-							</dl>
-							<div class="linkrow">
+							<!-- The record: a win-rate ring beside won / lost / trades. -->
+							{@const fought = lr.wins + lr.losses}
+							{@const rate = fought ? Math.round((lr.wins * 100) / fought) : 0}
+							<div class="record">
+								<div class="winring" style:--p="{rate}%" class:none={!fought} role="img" aria-label={fought ? `${rate}% of link battles won` : 'No link battles yet'}>
+									<span><b>{fought ? `${rate}%` : '—'}</b><small>{fought ? 'won' : 'no battles'}</small></span>
+								</div>
+								<dl class="linkstats">
+									<div><dt>Won</dt><dd class="w">{lr.wins}</dd></div>
+									<div><dt>Lost</dt><dd class="l">{lr.losses}</dd></div>
+									<div><dt>Trades</dt><dd class="t">{lr.trades}</dd></div>
+								</dl>
+							</div>
+							<div class="col tight" data-drop="4">
 								<span class="label">Linked with</span>
 								{#if partners.length}
-									<div class="partners">
-										{#each partners as p (p)}<a href="/pib/{encodeURIComponent(p)}" title={nameOf(p)}><Avatar user={p} size={28} /></a>{/each}
-									</div>
+									<ul class="partners">
+										{#each partners.slice(0, 4) as p (p)}
+											<li><a href="/pib/{encodeURIComponent(p)}"><Avatar user={p} size={22} /><span>{nameOf(p)}</span></a></li>
+										{/each}
+										{#if partners.length > 4}<li class="more muted xs">+{partners.length - 4}</li>{/if}
+									</ul>
 								{:else}
-									<span class="muted small">Nobody yet</span>
+									<span class="nobody muted small">Nobody yet. A trade or a battle puts them here.</span>
 								{/if}
 							</div>
 							{#if linkAch.length}
-								<div class="col tight">
-									<div class="between"><span class="label">Link achievements</span><span class="muted xs">{linkAch.filter((a) => a.unlocked).length} of {linkAch.length}</span></div>
+								<div class="col tight" data-drop="7">
+									<div class="between"><span class="label">Link achievements</span><span class="muted xs">{gotLink} of {linkAch.length}</span></div>
+									<span class="achbar" aria-hidden="true"><b style:width="{(gotLink * 100) / linkAch.length}%"></b></span>
 									<!-- One row of balls; hovering, focusing or tapping one shows its card under the row (tap again to
 									     close). The full cards are in the Achievements tab. -->
 									<ul class="linkballs">
@@ -499,19 +533,39 @@
 												<span class="xs">{peeked.unlocked ? 'Unlocked' : 'Locked'} · {peeked.points} pts</span>
 											</div>
 											<span class="muted small">{peeked.description ?? 'A secret, until someone unlocks it.'}</span>
+											{#if peeked.share != null}{@render owned(peeked.share)}{/if}
 										</div>
 									{/if}
 								</div>
 							{/if}
-							<button type="button" class="history" onclick={() => (historyOpen = true)}>
-								<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-									><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></svg
-								>
-								<span>Link history</span>
-							</button>
+							<div class="col tight" data-drop="6">
+								<div class="between">
+									<span class="label">Recent links</span>
+									<button type="button" class="history" onclick={() => (historyOpen = true)}>
+										<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+											><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></svg
+										>Link history</button
+									>
+								</div>
+								{#if recentLinks?.length}
+									<ul class="recent-links">
+										{#each recentLinks as e, i (i)}
+											<li data-drop={i ? 4 - i : 5}>
+												<span class="rk {e.kind === 'BATTLE' ? (e.result === 'WIN' ? 'win' : 'loss') : 'trade'}"
+													>{e.kind === 'BATTLE' ? (e.result === 'WIN' ? 'Won' : 'Lost') : e.kind === 'WONDER' ? 'Wonder' : 'Trade'}</span
+												>
+												{#if e.partner}<span class="rp"><Avatar user={e.partner} size={20} /><span>{nameOf(e.partner)}</span></span>{:else}<span class="rp muted">someone</span>{/if}
+												<span class="muted xs">{ago(Date.now() - e.at)}</span>
+											</li>
+										{/each}
+									</ul>
+								{:else if recentLinks}
+									<span class="nobody muted small">No link battles or trades kept yet.</span>
+								{/if}
+							</div>
 							<LinkHistory bind:open={historyOpen} user={id} {you} />
 							{#if !you}
-								<div class="offers">
+								<div class="offers pushed">
 									<button
 										type="button"
 										class="btn primary grow"
@@ -526,13 +580,13 @@
 									>
 								</div>
 								{#if waiting}<span class="muted xs" role="status">Waiting for <Name user={id} /> to answer… {left(waiting.expiresAt)} s</span>{/if}
-								{#if meClosed}<span class="muted xs">Your Cable Club isn't open yet: bring Mr. Pokémon's Mystery Egg back to Prof. Elm first.</span>
-								{:else if theyBusy}<span class="muted xs"><Name user={id} /> is linked with someone right now.</span>
-								{:else if ready}<span class="muted xs"><Name user={id} /> is ready to {ready === 'TRADE' ? 'trade' : 'battle'}.</span>
-								{:else if !busy}<span class="muted xs"><Name user={id} /> sees your offer wherever they are, for a minute.</span>{/if}
+								{#if meClosed}<span class="muted xs" data-drop="1">Your Cable Club isn't open yet: bring Mr. Pokémon's Mystery Egg back to Prof. Elm first.</span>
+								{:else if theyBusy}<span class="muted xs" data-drop="1"><Name user={id} /> is linked with someone right now.</span>
+								{:else if ready}<span class="muted xs" data-drop="1"><Name user={id} /> is ready to {ready === 'TRADE' ? 'trade' : 'battle'}.</span>
+								{:else if !busy}<span class="muted xs" data-drop="1"><Name user={id} /> sees your offer wherever they are, for a minute.</span>{/if}
 								{#if link.error}<span class="error xs" role="alert">{link.error}</span>{/if}
 							{:else}
-								<FindButton onclick={() => (finding = true)} />
+								<span class="pushed"><FindButton onclick={() => (finding = true)} /></span>
 								<LinkFinder bind:open={finding} />
 							{/if}
 							{/if}
@@ -642,7 +696,7 @@
 			{:else if tab === 'badges'}
 				<div class="grid badges fill">
 					<div class="col">
-						<section class="card" aria-labelledby="badges-h">
+						<section class="card badgecard" aria-labelledby="badges-h">
 							<h2 id="badges-h">Badges</h2>
 							{#each [{ label: 'Johto', names: JOHTO, mask: masks.johto, offset: 0 }, { label: 'Kanto', names: KANTO, mask: masks.kanto, offset: 8 }] as region (region.label)}
 								<div class="col tight">
@@ -713,50 +767,80 @@
 									{/if}
 								</div>
 							{:else}
-								<span class="muted xs">Pick a badge to see its Gym Leader and team.</span>
+								<div class="pick-hint"><span aria-hidden="true">👆</span><span class="muted small">Pick a badge to see its Gym Leader and team.</span></div>
 							{/if}
 						</section>
 					</div>
 					<div class="col">
 						<section class="card stats" aria-labelledby="stats-h">
 							<h2 id="stats-h">Stats</h2>
-							<div class="tiles">
-								<div class="tile wide">
-									<span class="tl">Pokédex</span>
-									<span class="tv">{profile.stats.caught}<small> / 251 caught</small></span>
+							<div class="hero-stats">
+								<div class="tile big">
+									<span class="tl"><span aria-hidden="true">📕</span> Pokédex</span>
+									<span class="tv">{profile.stats.caught}<small> / 251</small></span>
 									<span class="meter" aria-hidden="true"><b style:width="{(profile.stats.caught * 100) / 251}%"></b><i style:width="{(profile.stats.seen * 100) / 251}%"></i></span>
-									<span class="muted xs">{profile.stats.seen} seen</span>
+									<span class="muted xs">caught · {profile.stats.seen} seen</span>
 								</div>
-								<div class="tile wide">
-									<span class="tl">Badges</span>
+								<div class="tile big">
+									<span class="tl"><span aria-hidden="true">🏅</span> Badges</span>
 									<span class="tv">{johto + bitCount(masks.kanto)}<small> / 16</small></span>
 									<span class="meter" aria-hidden="true"><b style:width="{((johto + bitCount(masks.kanto)) * 100) / 16}%"></b></span>
 									<span class="muted xs">{johto} Johto · {bitCount(masks.kanto)} Kanto</span>
 								</div>
+								<div class="tile big">
+									<span class="tl"><span aria-hidden="true">⭐</span> Achievements</span>
+									<span class="tv">{row.achievementsUnlocked}{#if achievements.length}<small> / {achievements.length}</small>{/if}</span>
+									<span class="meter" aria-hidden="true"><b style:width="{achievements.length ? (row.achievementsUnlocked * 100) / achievements.length : 0}%"></b></span>
+									<span class="muted xs">{row.achievementPoints.toLocaleString()} pts</span>
+								</div>
+							</div>
+							{#if profile.reign}
+								{@const r = profile.reign}
+								{@const record = medals.includes('longest-reign')}
+								<div class="reign" class:record>
+									<span class="reign-medal"><Medals ids={['longest-reign']} size={40} /></span>
+									<div class="reign-main">
+										<span class="tl">Longest run at #1</span>
+										<span class="tv">{duration(r.to - r.from)}</span>
+										<span class="muted xs">{#if r.current}Since {when(r.from)}{:else}{when(r.from)} – {when(r.to)}{/if}</span>
+									</div>
+									<div class="reign-tags">
+										{#if r.current}<span class="tag live"><i aria-hidden="true"></i>On top now</span>{/if}
+										{#if record}<span class="tag gold">The record</span>{/if}
+									</div>
+								</div>
+							{/if}
+							<div class="tiles">
 								{#if profile.stats.playTime ?? row.playTime}
-									<div class="tile"><span class="tl">Playtime</span><span class="tv">{profile.stats.playTime ?? row.playTime}</span><span class="muted xs">hours</span></div>
+									<div class="tile"><span class="tl">Playtime</span><span class="tv">{hours(profile.stats.playTime ?? row.playTime ?? '')}</span></div>
 								{/if}
-								<div class="tile"><span class="tl">Achievements</span><span class="tv">{row.achievementsUnlocked}</span><span class="muted xs">{row.achievementPoints} pts</span></div>
+								<div class="tile">
+									<span class="tl">Party</span>
+									{#if profile.party.length}
+										<span class="party-icons">{#each profile.party as m, i (i)}<img src="/api/v1/game/icons/{m.egg ? 253 : m.species}.png" alt={m.egg ? 'Egg' : m.name} title={m.egg ? 'Egg' : `${m.nickname || m.name} Lv ${m.level}`} />{/each}</span>
+									{:else}
+										<span class="muted small">Empty</span>
+									{/if}
+								</div>
 								{#if top}
-									<div class="tile top">
+									<div class="tile">
 										<span class="tl">Top Pokémon</span>
 										<span class="top-mon"><img src="/api/v1/game/icons/{top.species}.png" alt="" /><span class="col tight"><b>{top.nickname || top.name}</b><span class="muted xs">Lv {topLevel(profile.party)}</span></span></span>
 									</div>
 								{/if}
-								<div class="tile"><span class="tl">Party</span><span class="tv">{profile.party.length}<small> / 6</small></span></div>
 								<div class="tile">
 									<span class="tl">Link battles</span>
-									<span class="tv">{lr.wins}<small> W</small> {lr.losses}<small> L</small></span>
+									<span class="tv">{lr.wins}<small>W</small> {lr.losses}<small>L</small></span>
 									{#if lr.wins + lr.losses}
 										<span class="meter win" aria-hidden="true"><b style:width="{(lr.wins * 100) / (lr.wins + lr.losses)}%"></b></span>
 										<span class="muted xs">{Math.round((lr.wins * 100) / (lr.wins + lr.losses))}% won</span>
 									{/if}
 								</div>
 								<div class="tile"><span class="tl">Trades</span><span class="tv">{lr.trades}</span></div>
-								<div class="tile wide">
+								<div class="tile">
 									<span class="tl">Linked with</span>
 									{#if partners.length}
-										<span class="pals">{#each partners as p (p)}<a href="/pib/{encodeURIComponent(p)}" title={nameOf(p)}><Avatar user={p} size={28} /></a>{/each}</span>
+										<span class="pals">{#each partners as p (p)}<a href="/pib/{encodeURIComponent(p)}" title={nameOf(p)}><Avatar user={p} size={26} /></a>{/each}</span>
 										<span class="muted xs">{players(partners.length)}</span>
 									{:else}
 										<span class="muted small">Nobody yet</span>
@@ -901,6 +985,14 @@
 		.trainer-slot,
 		.summary-slot {
 			flex: none;
+		}
+		/* Plain widths: a percentage (min(300px, 100%)) sized this row by its text's full length (870px), which
+		   wrapped it under the name and grew the header. */
+		.trainer-slot {
+			width: 300px;
+		}
+		.summary-slot {
+			width: 340px;
 		}
 	}
 	/* Between phones and wide screens (a phone held sideways, tablets): the cards wrap under the name; give them the
@@ -1141,10 +1233,11 @@
 	}
 	.linkballs {
 		list-style: none;
-		margin: 0;
+		margin: 2px 0 0;
 		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+		justify-items: center;
 		gap: 6px;
 	}
 	.linkballs li {
@@ -1168,28 +1261,27 @@
 		outline: 3px solid var(--accent-text);
 		outline-offset: 2px;
 	}
-	/* Link history (LinkHistory.svelte): battles and trades, a page at a time. */
-	.history {
+	.owned {
 		display: flex;
 		align-items: center;
-		justify-content: center;
 		gap: 8px;
-		width: 100%;
-		height: 42px;
-		padding: 0 14px;
-		border: 1px solid var(--border-strong);
-		border-radius: 10px;
-		background: var(--sunk);
+		color: var(--muted);
+	}
+	.owned b {
 		color: var(--text);
-		font: 600 14px var(--body-font);
-		cursor: pointer;
 	}
-	.history:hover {
-		border-color: var(--link);
+	.obar {
+		flex: none;
+		width: 64px;
+		height: 4px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
 	}
-	.history:focus-visible {
-		outline: 3px solid var(--accent-text);
-		outline-offset: 2px;
+	.obar b {
+		display: block;
+		height: 100%;
+		background: var(--c, var(--accent));
 	}
 	/* The ball's card: its name, what it takes, locked or not, framed in its rarity's colour. */
 	.peek {
@@ -1276,9 +1368,14 @@
 		height: 100%;
 		box-sizing: border-box;
 	}
+	/* Link cable: a blue glow under its title, the record as a win-rate ring beside the numbers, partners as chips,
+	   the newest links, and the buttons held to the bottom of the card. */
 	.linkcard {
 		border-color: var(--link);
 		box-shadow: inset 0 3px 0 var(--link);
+		background:
+			radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--link) 14%, transparent), transparent 60%),
+			var(--panel);
 	}
 	.linkh {
 		display: inline-flex;
@@ -1290,36 +1387,80 @@
 		font-size: 12px;
 		padding: 2px 8px;
 	}
+	.record {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 10px 14px;
+		border-radius: 14px;
+		background: var(--sunk);
+		border: 1px solid var(--border);
+	}
+	.winring {
+		--won: var(--grass, #3fae4a);
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 64px;
+		height: 64px;
+		border-radius: 50%;
+		background: conic-gradient(var(--won) var(--p), color-mix(in oklab, var(--danger) 70%, transparent) 0);
+		box-shadow: 0 0 18px color-mix(in srgb, var(--won) 22%, transparent);
+	}
+	.winring.none {
+		background: var(--border);
+		box-shadow: none;
+	}
+	.winring > span {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 50px;
+		height: 50px;
+		border-radius: 50%;
+		background: var(--sunk);
+		line-height: 1.1;
+	}
+	.winring b {
+		font-size: 15px;
+		font-weight: 800;
+		font-variant-numeric: tabular-nums;
+	}
+	.winring small {
+		font-size: 10px;
+		color: var(--muted);
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
 	.linkstats {
+		flex: 1;
+		min-width: 0;
 		margin: 0;
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		border-radius: 12px;
-		background: var(--sunk);
-		border: 1px solid var(--border);
-		overflow: hidden;
 	}
 	.linkstats > div {
-		padding: 10px 14px;
 		display: flex;
-		flex-direction: column;
-		gap: 2px;
+		flex-direction: column-reverse;
+		align-items: center;
+		gap: 4px;
 	}
 	.linkstats > div + div {
-		border-left: 1px solid var(--border);
+		border-left: 1px dashed var(--border);
 	}
 	.linkstats dt {
 		font-size: 11px;
-		font-weight: 600;
+		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--muted);
 	}
 	.linkstats dd {
 		margin: 0;
-		font-size: 26px;
+		font-size: 24px;
 		font-weight: 800;
-		line-height: 1.1;
+		line-height: 1;
 		font-variant-numeric: tabular-nums;
 	}
 	.linkstats dd.w {
@@ -1328,39 +1469,158 @@
 	.linkstats dd.l {
 		color: var(--danger);
 	}
-	.winbar {
-		grid-column: 1 / -1;
-		display: block;
-		height: 5px;
-		background: color-mix(in oklab, var(--danger) 45%, transparent);
-	}
-	.winbar b {
-		display: block;
-		height: 100%;
-		background: var(--grass, #3fae4a);
+	.linkstats dd.t {
+		color: var(--link);
 	}
 	.label {
 		font-size: 12px;
-		font-weight: 600;
+		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		color: var(--muted);
 	}
-	.linkrow {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-		min-height: 30px;
-	}
 	.partners {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 	.partners a {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 150px;
+		padding: 3px 10px 3px 3px;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--sunk);
+		color: var(--text);
+		font-size: 13px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.partners a span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.partners a:hover {
+		border-color: var(--link);
+	}
+	.partners .more {
+		align-self: center;
+	}
+	.nobody {
+		padding: 10px 12px;
+		border: 1px dashed var(--border);
+		border-radius: 10px;
+	}
+	.achbar {
+		display: block;
+		height: 4px;
+		border-radius: 999px;
+		background: var(--border);
+		overflow: hidden;
+	}
+	.achbar b {
+		display: block;
+		height: 100%;
+		background: var(--accent);
+	}
+	.history {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 2px 4px;
+		border: none;
+		background: none;
+		color: var(--link);
+		font: 600 12px var(--body-font);
+		cursor: pointer;
+	}
+	.history:hover {
+		text-decoration: underline;
+	}
+	.history:focus-visible {
+		outline: 3px solid var(--accent-text);
+		outline-offset: 2px;
+		border-radius: 6px;
+	}
+	.recent-links {
+		display: grid;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.recent-links li {
 		display: flex;
-		border-radius: 50%;
+		align-items: center;
+		gap: 10px;
+		padding: 7px 10px;
+		border-radius: 10px;
+		background: var(--sunk);
+		border: 1px solid var(--border);
+	}
+	.rk {
+		flex: none;
+		min-width: 52px;
+		padding: 2px 8px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 800;
+		text-align: center;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.rk.win {
+		background: color-mix(in srgb, var(--grass, #3fae4a) 22%, transparent);
+		color: var(--grass, #3fae4a);
+	}
+	.rk.loss {
+		background: color-mix(in srgb, var(--danger) 22%, transparent);
+		color: var(--danger);
+	}
+	.rk.trade {
+		background: color-mix(in srgb, var(--link) 22%, transparent);
+		color: var(--link);
+	}
+	.rp {
+		flex: 1;
+		min-width: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 13px;
+		font-weight: 600;
+	}
+	.rp span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pushed {
+		margin-top: auto;
+	}
+	/* Desktop: the party sets the row's height and the Link cable card takes exactly that (fitDrops gives up parts
+	   that don't fit), so the profile never scrolls for it. Stacked (narrow), it grows with its content. */
+	@media (min-width: 761px) {
+		/* The row is exactly the window's room (fillWindow); the party gives up its stat rows, then moves (fitDrops). */
+		.overview .party {
+			container-type: size;
+			overflow: hidden;
+		}
+		.linkcol {
+			position: relative;
+		}
+		.linkcol > .linkcard {
+			position: absolute;
+			inset: 0;
+			container-type: size;
+			overflow: hidden;
+		}
 	}
 	/* Two equal buttons that always fit the card. */
 	.offers {
@@ -1946,24 +2206,157 @@
 		flex: none;
 		image-rendering: pixelated;
 	}
-	/* Stats as tiles: the number big, a meter where there is a whole to fill. */
+	/* Stats: three headline numbers with meters, the run at #1 as a banner, then an even grid of the rest. */
+	.stats {
+		container-type: inline-size;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.hero-stats,
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 10px;
+	}
+	@container (max-width: 460px) {
+		.hero-stats,
+		.tiles {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		/* The third headline number takes the whole row rather than sitting alone; the run's tags go under it. */
+		.hero-stats > :nth-child(3) {
+			grid-column: 1 / -1;
+		}
+		.reign {
+			flex-wrap: wrap;
+			row-gap: 10px;
+		}
+		.reign-tags {
+			flex-basis: 100%;
+			justify-content: flex-start;
+		}
 	}
 	.tile {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 12px;
+		gap: 6px;
+		padding: 12px 14px;
 		border-radius: 12px;
 		background: var(--sunk);
 		border: 1px solid var(--border);
 		min-width: 0;
 	}
-	.tile.wide {
-		grid-column: span 2;
+	.tile.big {
+		gap: 8px;
+		padding: 14px 16px;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--sunk)), var(--sunk));
+	}
+	.tile.big .tv {
+		font-size: 30px;
+	}
+	.tile .meter {
+		margin-top: auto;
+	}
+	.tile.big .meter {
+		margin-top: 2px;
+	}
+	.party-icons {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 2px;
+	}
+	.party-icons img {
+		width: 100%;
+		max-width: 32px;
+		aspect-ratio: 1;
+		image-rendering: pixelated;
+	}
+	/* The longest run at #1: violet and gold like its medal, glowing gold while it is the record. */
+	.reign {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 14px 18px;
+		border-radius: 14px;
+		border: 1px solid color-mix(in srgb, #8a6fe6 50%, var(--border));
+		background:
+			radial-gradient(120% 160% at 0% 50%, color-mix(in srgb, #8a6fe6 26%, transparent), transparent 60%),
+			var(--sunk);
+	}
+	.reign.record {
+		border-color: color-mix(in srgb, #f5c842 70%, var(--border));
+		box-shadow: 0 0 18px color-mix(in srgb, #f5c842 18%, transparent), inset 0 1px 0 color-mix(in srgb, #f5c842 30%, transparent);
+	}
+	.reign-medal {
+		display: flex;
+		flex: none;
+	}
+	.reign-main {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		flex: 1;
+		min-width: 0;
+	}
+	.reign-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		justify-content: flex-end;
+	}
+	.tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 3px 10px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 800;
+		white-space: nowrap;
+	}
+	.tag.gold {
+		background: #f5c842;
+		color: #2a1d00;
+	}
+	.tag.live {
+		border: 1px solid color-mix(in srgb, var(--hp-ok) 60%, transparent);
+		color: var(--hp-ok);
+	}
+	.tag.live i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--hp-ok);
+		animation: live 1.6s ease-in-out infinite;
+	}
+	@keyframes live {
+		50% {
+			opacity: 0.3;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.tag.live i {
+			animation: none;
+		}
+	}
+	/* Badges: the hint fills the card under the badges until one is picked. */
+	.badgecard {
+		display: flex;
+		flex-direction: column;
+	}
+	.pick-hint {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-height: 80px;
+		padding: 14px;
+		border: 1px dashed var(--border);
+		border-radius: 12px;
+		text-align: center;
 	}
 	.tl {
 		font-size: 11px;

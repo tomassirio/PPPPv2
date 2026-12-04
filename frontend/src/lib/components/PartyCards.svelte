@@ -1,7 +1,7 @@
 <!-- A party as cards (the profile's Overview, the admin player page): each member's tier and stars, sprite, name,
      item, types, friendship, HP, stats with "More ›" (MonDetail, its whole sheet), moves with their cards on hover or
      focus; free slots stay as dashed places. hpPercents: the scoreboard's HP for members stored without max HP.
-     fill: the six slots share the height the parent gives. Columns follow its own width (3, 2, then 1). -->
+     fill: the six slots share the height the parent gives. data-squeeze marks what a parent's fitDrops may compact. Columns follow its own width (3, 2, then 1). -->
 <script lang="ts">
 	import DexCard from '#lib/components/DexCard.svelte';
 	import MonDetail from '#lib/components/MonDetail.svelte';
@@ -16,8 +16,8 @@
 		[`Lv ${m.level}`, m.status, m.shiny && 'shiny'].filter(Boolean).join(' · ');
 </script>
 
-<div class="cards" class:fill>
-<ul class="mons">
+<div class="cards" class:fill data-squeeze="2">
+<ul class="mons" data-squeeze="1">
 	{#each party as m, i (i)}
 		{@const pct = m.maxHp ? Math.round(((m.hp ?? 0) * 100) / m.maxHp) : (hpPercents?.[i] ?? null)}
 		<li
@@ -208,6 +208,13 @@
 	.bar b {
 		display: block;
 		height: 100%;
+	}
+	/* Short of room (the profile's fitDrops): first the stat rows go (the sheet still has them), then half the moves. */
+	.mons:global(.squeezed) .mstats {
+		display: none;
+	}
+	.cards:global(.squeezed) .moves li:nth-child(n + 3) {
+		display: none;
 	}
 	.mons {
 		display: grid;

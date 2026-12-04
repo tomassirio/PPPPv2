@@ -139,6 +139,7 @@ application:
     aaaaCalls: 5s
     bloodstains: 500ms    # battles watched for a blackout
     printouts: 1s         # Game Boy Printer paper collected
+    reigns: 10s           # who is #1 on the scoreboard (the longest-reign medal)
   gifts:
     waitingReminder: 30m  # a gift Pokémon waiting for room in a full party reminds its player this often
   progress:
@@ -187,6 +188,7 @@ application:
     ranks: 3d
     activeDays: 40d
     weeklyReports: 60d
+    reigns: 40d           # runs at #1, for the weekly report (each Pib's longest is kept for good)
 
 # The backend's secrets (GOOGLE_CLIENT_SECRET, PPPP_WORKERS_SECRET), made by turing-pi-server's cluster-secrets
 # chart from sops (config/secrets/secrets.yaml, apps.ppppv2). This chart creates no Secret.

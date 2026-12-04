@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, entryRarity, feedId, groupFeed, inFeedFilter, listNames, isChatKey, isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, padButtons, padRebind, PAD_DEFAULT, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
+import { dayLabel, duration, entryRarity, feedId, groupFeed, inFeedFilter, listNames, isChatKey, isFastKey, activityText, ago, backoff, badgeMasks, bitCount, boardRows, hue, keyName, keyToButton, padButtons, padRebind, PAD_DEFAULT, nearbyPlayers, winRate, ordinal, PRESETS, rebind, place, playerStatus, profileFrom, progressPct, rarityOf, tierOf, shownAchievements, versionOf, type ScoreRow } from './play';
 
 describe('play helpers', () => {
 	it('finds ghosts on the same tile or one step away in any cardinal direction', () => {
@@ -272,5 +272,16 @@ describe('activity feed', () => {
 		const now = new Date(2026, 10, 30, 12).getTime();
 		expect(dayLabel(now - 3_600_000, now)).toBe('Today');
 		expect(dayLabel(now - 86_400_000, now)).toBe('Yesterday');
+	});
+});
+
+describe('duration', () => {
+	it('keeps the two largest units', () => {
+		expect(duration(30_000)).toBe('under a minute');
+		expect(duration(12 * 60_000)).toBe('12m');
+		expect(duration((5 * 60 + 12) * 60_000)).toBe('5h 12m');
+		expect(duration(3 * 3_600_000)).toBe('3h');
+		expect(duration((2 * 24 + 5) * 3_600_000 + 59 * 60_000)).toBe('2d 5h');
+		expect(duration(48 * 3_600_000)).toBe('2d');
 	});
 });

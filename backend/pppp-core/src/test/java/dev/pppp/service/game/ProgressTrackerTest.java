@@ -89,7 +89,7 @@ class ProgressTrackerTest {
 
     ProgressTracker tracker() {
         return new ProgressTracker(consoles, cartridges, repo, published::add, mock(dev.pppp.repository.PlayerRepository.class),
-                history, PpppProperties.defaults(List.of(), null));
+                history, mock(dev.pppp.repository.ReignRepository.class), PpppProperties.defaults(List.of(), null));
     }
 
     List<String> scored() {

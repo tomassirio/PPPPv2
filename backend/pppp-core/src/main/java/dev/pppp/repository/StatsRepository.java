@@ -37,9 +37,9 @@ public class StatsRepository {
         return redis.opsForValue().get(WEEKLY + sunday);
     }
 
-    /** Stores the week's report unless one is there already (two requests at once). */
+    /** Stores the week's report (two requests at once write the same one). */
     public void weekly(java.time.LocalDate sunday, String json) {
-        redis.opsForValue().setIfAbsent(WEEKLY + sunday, json, keepWeekly);
+        redis.opsForValue().set(WEEKLY + sunday, json, keepWeekly);
     }
 
     public void add(String field, long by) {
