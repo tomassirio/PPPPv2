@@ -52,7 +52,7 @@ public class WorkerClient {
     private final Wire wire;
     private final String name;
     private final int cap;
-    private volatile WebSocket socket;
+    volatile WebSocket socket;
     private volatile boolean stopping;
 
     private final Ghosts ghosts;
@@ -136,11 +136,12 @@ public class WorkerClient {
         if (!out.offer(message)) log.warn("Worker socket queue full: dropped a {}", message.getClass().getSimpleName());
     }
 
-    private void dial() {
+    void dial() {
         long backoff = 1;
         while (!stopping) {
+            WebSocket s = null;
             try {
-                socket = HttpClient.newHttpClient().newWebSocketBuilder()
+                s = HttpClient.newHttpClient().newWebSocketBuilder()
                         .header(WorkerHub.SECRET_HEADER, settings.secret())
                         .connectTimeout(Duration.ofSeconds(5))
                         .buildAsync(settings.brain(), new Listener()).join();
@@ -149,10 +150,14 @@ public class WorkerClient {
                 ghosts.reconnected(); // the brain sends the others again, ours go out again
                 lastAwake = null;
                 ops.forgetWants(); // and who watches what (its hello answer)
-                send(new Wire.Note("hello", null, Map.of("name", name, "cap", cap, "running", List.copyOf(consoles.running()))));
+                // On s before it is the socket: the drain thread sends nothing on it meanwhile ("Send pending")
+                send(s, new Wire.Note("hello", null, Map.of("name", name, "cap", cap, "running", List.copyOf(consoles.running()))));
+                socket = s;
                 log.info("Worker {} connected to {}", name, settings.brain());
+                if (s.isInputClosed()) redial(s); // closed before it was ours: its listener let it go
                 return; // Listener.onClose / onError dials again
             } catch (RuntimeException e) {
+                if (s != null) s.abort(); // half made: never a second live socket, whose close would dial again
                 log.info("Brain not reachable at {} ({}), again in {} s", settings.brain(), e.getMessage(), backoff);
                 sleep(backoff);
                 backoff = Math.min(30, backoff * 2);
@@ -160,8 +165,15 @@ public class WorkerClient {
         }
     }
 
-    private void redial() {
-        socket = null;
+    /**
+     * Dials again when the current socket ends. Only the current one: the brain closes a socket a newer hello replaced,
+     * and dialing on that close made two sockets replace each other once a second, forever (prod, 2026-12-04).
+     */
+    private void redial(WebSocket ended) {
+        synchronized (this) {
+            if (socket != ended) return;
+            socket = null;
+        }
         if (!stopping) Thread.ofVirtual().name("worker-dial").start(() -> {
             sleep(1);
             dial();
@@ -184,7 +196,10 @@ public class WorkerClient {
 
     private void send(Object m) {
         WebSocket s = socket;
-        if (s == null) return;
+        if (s != null) send(s, m);
+    }
+
+    private void send(WebSocket s, Object m) {
         try {
             if (m instanceof ByteBuffer b) s.sendBinary(b, true).join();
             else s.sendText(wire.text(m), true).join();
@@ -226,14 +241,14 @@ public class WorkerClient {
         @Override
         public CompletionStage<?> onClose(WebSocket ws, int status, String reason) {
             log.warn("Brain closed the worker socket ({} {})", status, reason);
-            redial();
+            redial(ws);
             return null;
         }
 
         @Override
         public void onError(WebSocket ws, Throwable error) {
             log.warn("Worker socket failed: {}", error.getMessage());
-            redial();
+            redial(ws);
         }
     }
 

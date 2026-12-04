@@ -155,6 +155,18 @@ class WorkerSocketTest {
     }
 
     @Test
+    void aSecondSocketReplacesTheFirstOnceNotForever() throws InterruptedException {
+        WorkerClient client = worker.getBean(WorkerClient.class);
+        WebSocket first = client.socket;
+        Thread.ofVirtual().start(client::dial).join(); // a stray second dial: the brain closes the first as replaced
+        WebSocket second = client.socket;
+        assertThat(second).isNotSameAs(first);
+        Thread.sleep(3000); // the old ping-pong redialed on every replaced close, once a second
+        assertThat(client.socket).as("still the second socket").isSameAs(second);
+        assertThat(hub.workers()).containsExactly(client.name());
+    }
+
+    @Test
     void theWrongSecretIsTurnedAway() {
         assertThatThrownBy(() -> HttpClient.newHttpClient().newWebSocketBuilder()
                 .header(WorkerHub.SECRET_HEADER, "guess")
