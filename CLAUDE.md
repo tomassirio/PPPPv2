@@ -513,7 +513,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   shown on the profile, Your run, the /play Scoreboard tab and /scoreboard (podium and table).
 - Done: reigns at #1 (`Reigns`, brain only, every 10 s `pppp.jobs.reigns`: the scoreboard's first row with points; `ReignRepository`:
   hash `pibs:reign` {user, since}, sorted set `pibs:reigns` "user|from|to" by end, `pppp.retention.reigns` 40d, hash
-  `pibs:reign:best` user -> "from|to" for good; a player reset forgets theirs). The longest run of anyone is a third medal
+  `pibs:reign:best` user -> "from|to" for good; the first run fills in the runs from before tracking began, from 27 Nov 2026 (when play began), replayed from `pibs:events` as the weekly report does (`ReignRepository.backfill`, once: `pibs:reign:filled`); a player reset forgets theirs). The longest run of anyone is a third medal
   (`ScoreRow.LONGEST_REIGN` "longest-reign", violet with a gold crown; SCOREBOARD_CHANGED when it changes hands);
   Achievement entries carry `share` (% of scoreboard players holding it, `ProgressTracker.shares`), shown in each achievement card. `PlayerProfile.reign` (their longest, the live one included) shows as a "Longest run at #1" tile on the profile.
   Weekly report version 3 (`WeeklyReport.VERSION`; a kept older one is made again; v3 adds `moves` (ranks at week start vs end, the start replayed as today's total minus the stream's later points), `moments`, `catches`, `dexFirsts`, `rivalries` (link history), per-Pib rarest/days; story bits in frontend `lib/weekly.ts`): `everyone` (each Pib's week), `days`
