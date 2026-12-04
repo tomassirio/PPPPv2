@@ -16,10 +16,12 @@ import org.springframework.stereotype.Repository;
  * Who has been #1 on the scoreboard, and for how long. Hash "pibs:reign" {user, since}: the current #1 and since when
  * (epoch ms); sorted set "pibs:reigns" ("user|from|to" scored by to): every ended run, kept pppp.retention.reigns (the
  * weekly report reads it); hash "pibs:reign:best" (user -> "from|to"): each player's longest ended run, kept for good.
+ * "pibs:reign:filled": set once the runs from before tracking began were filled in (backfill).
  */
 @Repository
 public class ReignRepository {
-    private static final String CURRENT = "pibs:reign", ENDED = "pibs:reigns", BEST = "pibs:reign:best";
+    private static final String CURRENT = "pibs:reign", ENDED = "pibs:reigns", BEST = "pibs:reign:best",
+            FILLED = "pibs:reign:filled";
 
     private final StringRedisTemplate redis;
     private final Duration keep;
@@ -42,6 +44,26 @@ public class ReignRepository {
         if (was != null && was.user().equals(user)) return;
         if (was != null) end(was);
         redis.opsForHash().putAll(CURRENT, Map.of("user", user, "since", Long.toString(now)));
+    }
+
+    /** Whether the runs from before tracking began were filled in yet. */
+    public boolean filled() {
+        return Boolean.TRUE.equals(redis.hasKey(FILLED));
+    }
+
+    /**
+     * Once: the runs from before tracking began (oldest first, worked out from the stream) go in as if they had been
+     * watched; the last one, when it is the current #1's and reaches their run, becomes its start.
+     */
+    public void backfill(List<Reign> past) {
+        if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(FILLED, Long.toString(System.currentTimeMillis())))) return;
+        Reign c = current(System.currentTimeMillis());
+        for (int i = 0; i < past.size(); i++) {
+            Reign r = past.get(i);
+            if (i == past.size() - 1 && c != null && r.user().equals(c.user()) && r.to() >= c.from())
+                redis.opsForHash().put(CURRENT, "since", Long.toString(r.from()));
+            else end(r);
+        }
     }
 
     private void end(Reign r) {
