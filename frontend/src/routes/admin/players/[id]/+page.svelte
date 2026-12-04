@@ -166,11 +166,20 @@
 	// The card under the god message: one of these at a time.
 	const TABS = [
 		{ id: 'overview', label: 'Overview' },
+		{ id: 'party', label: 'Party' },
 		{ id: 'recent', label: 'Recent' },
 		{ id: 'link', label: 'Link cable' },
 		{ id: 'gb', label: 'Game Boy' }
 	] as const;
 	let tab = $state<(typeof TABS)[number]['id']>('overview');
+	// Desktop: the side column's height sets the screen's size (bezel 0.9 x width + 27px tall), and the other tabs keep
+	// Overview's height, so switching tabs never resizes the screen.
+	let sideH = $state(0);
+	let paneH = $state(0);
+	let overviewH = $state(0);
+	$effect(() => {
+		if (tab === 'overview' && paneH) overviewH = paneH;
+	});
 	let giftDialog = $state<HTMLDialogElement>();
 	let more = $state<HTMLDetailsElement>();
 	const GAME_STEPS = ['No starter yet', 'Has a starter', 'Has the Mystery Egg', 'Open (gave Elm the egg)'];
@@ -205,6 +214,23 @@
 	// What the off screen says: why it is not running.
 	const OFF = { IDLE: 'Paused', PAUSED: 'Paused', CLOSED: 'Off' };
 </script>
+
+<!-- The party filling what is left of its pane: the six slots share the height and fitDrops compacts the cards until
+     they fit (PartyCards' steps 1-2, then: no moves, tighter cards without the item line, no types, no HP numbers). The
+     squeeze wrappers are display: contents, so they only carry the class. -->
+{#snippet party(p: Profile, r: NonNullable<typeof row>)}
+	<section class="party" aria-label="{nameOf(id)}'s party" use:fitDrops>
+		<div class="cards" data-squeeze="3">
+			<div class="sq" data-squeeze="4">
+				<div class="sq" data-squeeze="5">
+					<div class="sq" data-squeeze="6">
+						<PartyCards party={p.party} hpPercents={r.party?.map((m) => m.hpPercent)} fill />
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+{/snippet}
 
 <svelte:head><title>{title(`${nameOf(id)} · Admin`)}</title></svelte:head>
 <!-- The ⋯ menu closes on a click anywhere else. -->
@@ -248,7 +274,9 @@
 					{#if row?.trainerName}<span class="chip">Trainer {row.trainerName}</span>{/if}
 					{#if row?.location}<span class="chip">{row.location}</span>{/if}
 					{#if row}<span class="chip" class:on={row.online}><span class="dot"></span>{row.online ? 'Online' : 'Offline'}</span>{/if}
-					{#if gb}<span class="chip state s-{gb.state.toLowerCase()}"><span class="dot"></span>Game Boy {LABEL[gb.state].toLowerCase()}</span>{/if}
+					{#if gb}<span class="chip state s-{gb.state.toLowerCase()}"><span class="dot"></span>Game Boy {LABEL[gb.state].toLowerCase()}</span>
+						<span class="chip">Last action {when(gb.lastActive)}</span>
+						<span class="chip">{gb.linkedWith ? 'Linked with' : gb.state === 'RUNNING' ? 'Pauses' : 'Shuts down'} {gb.linkedWith ? nameOf(gb.linkedWith) : gb.closesAt ? `in ${left(gb.closesAt)}` : '–'}</span>{/if}
 				</div>
 			</div>
 			<div class="actions">
@@ -266,11 +294,11 @@
 			</div>
 		</section>
 
-		<!-- Desktop: exactly the window's room (fillWindow), so the page never scrolls; the screen shrinks to leave the
-		     party room under it, the party compacts (fitDrops), and the tab pane scrolls inside its card. -->
-		<main class="room" use:fillWindow={{ min: 480, minWidth: 1000 }}>
-			<!-- What they see, with their party under it. -->
-			<div class="stage" class:has-party={!!profile?.party.length}>
+		<!-- Desktop: never past the window's room (fillWindow max), so the page never scrolls; the screen matches the side
+		     column's height; the Party tab's cards compact to fit their pane. -->
+		<main class="room" use:fillWindow={{ min: 480, minWidth: 1000, max: true }}>
+			<!-- What they see. -->
+			<div class="stage" style:--fit={sideH ? `${Math.floor((sideH - 27) / 0.9)}px` : null}>
 				<div class="screen">
 					{#if gb?.state === 'RUNNING'}
 								<!-- What they see: their screen with name tags, chat bubbles, notes and god messages (GameScreen),
@@ -288,20 +316,8 @@
 								</div>
 							{/if}
 				</div>
-				{#if gb}
-					<p class="facts muted small">
-						<span>Last action <b>{when(gb.lastActive)}</b></span>
-						<span>{gb.linkedWith ? 'Linked with' : gb.state === 'RUNNING' ? 'Pauses' : 'Shuts down'} <b>{gb.linkedWith ? nameOf(gb.linkedWith) : gb.closesAt ? `in ${left(gb.closesAt)}` : '–'}</b></span>
-					</p>
-				{/if}
-				{#if row && profile?.party.length}
-					<section class="party" aria-label="{nameOf(id)}'s party" use:fitDrops>
-						<span class="label">Party</span>
-						<div class="cards" data-squeeze="3"><PartyCards party={profile.party} hpPercents={row.party?.map((m) => m.hpPercent)} fill /></div>
-					</section>
-				{/if}
 			</div>
-			<div class="side">
+			<div class="side" bind:offsetHeight={sideH}>
 				{#if feature('god-messages')}<section class="panel god" aria-labelledby="god-h">
 					<h2 id="god-h" class="pixel">God message</h2>
 					{#if prayers.length}
@@ -346,7 +362,14 @@
 							<button type="button" role="tab" id="tab-{t.id}" aria-selected={tab === t.id} aria-controls="pane-{t.id}" onclick={() => (tab = t.id)}>{t.label}</button>
 						{/each}
 					</div>
-					<div class="pane" role="tabpanel" id="pane-{tab}" aria-labelledby="tab-{tab}">
+					<div
+						class="pane"
+						role="tabpanel"
+						id="pane-{tab}"
+						aria-labelledby="tab-{tab}"
+						bind:clientHeight={paneH}
+						style:--lock={tab !== 'overview' && overviewH ? `${overviewH}px` : null}
+					>
 						{#if tab === 'overview'}
 							
 					{#if row && profile}
@@ -370,13 +393,19 @@
 								<dd>{profile.stats.caught}<small>{profile.stats.seen} seen</small><span class="bar" aria-hidden="true"><span style:width={pct(profile.stats.caught, 251)}></span></span></dd>
 							</div>
 							<div><dt>Achievements</dt><dd>{row.achievementsUnlocked}<small>{row.achievementPoints} pts</small></dd></div>
-							<div><dt>Link</dt><dd>{row.link?.wins ?? 0} W · {row.link?.losses ?? 0} L<small>{row.link?.trades ?? 0} trades</small></dd></div>
+							<div><dt>Link</dt><dd>{row.link?.wins ?? 0}–{row.link?.losses ?? 0}<small>wins–losses · {row.link?.trades ?? 0} trades</small></dd></div>
 							<div><dt>Play time</dt><dd>{profile.stats.playTime ?? '–'}</dd></div>
 						</dl>
 					{:else}
 						<p class="muted">No run yet: they have not picked a game.</p>
 					{/if}
 				
+						{:else if tab === 'party'}
+							{#if row && profile?.party.length}
+								{@render party(profile, row)}
+							{:else}
+								<p class="muted">No party yet.</p>
+							{/if}
 						{:else if tab === 'recent'}
 							
 					{#if profile?.recent.length}
@@ -421,40 +450,48 @@
 									<span class="label">Game</span>
 									<b>{cart?.name ?? gb?.cartridgeId ?? 'Not picked yet'}</b>
 								</div>
+								{#if gb}
+									<div class="cart-stat">
+										<span class="label">Game save</span>
+										{#if gb.save}<b>{kb(gb.save.size)}</b><small>{when(gb.save.modified)}</small>{:else}<span class="muted">None yet</span>{/if}
+									</div>
+									<div class="cart-stat">
+										<span class="label">Resume point</span>
+										{#if gb.snapshot}<b>{kb(gb.snapshot.size)}</b><small>{when(gb.snapshot.modified)}</small>{:else}<span class="muted">None</span>{/if}
+									</div>
+								{/if}
 							</div>
-							{#if gb}
-								<dl class="tiles">
-									<div><dt>Last action</dt><dd>{when(gb.lastActive)}</dd></div>
-									<div>
-										<dt>{gb.linkedWith ? 'Linked with' : gb.state === 'RUNNING' ? 'Pauses' : 'Shuts down'}</dt>
-										<dd>{gb.linkedWith ? nameOf(gb.linkedWith) : gb.closesAt ? `in ${left(gb.closesAt)}` : '–'}</dd>
-									</div>
-									<div>
-										<dt>Game save</dt>
-										<dd>{#if gb.save}{kb(gb.save.size)}<small>{when(gb.save.modified)}</small>{:else}<span class="muted">None yet</span>{/if}</dd>
-									</div>
-									<div>
-										<dt>Resume point</dt>
-										<dd>{#if gb.snapshot}{kb(gb.snapshot.size)}<small>{when(gb.snapshot.modified)}</small>{:else}<span class="muted">None</span>{/if}</dd>
-									</div>
-								</dl>
-							{/if}
-							<div class="history-row">
-								<button type="button" class="history-open" onclick={openHistory}>
-									<span><b>Save history</b><small>{history.length ? `${history.length} ${history.length === 1 ? 'copy' : 'copies'} · newest ${when(history[0].at)}` : 'No copies yet'}</small></span>
-									<span aria-hidden="true">›</span>
-								</button>
-								{#if gb && gb.state !== 'CLOSED'}<button
-										type="button"
-										class="save-now"
-										onclick={saveNow}
-										disabled={saving || !!gb.linkedWith}
-										title={gb.linkedWith ? 'Not while linked' : 'Adds a copy of their game as it is now to the save history'}
-										><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-											><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7V3M8 21v-7h8v7" /></svg
-										>{saving ? 'Saving…' : 'Save now'}</button
-									>{/if}
-							</div>
+							<!-- The newest copies, as many as fit (fitDrops drops the oldest first); All opens the whole list. -->
+							<section class="saves" aria-labelledby="saves-h" use:fitDrops>
+								<div class="saves-head">
+									<span class="label" id="saves-h">Save history</span>
+									<small class="muted">{history.length ? `${history.length} ${history.length === 1 ? 'copy' : 'copies'}` : 'No copies yet'}</small>
+									<span class="grow"></span>
+									{#if gb && gb.state !== 'CLOSED'}<button
+											type="button"
+											class="tool save-now"
+											onclick={saveNow}
+											disabled={saving || !!gb.linkedWith}
+											title={gb.linkedWith ? 'Not while linked' : 'Adds a copy of their game as it is now to the save history'}
+											><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+												><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7V3M8 21v-7h8v7" /></svg
+											>{saving ? 'Saving…' : 'Save now'}</button
+										>{/if}
+									{#if history.length}<button type="button" class="tool" onclick={openHistory}>All ›</button>{/if}
+								</div>
+								{#if history.length}
+									<ul class="history">
+										{#each history.slice(0, 8) as s, i (s.stamp)}
+											<li data-drop={100 - i}>
+												<span>{new Date(s.at).toLocaleString()}<small>{when(s.at)}</small></span>
+												<button type="button" class="tool" onclick={() => restore(s)}>Restore</button>
+											</li>
+										{/each}
+									</ul>
+								{:else}
+									<p class="muted small">A copy every 5 minutes while their Game Boy runs.</p>
+								{/if}
+							</section>
 						{/if}
 					</div>
 				</section>
@@ -587,17 +624,6 @@
 		position: relative; /* the cards and the chat overlay sit over the live screen */
 		width: 100%;
 	}
-	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 16px;
-		margin: 0;
-		padding: 0 4px;
-	}
-	.facts b {
-		color: var(--text);
-		font-weight: 600;
-	}
 	.side {
 		display: flex;
 		flex-direction: column;
@@ -605,52 +631,94 @@
 		min-width: 0;
 	}
 	@media (min-width: 1000px) {
+		/* At most the window's room (fillWindow max), otherwise as tall as the side column; the screen as big as that
+		   height allows (--fit, from the side's height), leaving the side at least 400px. */
 		.room {
-			/* Wide enough on the left for the party's three columns (PartyCards: 640px and up). */
-			grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+			container-type: inline-size;
+			grid-template-columns: auto minmax(400px, 1fr);
+			grid-template-rows: minmax(0, 1fr);
 			align-items: stretch;
 		}
 		.stage {
-			container-type: size;
+			min-height: 0;
+			width: min(var(--fit, 100%), 100cqw - 416px);
+		}
+		/* Its own height, not the row's: stretched, it would follow the screen it sizes and never shrink back. */
+		.side {
+			min-height: 0;
+			align-self: start;
+			max-height: 100%;
+		}
+		.side > .card {
 			min-height: 0;
 		}
-		/* The bezel is about 0.9 x its width + 27px tall: the screen takes at most the column's height (less the facts
-		   line); with the party under it, what is left over two rows of compact party cards (~380px), at most 55%. */
-		.screen {
-			align-self: center;
-			width: min(100%, calc((100cqh - 54px) / 0.9));
+		.side .pane {
+			flex: 1 1 auto; /* a 0 basis would ignore the locked height in a card sized by its content */
+			min-height: 0;
+			height: var(--lock, auto);
+			overflow-y: auto;
 		}
-		.has-party .screen {
-			width: min(100%, calc((min(100cqh - 380px, 55cqh) - 27px) / 0.9));
+		.pane .tiles.three {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
-		.stage .party {
+		.tiles.three dd {
+			white-space: nowrap;
+		}
+		.tiles.three dd small {
+			white-space: normal;
+		}
+		.pane .saves {
 			flex: 1;
 			min-height: 0;
 			container-type: size;
 			overflow: hidden;
-			padding-right: 8px; /* room for the tier tags sticking out of the right-hand cards */
 		}
-		.stage .cards {
+		.pane .party {
+			flex: 1;
+			min-height: 0;
+			container-type: size;
+			overflow: hidden;
+			padding-top: 8px; /* the tier tags stick out 7px above the top row */
+		}
+		.pane .cards {
 			flex: 1;
 			min-height: 0;
 			display: flex;
 			flex-direction: column;
 		}
-		/* Past PartyCards' own steps (stat rows, then half the moves): the moves go too. */
+		.sq {
+			display: contents;
+		}
+		/* Always two columns of three rows here, however narrow (PartyCards drops to one column below 380px). */
+		.pane .party :global(.mons) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 		.cards:global(.squeezed) :global(.moves) {
 			display: none;
 		}
-		.side {
-			min-height: 0;
+		[data-squeeze='4']:global(.squeezed) :global(.mcard) {
+			padding: 8px 10px;
+			gap: 6px;
 		}
-		.side > .card {
-			flex: 1;
-			min-height: 0;
+		[data-squeeze='4']:global(.squeezed) :global(.mcard .ell) {
+			display: none;
 		}
-		.side .pane {
-			flex: 1;
-			min-height: 0;
-			overflow-y: auto;
+		[data-squeeze='5']:global(.squeezed) :global(.mcard .types) {
+			display: none;
+		}
+		[data-squeeze='6']:global(.squeezed) :global(.mcard .col.tight > .between) {
+			display: none;
+		}
+		/* Last: smaller sprites, tighter cards and gaps. */
+		[data-squeeze='6']:global(.squeezed) :global(.mons) {
+			gap: 8px;
+		}
+		[data-squeeze='6']:global(.squeezed) :global(.mcard) {
+			padding: 6px 10px;
+		}
+		[data-squeeze='6']:global(.squeezed) :global(.mcard .mon) {
+			width: 36px;
+			height: 36px;
 		}
 	}
 	.tablist {
@@ -803,55 +871,27 @@
 		text-transform: uppercase;
 		color: var(--muted);
 	}
-	.history-row {
-		margin-top: 12px;
-		display: flex;
-		gap: 8px;
-		align-items: stretch;
+	.cart-stat {
+		text-align: right;
 	}
-	.save-now {
-		flex: none;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: auto !important;
-	}
-	.history-open {
-		flex: 1;
-		min-width: 0;
-		width: 100%;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 10px 12px;
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		background: var(--sunk);
-		color: var(--text);
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-	}
-	.history-open:hover {
-		border-color: var(--border-strong);
-	}
-	.history-open:focus-visible {
-		outline: 2px solid var(--accent-text);
-		outline-offset: 2px;
-	}
-	.history-open > span:first-child {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.history-open small {
+	.cart-stat small {
 		color: var(--muted);
 		font-size: 12px;
 	}
-	.history-open > span:last-child {
-		font-size: 20px;
-		color: var(--muted);
+	.saves {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.saves-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.save-now {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 	}
 	.history-dialog {
 		width: min(520px, calc(100vw - 24px));
@@ -1197,6 +1237,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
+		padding-right: 8px; /* room for the tier tags sticking out of the right-hand cards (the pane scrolls, so clips) */
 	}
 	/* Phones: the player's header as a centred stack (avatar, name, e-mail, chips), Public profile full width. */
 	@media (max-width: 760px) {
