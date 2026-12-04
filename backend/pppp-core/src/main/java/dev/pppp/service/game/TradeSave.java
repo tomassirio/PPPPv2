@@ -1,20 +1,24 @@
 package dev.pppp.service.game;
 
 import dev.pppp.emulator.Bus;
+import java.util.function.Predicate;
 
 /**
- * The save a link trade makes (pret engine/menus/save.asm SaveAfterLinkTrade: SavePokemonData, SaveChecksum,
- * SaveBackupPokemonData, SaveBackupChecksum), so a Wonder Trade sticks: Reset boots from the battery save, and without
- * this the Pokémon sent would come back (while its copy waits in the pool). Only the Pokémon data is saved (party,
- * Pokédex, current box): the player's position and items stay as they last saved them, as after a real trade.
+ * Makes a Wonder Trade stick in the battery save, as a link trade's save would (pret engine/menus/save.asm
+ * SaveAfterLinkTrade): Reset boots from the battery save, and without this the Pokémon sent would come back (while its
+ * copy waits in the pool). A link trade saves the whole game first, so its party in WRAM is the saved one; a Wonder
+ * Trade does not, so WRAM may hold play the player never saved (a catch, a deposit, a party reordered). Copying
+ * wPokemonData over the save then glued that unsaved party onto the older save, and a Reset loaded the mix: a Pokémon
+ * in the saved party could be overwritten by the one that arrived (2026-12-03). So the trade's edit (one leaves, one
+ * joins) is made to each saved copy of the Pokémon data on its own (sPokemonData and sBackupPokemonData, the game's
+ * own copies of wPokemonData, so GiftMon's WRAM addresses fit them shifted), leaving the rest as it was saved.
  * <p>
- * wPokemonData .. wPokemonDataEnd is copied over sPokemonData and sBackupPokemonData. The save's checksums are plain
- * 16-bit sums (Checksum: e + byte, d + carry) over regions that include those copies; Gold and Silver sum their backup
- * over several sections, Crystal over one, so instead of summing again each checksum moves by (new bytes' sum - old
- * bytes' sum), which gives what the game would compute in either layout. Written between frames while the player is
- * free in the overworld (WRAM bank 1 in, save RAM closed), opening and closing save RAM as OpenSRAM / CloseSRAM do.
- * Addresses from pret pokecrystal11.sym / pokegold.sym (Silver shares Gold's). A copy whose check values are not
- * SAVE_CHECK_VALUE_1 / _2 (never saved there) is left alone.
+ * The save's checksums are plain 16-bit sums (Checksum: e + byte, d + carry) over regions that include those copies;
+ * Gold and Silver sum their backup over several sections, Crystal over one, so instead of summing again each checksum
+ * moves by (new bytes' sum - old bytes' sum), which gives what the game would compute in either layout. Written between
+ * frames while the player is free in the overworld (WRAM bank 1 in, save RAM closed), opening and closing save RAM as
+ * OpenSRAM / CloseSRAM do. Addresses from pret pokecrystal11.sym / pokegold.sym (Silver shares Gold's). A copy whose
+ * check values are not SAVE_CHECK_VALUE_1 / _2 (never saved there) is left alone.
  */
 final class TradeSave {
     private TradeSave() {}
@@ -48,20 +52,40 @@ final class TradeSave {
         }
     }
 
-    /** Saves the Pokémon data into the main copy and the backup. False (nothing written) when the game was never saved. */
-    static boolean save(Bus bus, PokemonGen2 game) {
+    /**
+     * Makes the edit (GiftMon calls at WRAM addresses) to the saved Pokémon data: the main copy, then the backup when
+     * it was saved. False, nothing written, when the game was never saved or the edit refuses the main copy (say its
+     * party is full); a backup that refuses keeps what it had.
+     */
+    static boolean save(Bus bus, PokemonGen2 game, Predicate<Bus> edit) {
         Layout at = layout(game);
-        byte[] now = new byte[at.pokemonEnd() - at.pokemon()];
-        for (int i = 0; i < now.length; i++) now[i] = (byte) bus.getByte(at.pokemon() + i);
         bus.setByte(RAMG, SRAM_ENABLE);
         try {
-            if (!valid(bus, at.check1(), at.check2())) return false;
-            copy(bus, now, at.data(), at.checksum());
-            if (valid(bus, at.backupCheck1(), at.backupCheck2())) copy(bus, now, at.backupData(), at.backupChecksum());
+            if (!valid(bus, at.check1(), at.check2()) || !edit(bus, at, at.data(), at.checksum(), edit)) return false;
+            if (valid(bus, at.backupCheck1(), at.backupCheck2())) edit(bus, at, at.backupData(), at.backupChecksum(), edit);
             return true;
         } finally {
             bus.setByte(RAMG, SRAM_DISABLE);
         }
+    }
+
+    /** One saved copy: read, edited as if it were wPokemonData, written back when the edit took. */
+    private static boolean edit(Bus bus, Layout at, int[] data, int[] checksum, Predicate<Bus> edit) {
+        bus.setByte(RAMB, data[0]);
+        byte[] copy = new byte[at.pokemonEnd() - at.pokemon()];
+        for (int i = 0; i < copy.length; i++) copy[i] = (byte) bus.getByte(data[1] + i);
+        Bus saved = new Bus() {
+            public int getByte(int address) {
+                return copy[address - at.pokemon()] & 0xFF;
+            }
+
+            public void setByte(int address, int value) {
+                copy[address - at.pokemon()] = (byte) value;
+            }
+        };
+        if (!edit.test(saved)) return false;
+        copy(bus, copy, data, checksum);
+        return true;
     }
 
     /** Writes bytes at data and moves the little-endian checksum by their change. */

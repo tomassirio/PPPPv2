@@ -3,6 +3,7 @@ package dev.pppp.service.game;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import dev.pppp.emulator.Bus;
 import dev.pppp.emulator.Button;
 import dev.pppp.emulator.EmulatorHost;
 import java.nio.file.Files;
@@ -124,14 +125,26 @@ class WonderTradeTest {
             String why = free(host, game);
             assumeTrue(why == null, state.getParent().getFileName() + ": " + why);
             assumeTrue(Boolean.TRUE.equals(host.withBus(bus -> TradeSave.saved(bus, g))), "never saved");
-            int before = host.withBus(bus -> bus.getByte(g.partyCount()));
-            // One leaves (a full party), or one arrives (room): either way the save must carry it through a Reset.
-            int expected = before == 6 ? 5 : before + 1;
-            boolean saved = host.withBus(bus -> {
-                if (before == 6) GiftMon.remove(bus, g, before - 1);
-                else GiftMon.add(bus, g, new GiftMon.Spec("Eevee", 20, List.of("Tackle", "Tail Whip"), false, false), new Random(1));
-                return TradeSave.save(bus, g);
+            // The party as saved (an edit that writes nothing), and its first member.
+            int[] savedBefore = new int[2];
+            host.withBus(bus -> TradeSave.save(bus, g, s -> {
+                savedBefore[0] = s.getByte(g.partyCount());
+                savedBefore[1] = s.getByte(g.partyCount() + 1);
+                return false;
+            }));
+            int before = savedBefore[0];
+            assumeTrue(before >= 1, "no saved party");
+            // Play never saved: the first member leaves WRAM's party only (as a deposit or a trade away would).
+            // The trade must not carry that into the save (it once copied WRAM's party over it, 2026-12-03).
+            host.withBus(bus -> {
+                if (bus.getByte(g.partyCount()) >= 2) GiftMon.remove(bus, g, 0);
+                return null;
             });
+            // One leaves (a full saved party), or one arrives (room): either way the save must carry it through a Reset.
+            int expected = before == 6 ? 5 : before + 1;
+            boolean saved = host.withBus(bus -> TradeSave.save(bus, g, s -> before == 6
+                    ? removeLast(s, g)
+                    : GiftMon.add(s, g, new GiftMon.Spec("Eevee", 20, List.of("Tackle", "Tail Whip"), false, false), new Random(1))));
             assertThat(saved).isTrue();
             // Every checksum is what the game itself would compute: the main copy's, and Crystal's one-piece backup.
             int[] sums = host.withBus(bus -> {
@@ -169,9 +182,15 @@ class WonderTradeTest {
             int after = host.withBus(bus -> bus.getByte(g.partyCount()));
             System.out.println(state.getParent().getFileName() + " " + cart + ": party " + before + " -> traded, after Reset " + after);
             assertThat(after).as("party after Reset").isEqualTo(expected);
+            assertThat((int) host.<Integer>withBus(bus -> bus.getByte(g.partyCount() + 1))).as("the saved first member, kept").isEqualTo(savedBefore[1]);
         } finally {
             host.shutdown();
         }
+    }
+
+    private static boolean removeLast(Bus bus, PokemonGen2 g) {
+        GiftMon.remove(bus, g, bus.getByte(g.partyCount()) - 1);
+        return true;
     }
 
     /** Waits (closing what is open) until the player is free in the overworld; why not, else null. */

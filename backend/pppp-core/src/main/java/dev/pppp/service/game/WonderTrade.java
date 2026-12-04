@@ -1,6 +1,7 @@
 package dev.pppp.service.game;
 
 import dev.pppp.config.PpppProperties;
+import dev.pppp.emulator.Bus;
 
 import dev.pppp.model.LiveEvent;
 import dev.pppp.model.WonderMon;
@@ -28,8 +29,9 @@ import org.springframework.stereotype.Service;
  * <p>
  * On the console it is one step, free in the overworld: the Pokémon leaves the party (its bytes kept as the game has
  * them: OT, DVs, moves, item, nickname) and the other joins at the end, as a trade would have it: evolving if it
- * evolves by trade (GiftMon.arrive), marked in the Pokédex. Then the game is saved as a link trade saves it
- * (TradeSave: the Pokémon data, main copy and backup), so Reset cannot undo it; the same when a Pokémon arrives later.
+ * evolves by trade (GiftMon.arrive), marked in the Pokédex. The same swap is made to the saved party (TradeSave: main
+ * copy and backup), so Reset cannot undo it, and play never saved stays unsaved; the same when a Pokémon arrives later
+ * (it waits while the saved party is full).
  * The game must have been saved once before; a Pokémon holding Mail cannot go.
  * Events: WONDER_TRADE {user, gave, got, from} (a swap), WONDER_ARRIVED {user, got, from} (a delivery), WONDER_POOL
  * {users} (who has one waiting, oldest first) whenever the pool changes.
@@ -120,17 +122,18 @@ public class WonderTrade {
             if (!TradeSave.saved(bus, rom)) return new Outcome("Save your game once first", null, null);
             key[0] = key(gave);
             if (repo.given(userId, key[0])) return new Outcome("This Pokémon has been Wonder Traded before", null, null);
+            GiftMon.Raw got = incoming == null ? null : GiftMon.arrive(rom, raw(incoming));
+            String sent = key[0];
+            // The same swap in the save (Reset cannot undo it), made to the saved party: not WRAM's, which may hold
+            // play never saved. Not saved there (caught since): nothing leaves the save, a Reset loses it anyway.
+            boolean saved = TradeSave.save(bus, rom, s -> {
+                int at = slotOf(s, rom, sent);
+                if (at >= 0) GiftMon.remove(s, rom, at);
+                return got == null || GiftMon.put(s, rom, got);
+            });
+            if (!saved) return new Outcome("Your saved party is full: save the game, then try again", null, null);
             GiftMon.remove(bus, rom, slot);
-            if (incoming == null) {
-                TradeSave.save(bus, rom); // as a link trade saves: Reset cannot bring it back
-                return new Outcome(null, gave, null);
-            }
-            GiftMon.Raw got = GiftMon.arrive(rom, raw(incoming));
-            if (!GiftMon.put(bus, rom, got)) { // could not join: the one sent goes back
-                GiftMon.put(bus, rom, gave);
-                return new Outcome("The trade didn't go through: try again", null, null);
-            }
-            TradeSave.save(bus, rom);
+            if (got != null) GiftMon.put(bus, rom, got); // room: one just left
             return new Outcome(null, gave, got);
         });
         if (out == null) throw new IllegalStateException("Wonder Trade needs your Gold, Silver or Crystal running");
@@ -171,8 +174,10 @@ public class WonderTrade {
                 PokemonGen2 rom = game.maps();
                 GiftMon.Raw arrived = GiftMon.arrive(rom, raw(next));
                 Boolean done = consoles.withBus(id, bus -> {
-                    if (PokecenterDig.busy(game, bus) != null || !GiftMon.put(bus, rom, arrived)) return false;
-                    TradeSave.save(bus, rom);
+                    if (PokecenterDig.busy(game, bus) != null || GiftMon.partyFull(bus, rom)) return false;
+                    // Into the saved party too (not WRAM's copied over it): one full there waits for a save with room.
+                    if (!TradeSave.save(bus, rom, s -> GiftMon.put(s, rom, arrived))) return false;
+                    GiftMon.put(bus, rom, arrived);
                     return true;
                 });
                 if (!Boolean.TRUE.equals(done)) continue;
@@ -202,7 +207,7 @@ public class WonderTrade {
     }
 
     /** Another party member, not an egg, with HP left. */
-    private static boolean anotherFighter(dev.pppp.emulator.Bus bus, PokemonGen2 rom, int slot) {
+    private static boolean anotherFighter(Bus bus, PokemonGen2 rom, int slot) {
         int count = bus.getByte(rom.partyCount());
         for (int i = 0; i < count; i++) {
             if (i == slot || GiftMon.egg(bus, rom, i)) continue;
@@ -210,6 +215,15 @@ public class WonderTrade {
             if (r != null && ((r.mon()[34] & 0xFF) << 8 | r.mon()[35] & 0xFF) > 0) return true;
         }
         return false;
+    }
+
+    /** The party slot holding the Pokémon with this key, else -1. */
+    static int slotOf(Bus bus, PokemonGen2 rom, String key) {
+        for (int i = 0, count = bus.getByte(rom.partyCount()); i < count && i < 6; i++) {
+            GiftMon.Raw r = GiftMon.read(bus, rom, i);
+            if (r != null && key(r).equals(key)) return i;
+        }
+        return -1;
     }
 
     /** "{OT ID}:{DVs}:{species}" in hex: the same Pokémon, wherever it is. */
