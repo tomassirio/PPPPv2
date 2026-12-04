@@ -6,6 +6,13 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.39',
+		date: '2026-12-04',
+		items: [
+			"Wonder Trade no longer overwrites a Pokémon in your saved party when you Reset after a trade. If your saved party is full, save the game with a free slot and the Pokémon on its way will join you."
+		]
+	},
+	{
 		version: '2.2.38',
 		date: '2026-12-03',
 		items: [
