@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.function.Predicate;
 import org.springframework.context.ApplicationEventPublisher;
@@ -47,8 +48,13 @@ public class LinkService {
     // a single backend pod. More pods: move both to Redis with TTLs and route the link to the pod holding the consoles.
     /** Pending challenges by the challenged player. */
     private final Map<String, Challenge> challenges = new HashMap<>();
-    /** Running sessions, one entry per player. */
-    private final Map<String, SessionEvent> sessions = new HashMap<>();
+    /**
+     * Running sessions, one entry per player. Written under the lock; read without it by {@link #partner}, which the
+     * brain asks on every screen frame on the thread reading that worker's socket: locked, it waited out sweep's calls
+     * to that very worker, whose replies that thread could not read, so every call, input and cable byte of a linked
+     * pair stalled 5 s at a time (2026-12-05).
+     */
+    private final Map<String, SessionEvent> sessions = new ConcurrentHashMap<>();
     /** Linked players standing in a link room that does not fit their session's kind: userId -> room. */
     private final Map<String, String> wrongRoom = new HashMap<>();
     /** Linked players who have been in the link room that fits their session: leaving it ends the session. */
@@ -100,7 +106,7 @@ public class LinkService {
     }
 
     /** Who the player is in a link session with, or null. */
-    public synchronized String partner(String userId) {
+    public String partner(String userId) {
         SessionEvent s = sessions.get(userId);
         return s == null ? null : s.a().equals(userId) ? s.b() : s.a();
     }
