@@ -254,7 +254,7 @@ public class LinkService {
         // A cable that came out mid-battle (a restart, a crash) leaves both games waiting forever in the link room, as
         // a real Game Boy would: after strandedLimit their console is reset, back to the save the receptionist made.
         for (String id : consoles.running()) {
-            if (sessions.containsKey(id) || !consoles.isAwake(id)) {
+            if (sessions.containsKey(id) || !awake(id)) {
                 stranded.remove(id);
                 continue;
             }
@@ -275,12 +275,13 @@ public class LinkService {
         for (var t : List.copyOf(talk.entrySet())) {
             SessionEvent s = sessions.get(t.getKey());
             if (s == null || t.getValue() < now) talk.remove(t.getKey());
-            else if (atReceptionist(t.getKey(), s.kind())) {
-                talk.remove(t.getKey());
+            else {
                 try {
+                    if (!atReceptionist(t.getKey(), s.kind())) continue;
+                    talk.remove(t.getKey());
                     consoles.press(t.getKey(), "a", 1);
                 } catch (IllegalStateException e) {
-                    // console gone meanwhile; the session sweep below ends what needs ending
+                    // console gone or not answering this second; the session sweep below ends what needs ending
                 }
             }
         }
@@ -301,7 +302,13 @@ public class LinkService {
                 String map = map(id);
                 if (map == null) continue; // cannot tell this second
                 String room = PokecenterDig.LINK_ROOMS.contains(map) ? map : null;
-                if (room != null && fits(s.kind(), room) && visited.add(id)) consoles.pin(id, false);
+                if (room != null && fits(s.kind(), room) && visited.add(id)) {
+                    try {
+                        consoles.pin(id, false);
+                    } catch (IllegalStateException e) {
+                        visited.remove(id); // not answering: the next sweep frees their arrows
+                    }
+                }
                 else if (room == null && visited.contains(id) && outside.merge(id, 1, Integer::sum) >= leaveReadings) {
                     finished = id + " in " + map;
                 }
@@ -428,8 +435,25 @@ public class LinkService {
         consoles.call(id, "dig.dig", Map.of("kind", kind));
     }
 
+    /**
+     * The player's map, or null when it cannot be told this second: another WRAM bank is in, or their worker did not
+     * answer. One slow console must not stop the sweep for every other session.
+     */
     private String map(String id) {
-        return (String) consoles.call(id, "dig.map", null);
+        try {
+            return (String) consoles.call(id, "dig.map", null);
+        } catch (IllegalStateException e) {
+            return null;
+        }
+    }
+
+    /** Whether the player's console runs; false when its worker does not answer (asked again next second). */
+    private boolean awake(String id) {
+        try {
+            return consoles.isAwake(id);
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 
     private boolean atReceptionist(String id, String kind) {
