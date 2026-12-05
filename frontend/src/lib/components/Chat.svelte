@@ -120,8 +120,12 @@
 		commands().then((c) => (commandList = c));
 	});
 
+	// Chat stays mounted on /play all session: an untrimmed list grew every message's sort and render until the game
+	// slowed to a crawl. At the bottom only the newest KEEP stay; a reader scrolled up keeps what they loaded.
+	const KEEP = 200;
 	async function add(incoming: ChatMessage[]) {
-		messages = merge(messages, incoming);
+		if (stick && messages.length + incoming.length > KEEP) hasMore = true; // trimmed: scrolling up loads them again
+		messages = merge(messages, incoming, stick ? KEEP : Infinity);
 		await tick();
 		pin();
 	}

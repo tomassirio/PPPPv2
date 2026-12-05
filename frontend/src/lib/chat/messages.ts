@@ -41,11 +41,12 @@ export function compareIds(a: string, b: string): number {
 	return am - bm || as - bs;
 }
 
-/** Merges incoming messages (any order) into the list: oldest first, no duplicate ids. */
-export function merge(list: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+/** Merges incoming messages (any order) into the list: oldest first, no duplicate ids, the newest `keep` at most. */
+export function merge(list: ChatMessage[], incoming: ChatMessage[], keep = Infinity): ChatMessage[] {
 	const byId = new Map(list.map((m) => [m.id, m]));
 	for (const m of incoming) byId.set(m.id, m);
-	return [...byId.values()].sort((a, b) => compareIds(a.id, b.id));
+	const all = [...byId.values()].sort((a, b) => compareIds(a.id, b.id));
+	return all.length > keep ? all.slice(-keep) : all;
 }
 
 export const remove = (list: ChatMessage[], id: string) => list.filter((m) => m.id !== id);

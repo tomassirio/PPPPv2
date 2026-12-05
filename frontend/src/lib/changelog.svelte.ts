@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.46',
+		date: '2026-12-06',
+		items: ['The game no longer slows to a crawl after a long time on /play: a busy chat used to pile up and drag the page down, Fast or not.']
+	},
+	{
 		version: '2.2.44',
 		date: '2026-12-05',
 		items: ['Linking really works now: in the Trade Center and the Colosseum your Game Boy no longer lags seconds behind your buttons or runs you into the wall.']
