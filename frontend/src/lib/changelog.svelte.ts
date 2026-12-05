@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.44',
+		date: '2026-12-05',
+		items: ['Linking really works now: in the Trade Center and the Colosseum your Game Boy no longer lags seconds behind your buttons or runs you into the wall.']
+	},
+	{
 		version: '2.2.43',
 		date: '2026-12-04',
 		items: [
