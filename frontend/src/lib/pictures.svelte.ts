@@ -11,6 +11,10 @@ let loadedAt = 0;
 
 let listening = false;
 
+// Everyone a load already answered for, with or without a photo or name. Testing the maps alone refetched (and
+// re-rendered every name, the whole chat included) every 10 s while a player without a photo was on screen.
+const looked = new Set<string>();
+
 /** Loads photos and names the first time, and again when someone unknown shows up, at most every 10 s. */
 export async function needPicture(user: string) {
 	if (!listening) {
@@ -19,7 +23,7 @@ export async function needPicture(user: string) {
 			pictures.names = { ...pictures.names, [e.user]: e.name };
 		});
 	}
-	if ((user in pictures.byUser && user in pictures.names) || Date.now() - loadedAt < 10_000) return;
+	if (looked.has(user) || Date.now() - loadedAt < 10_000) return;
 	loadedAt = Date.now();
 	try {
 		const [byUser, names] = await Promise.all([
@@ -28,6 +32,7 @@ export async function needPicture(user: string) {
 		]);
 		pictures.byUser = byUser;
 		pictures.names = names;
+		[user, ...Object.keys(byUser), ...Object.keys(names)].forEach((u) => looked.add(u));
 	} catch {
 		/* initials and e-mail names instead */
 	}

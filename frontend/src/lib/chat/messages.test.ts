@@ -26,6 +26,11 @@ describe('chat messages', () => {
 		expect(ids(list)).toEqual(['0-0', '0-1', '1-0', '2-0', '3-0', '4-0']);
 	});
 
+	it('keeps only the newest lines when given a limit', () => {
+		const list = merge([msg('1-0'), msg('2-0'), msg('3-0')], [msg('5-0'), msg('4-0')], 3);
+		expect(ids(list)).toEqual(['3-0', '4-0', '5-0']);
+	});
+
 	it('sets one message\'s reactions and finds the viewer\'s own', () => {
 		const list = setReactions([msg('1-0'), msg('2-0')], '2-0', { like: ['a', 'b'], angry: ['c'] });
 		expect(list[0].reactions).toBeUndefined();
