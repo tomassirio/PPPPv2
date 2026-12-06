@@ -7,7 +7,7 @@
 
 	let { inline = false }: { inline?: boolean } = $props();
 	const shell = $derived(currentShell.value);
-	const uid = $props.id(); // two pickers on the page (pad corner, landscape rail): separate radio groups
+	const uid = $props.id(); // a unique radio group name per inline grid
 </script>
 
 {#if inline}

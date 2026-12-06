@@ -168,7 +168,7 @@
 			{KEY_BINDINGS.map((b) => `${LABELS[b]}: ${keyName(keys.bindings[b])}`).join(', ')}
 		</p>
 	{/if}
-	<p class="note" role="status" aria-live="polite">{keys.error || note || layout === 'custom' ? 'Click a key to change it. Saved to your account.' : 'Saved to your account.'}</p>
+	<p class="note" role="status" aria-live="polite">{keys.error || note || (layout === 'custom' ? 'Click a key to change it. Saved to your account.' : 'Saved to your account.')}</p>
 </section>
 
 <style>
@@ -226,10 +226,6 @@
 		font: inherit;
 		color: inherit;
 		cursor: pointer;
-	}
-	button:focus-visible {
-		outline: 3px solid var(--accent-text);
-		outline-offset: 2px;
 	}
 	button:focus-visible {
 		outline: 3px solid var(--accent-text);

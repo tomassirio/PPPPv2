@@ -72,21 +72,23 @@
 	<ShellPicker inline />
 </section>
 
-<section class="group" aria-labelledby="ui-open-h">
-	<h3 id="ui-open-h">Open by themselves</h3>
-	{#if feature('daily-rewards')}
-		<label class="row">
-			<span>Daily reward</span>
-			<input type="checkbox" checked={autoOpen.daily} onchange={(e) => setAutoOpen('daily', e.currentTarget.checked)} />
-		</label>
-	{/if}
-	{#if feature('weekly-report')}
-		<label class="row">
-			<span>Weekly report on Sundays</span>
-			<input type="checkbox" checked={autoOpen.weekly} onchange={(e) => setAutoOpen('weekly', e.currentTarget.checked)} />
-		</label>
-	{/if}
-</section>
+{#if feature('daily-rewards') || feature('weekly-report')}
+	<section class="group" aria-labelledby="ui-open-h">
+		<h3 id="ui-open-h">Open by themselves</h3>
+		{#if feature('daily-rewards')}
+			<label class="row">
+				<span>Daily reward</span>
+				<input type="checkbox" checked={autoOpen.daily} onchange={(e) => setAutoOpen('daily', e.currentTarget.checked)} />
+			</label>
+		{/if}
+		{#if feature('weekly-report')}
+			<label class="row">
+				<span>Weekly report on Sundays</span>
+				<input type="checkbox" checked={autoOpen.weekly} onchange={(e) => setAutoOpen('weekly', e.currentTarget.checked)} />
+			</label>
+		{/if}
+	</section>
+{/if}
 
 {#if sideways}
 	<section class="corner-section" aria-labelledby="corner-h">
@@ -338,10 +340,6 @@
 		font: inherit;
 		color: inherit;
 		cursor: pointer;
-	}
-	button:focus-visible {
-		outline: 3px solid var(--accent-text);
-		outline-offset: 2px;
 	}
 	button:focus-visible {
 		outline: 3px solid var(--accent-text);

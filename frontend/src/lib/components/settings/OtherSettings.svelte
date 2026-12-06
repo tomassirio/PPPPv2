@@ -13,16 +13,20 @@
 	const email = $derived(config.mail && feature('weekly-email') && feature('weekly-report'));
 
 	$effect(() => {
-		if (open && email) api<Notifications>('GET', '/me/notifications').then((n) => (mine = n), () => (error = "Couldn't load your email settings."));
+		if (open && email) {
+			error = '';
+			api<Notifications>('GET', '/me/notifications').then((n) => ((mine = n), (error = '')), () => (error = "Couldn't load your email settings."));
+		}
 	});
 
-	async function setWeekly(on: boolean) {
+	async function setWeekly(input: HTMLInputElement) {
 		saving = true;
 		error = '';
 		try {
-			mine = await api<Notifications>('PUT', '/me/notifications', { weeklyEmail: on });
+			mine = await api<Notifications>('PUT', '/me/notifications', { weeklyEmail: input.checked });
 		} catch {
 			error = "Couldn't save that. Try again.";
+			input.checked = mine?.weeklyEmail ?? false;
 		} finally {
 			saving = false;
 		}
@@ -45,7 +49,7 @@
 		<h3 id="other-email-h">Email</h3>
 		<label class="row">
 			<span>Send me the weekly report every Sunday{#if mine}<small>to {mine.email}</small>{/if}</span>
-			<input type="checkbox" checked={mine?.weeklyEmail ?? false} disabled={!mine || saving} onchange={(e) => setWeekly(e.currentTarget.checked)} />
+			<input type="checkbox" checked={mine?.weeklyEmail ?? false} disabled={!mine || saving} onchange={(e) => setWeekly(e.currentTarget)} />
 		</label>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 	</section>
