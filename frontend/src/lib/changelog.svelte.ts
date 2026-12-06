@@ -6,6 +6,13 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.51',
+		date: '2026-12-06',
+		items: [
+			'Play from a terminal: install pppp with one line (curl -fsSL https://raw.githubusercontent.com/tomassirio/PPPPv2/main/tui/install.sh | sh), run pppp login and approve the code on the page it opens, then run pppp. Same Game Boy, same save, with the scoreboard, chat and link cable beside it.'
+		]
+	},
+	{
 		version: '2.2.50',
 		date: '2026-12-06',
 		items: [
