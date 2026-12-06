@@ -8,6 +8,11 @@ export const CHANGELOG: Release[] = [
 	{
 		version: '2.2.50',
 		date: '2026-12-06',
+		items: ["On phones, a trade or battle offer can wait: tap Later and it folds into a small bar at the top, so you can finish what you're doing in the game and open it again to accept."]
+	},
+	{
+		version: '2.2.49',
+		date: '2026-12-06',
 		items: [
 			"In a battle, see the Pokémon you're fighting: its stats and DVs, how good they are, its Hidden Power, held item and moves. Beside the game on a computer; on a phone, tap its name under the screen (and Minimize to put it away)."
 		]
