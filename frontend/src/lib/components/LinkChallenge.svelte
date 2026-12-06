@@ -1,6 +1,7 @@
 <!-- An incoming link-cable challenge: who, the three steps, Accept/Decline and the time left. Every page
      (/play too) uses it as `sheet floating`: a card in the bottom-right corner on desktop, a bottom sheet over the
-     game on phones. Without either: inline. -->
+     game on phones, which Later folds into a pill at the top (the controller free again, e.g. to finish a dialog
+     before accepting); the pill opens it again. Without either: inline. -->
 <script lang="ts">
 	import Name from '#lib/components/Name.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -16,6 +17,10 @@
 	$effect(() => watchBoard());
 
 	const c = $derived(link.state?.session ? null : link.state?.incoming);
+	// Folded away (phones); a new challenge opens unfolded.
+	let folded = $state<string | null>(null);
+	const key = $derived(c ? `${c.from}|${c.expiresAt}` : null);
+	const isFolded = $derived(sheet && key !== null && folded === key);
 	const row = $derived(c && board.rows.find((r) => r.userId === c.from));
 	const facts = $derived(
 		row ? [`${row.badges} badges`, `${row.caught} caught`, ...(row.game && board.names[row.game] ? [board.names[row.game]] : [])].join(' · ') : ''
@@ -24,7 +29,13 @@
 
 <!-- Always in the DOM so screen readers announce a challenge when it arrives. The countdown is kept out of the live text. -->
 <div class="live" class:sheet class:float={floating} aria-live="assertive">
-	{#if c}
+	{#if c && isFolded}
+		<button type="button" class="pill" onclick={() => (folded = null)}>
+			<Avatar user={c.from} size={24} />
+			<span><b><Name user={c.from} /></b> wants to {verb(c.kind)} · {left(c.expiresAt)} s</span>
+			<span class="open">Open</span>
+		</button>
+	{:else if c}
 		{#if sheet}<div class="scrim"></div>{/if}
 		<div class="challenge" role="group" aria-labelledby="challenge-h-{sheet ? 's' : 'i'}">
 			{#if sheet}<span class="grab" aria-hidden="true"></span>{/if}
@@ -49,6 +60,7 @@
 			<div class="actions">
 				<button class="primary" onclick={() => act('POST', '/link/challenges/accept')}>Accept {verb(c.kind)}</button>
 				<button class="ghost" onclick={() => act('POST', '/link/challenges/decline')}>Decline</button>
+				{#if sheet}<button class="ghost later" onclick={() => (folded = key)}>Later</button>{/if}
 			</div>
 			<LinkError />
 			<div class="expiry" aria-live="off">
@@ -183,6 +195,10 @@
 	.sheet {
 		display: none;
 	}
+	.later,
+	.pill {
+		display: none;
+	}
 	/* Other pages: a card in the bottom-right corner (phones get the bottom sheet below). */
 	.live.float {
 		display: block;
@@ -237,6 +253,42 @@
 		}
 		.sheet button {
 			height: 48px;
+		}
+		.sheet .later {
+			display: block;
+		}
+		/* Folded: a pill under the header, over the top of the game screen; the controller stays free. */
+		.sheet .pill {
+			position: fixed;
+			top: calc(60px + env(safe-area-inset-top));
+			left: 50%;
+			translate: -50% 0;
+			z-index: 41;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			height: 44px;
+			max-width: calc(100vw - 24px);
+			padding: 0 6px 0 8px;
+			border: 1px solid var(--link);
+			border-radius: 999px;
+			background: var(--panel);
+			color: var(--text);
+			font-weight: 500;
+			font-size: 13px;
+			box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+			cursor: pointer;
+		}
+		.pill > span:not(.open) {
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		.pill .open {
+			padding: 6px 12px;
+			border-radius: 999px;
+			background: var(--accent);
+			color: var(--ink);
+			font-weight: 700;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
