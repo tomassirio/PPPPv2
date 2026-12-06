@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
@@ -932,19 +933,35 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
         int atk = atkDef >> 4, def = atkDef & 0xF, spd = spdSpc >> 4, spc = spdSpc & 0xF;
         int hp = (atk & 1) << 3 | (def & 1) << 2 | (spd & 1) << 1 | spc & 1;
         List<PartyMon.Detail.MoveInfo> moves = new ArrayList<>();
-        int table = at.crystal ? rom(0x10, 0x5AFB) : rom(0x10, 0x5AFE);
         for (int i = 0; i < NUM_MOVES; i++) {
-            int move = ram.u8(mon + MON_MOVES + i);
-            if (move < 1 || move > NUM_ATTACKS) continue;
-            int entry = table + (move - 1) * MOVE_SIZE, power = rom[entry + MOVE_POWER] & 0xFF;
-            int basePp = rom[entry + MOVE_PP] & 0xFF, pp = ram.u8(mon + MON_PP + i);
-            int maxPp = basePp + Math.max(1, basePp / 5) * (pp >> 6); // each PP Up (top 2 bits) adds a fifth
-            String category = power == 0 ? "status" : (rom[entry + MOVE_TYPE] & 0xFF) >= SPECIAL ? "special" : "physical";
-            moves.add(new PartyMon.Detail.MoveInfo(category, power == 0 ? null : power,
-                    ((rom[entry + MOVE_ACCURACY] & 0xFF) * 100 + 127) / 255, pp & 0x3F, maxPp, moveDescriptions[move]));
+            PartyMon.Detail.MoveInfo info = moveInfo(ram.u8(mon + MON_MOVES + i), ram.u8(mon + MON_PP + i));
+            if (info != null) moves.add(info);
         }
         return PartyMon.Detail.of(List.copyOf(stats), List.copyOf(statExp), List.of(hp, atk, def, spd, spc),
                 ram.u8(mon + MON_HAPPINESS), PartyMon.Detail.pokerus(ram.u8(mon + MON_POKERUS)), List.copyOf(moves));
+    }
+
+    /**
+     * A move's card from the Moves table: category, power, accuracy, PP and the ROM's description. pp is the party
+     * struct's PP byte (PP left in bits 0-5, PP Ups in 6-7); null for no move.
+     */
+    PartyMon.Detail.MoveInfo moveInfo(int move, int pp) {
+        if (move < 1 || move > NUM_ATTACKS) return null;
+        int entry = (at.crystal ? rom(0x10, 0x5AFB) : rom(0x10, 0x5AFE)) + (move - 1) * MOVE_SIZE, power = rom[entry + MOVE_POWER] & 0xFF;
+        int basePp = rom[entry + MOVE_PP] & 0xFF;
+        int maxPp = basePp + Math.max(1, basePp / 5) * (pp >> 6); // each PP Up (top 2 bits) adds a fifth
+        String category = power == 0 ? "status" : (rom[entry + MOVE_TYPE] & 0xFF) >= SPECIAL ? "special" : "physical";
+        return new PartyMon.Detail.MoveInfo(category, power == 0 ? null : power,
+                ((rom[entry + MOVE_ACCURACY] & 0xFF) * 100 + 127) / 255, pp & 0x3F, maxPp, moveDescriptions[move]);
+    }
+
+    /** A move's name and type ("water"), from the ROM; null for no move. */
+    String moveName(int move) {
+        return move >= 1 && move <= NUM_ATTACKS ? moveNames[move] : null;
+    }
+
+    String moveType(int move) {
+        return move >= 1 && move <= NUM_ATTACKS ? Objects.requireNonNullElse(moveTypes[move], "normal") : null;
     }
 
     /** The status byte (constants/battle_constants.asm: SLP counter in bits 0-2, PSN 3, BRN 4, FRZ 5, PAR 6). */

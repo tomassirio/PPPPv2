@@ -12,6 +12,7 @@ import dev.pppp.service.game.AaaaCalls;
 import dev.pppp.service.game.CableClubRooms;
 import dev.pppp.service.game.Credits;
 import dev.pppp.service.game.Intro;
+import dev.pppp.service.game.MoveLearning;
 import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.PlayerPic;
 import dev.pppp.service.game.PlayerSprites;
@@ -71,6 +72,7 @@ public class PlayerConsoles {
     private final List<Consumer<String>> activeListeners = new CopyOnWriteArrayList<>();
     /** Told how each battle ends on a Gold/Silver/Crystal console: "beaten", "lost" or "blackout" (AaaaCalls.battles). */
     private final List<BiConsumer<String, String>> battleListeners = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<String, MoveLearning.Moment>> learnListeners = new CopyOnWriteArrayList<>();
     /** When each player last did something (a button, or the browser's activity ping): userId -> epoch ms. */
     private final Map<String, Long> lastActive = new ConcurrentHashMap<>();
     /** Consoles parked since: userId -> epoch ms; set and cleared inside the consoles map's compute for that key. */
@@ -493,6 +495,11 @@ public class PlayerConsoles {
         battleListeners.add(listener);
     }
 
+    /** A move being learned (MoveLearning). Runs on the emulator thread: hand off and return. */
+    public void onLearn(BiConsumer<String, MoveLearning.Moment> listener) {
+        learnListeners.add(listener);
+    }
+
     public void onIdle(Consumer<String> listener) {
         idleListeners.add(listener);
     }
@@ -872,6 +879,7 @@ public class PlayerConsoles {
             rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS), brand.name());
             rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
             if (intro) rom = Intro.patch(rom, brand, words, features, face);
+            rom = MoveLearning.patch(rom);
             return CableClubRooms.patch(rom); // last: it takes zeros the others left
         });
         if (aaaa) {
@@ -879,6 +887,7 @@ public class PlayerConsoles {
             host.afterFrame(AaaaCalls.battles(outcome -> battleListeners.forEach(l -> l.accept(userId, outcome))));
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
+        host.afterFrame(MoveLearning.hook(moment -> learnListeners.forEach(l -> l.accept(userId, moment))));
         host.afterFrame(PokecenterDig.invisibleFriend()); // the partner's live ghost (Ghosts) stands in its place
         // Crystal's "Apache Helicopter": a boy to the game, walking as the Sailor (rebuilt off the emulator's thread).
         if (helicopter) host.afterFrame(Intro.helicopter(() -> Thread.ofVirtual().start(() -> {

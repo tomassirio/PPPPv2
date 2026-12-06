@@ -15,6 +15,7 @@
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import DailyRewards from '#lib/components/DailyRewards.svelte';
 	import Printout from '#lib/components/Printout.svelte';
+	import MoveLearning from '#lib/components/MoveLearning.svelte';
 	import WeeklyReport from '#lib/components/WeeklyReport.svelte';
 	import FullscreenToggle from '#lib/components/FullscreenToggle.svelte';
 	import { offer, tip, TOUR } from '#lib/tour.svelte.ts';
@@ -478,6 +479,7 @@
 						{#snippet controls()}<span class="bezel-controls"><ChatOverlayToggle /><SoundControl /><FullscreenToggle /></span>{/snippet}
 					</GameScreen>
 					<GameToasts />
+					<MoveLearning />
 					{#if feature('chat')}<ChatOverlay hidden={chatShown} />{/if}
 				</div>
 				<nav class="tabs" aria-label="Panels">
@@ -513,7 +515,7 @@
 						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 					</button>
 				</header>
-				<div class="slot link" data-panel="link" class:p-off={!linkOn}>{#if feature('link-cable')}<LinkPanel />{:else}<p class="muted off-note">The link cable is switched off here.</p>{/if}</div>
+				<div class="slot link" data-panel="link" class:p-off={!linkOn}><MoveLearning docked />{#if feature('link-cable')}<LinkPanel />{:else}<p class="muted off-note">The link cable is switched off here.</p>{/if}</div>
 				<div class="slot run" data-panel="run" class:p-off={!runOn}><GameStatus /></div>
 			</section>
 			<section class="board panel" class:sheet-off={tab !== 'scores' && tab !== 'activity' && tab !== 'chat'} aria-label="Scoreboard, activity and chat">
