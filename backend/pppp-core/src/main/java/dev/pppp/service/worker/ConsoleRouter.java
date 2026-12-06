@@ -55,6 +55,8 @@ public class ConsoleRouter {
 
     private final List<BiConsumer<String, byte[]>> frameListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, short[]>> audioListeners = new CopyOnWriteArrayList<>();
+    /** (op, nanoseconds) for each call that crossed to a worker and back: the brain's wait. */
+    private volatile BiConsumer<String, Long> callTimes = (op, nanos) -> {};
     private final List<Consumer<String>> away = new CopyOnWriteArrayList<>(), idle = new CopyOnWriteArrayList<>(),
             cut = new CopyOnWriteArrayList<>(), lost = new CopyOnWriteArrayList<>();
     /** Network cables between consoles on two workers, both ways: user -> the other end. The brain relays their bytes. */
@@ -82,6 +84,11 @@ public class ConsoleRouter {
     /** Every picture drawn on a watched console: (user, png); the same array again: unchanged. */
     public void onFrame(BiConsumer<String, byte[]> listener) {
         frameListeners.add(listener);
+    }
+
+    /** Told how long each call to a worker took (op, nanoseconds), replies and timeouts alike. */
+    public void onCallTime(BiConsumer<String, Long> listener) {
+        callTimes = listener;
     }
 
     public void onAudio(BiConsumer<String, short[]> listener) {
@@ -431,7 +438,15 @@ public class ConsoleRouter {
         }
         Wire.Reply reply;
         try {
-            reply = send == null || worker == null ? ops.run(call) : await(send.apply(worker, call));
+            if (send == null || worker == null) reply = ops.run(call);
+            else {
+                long start = System.nanoTime();
+                try {
+                    reply = await(send.apply(worker, call));
+                } finally {
+                    callTimes.accept(op, System.nanoTime() - start);
+                }
+            }
         } catch (RuntimeException e) {
             if (placing) placement.remove(user, worker);
             throw e;
