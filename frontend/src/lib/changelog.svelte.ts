@@ -6,6 +6,15 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.49',
+		date: '2026-12-06',
+		items: [
+			"Settings has a sidebar now: UI, Controller and Other. The Pokédex on the sides and your controller's colour live there (the colour swatch on the controller opens it).",
+			'Get the weekly report by email every Sunday: turn it on in Settings › Other. Every mail has a link to stop them.',
+			'New in Settings: turn off phone buzzes, the chat floating over the screen, or the daily reward and weekly report opening by themselves.'
+		]
+	},
+	{
 		version: '2.2.48',
 		date: '2026-12-06',
 		items: [
