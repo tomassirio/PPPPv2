@@ -41,6 +41,8 @@ public enum Feature {
     GROUP_DEX,
     /** The Sunday report. */
     WEEKLY_REPORT,
+    /** The weekly report by email for those who opt in (Settings › Other). */
+    WEEKLY_EMAIL,
     /** The Konami code's opera and its gift. */
     KONAMI,
     /** Oak's rewritten new-game speech (pppp.rom.oak: greeting, name, nickname, aside). */

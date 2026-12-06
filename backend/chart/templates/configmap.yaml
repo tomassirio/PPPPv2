@@ -49,6 +49,14 @@ data:
       weekly:
         zone: {{ .Values.application.weekly.zone | quote }}
         at: {{ .Values.application.weekly.at | quote }}
+      mail:
+        enabled: {{ .Values.application.mail.enabled }}
+        host: {{ .Values.application.mail.host | quote }}
+        port: {{ .Values.application.mail.port }}
+        username: {{ .Values.application.mail.username | quote }}
+        from: {{ .Values.application.mail.from | quote }}
+        from-name: {{ .Values.application.mail.fromName | quote }}
+        base-url: {{ .Values.application.mail.baseUrl | quote }}
       days:
         zone: {{ .Values.application.days.zone | quote }}
       people:
@@ -138,6 +146,7 @@ data:
         mystery-gifts: {{ .Values.application.features.mysteryGifts }}
         group-dex: {{ .Values.application.features.groupDex }}
         weekly-report: {{ .Values.application.features.weeklyReport }}
+        weekly-email: {{ .Values.application.features.weeklyEmail }}
         konami: {{ .Values.application.features.konami }}
         intro: {{ .Values.application.features.intro }}
         oak-face: {{ .Values.application.features.oakFace }}
