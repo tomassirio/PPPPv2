@@ -112,7 +112,7 @@
 {:else if open?.move}
 	{@const nu = open.move}
 	{@const sel = open.cursor != null && open.cursor >= 0 ? open.moves?.[open.cursor] : undefined}
-	<aside class="learning" class:docked class:hidden aria-label="Learning a move" aria-live="polite">
+	<aside class="learning" class:docked class:takeover={docked} class:hidden aria-label="Learning a move" aria-live="polite">
 		<header>
 			{#if open.species}<img class="mon" src="/api/v1/game/icons/{open.species}.png" alt="" />{/if}
 			<div class="who">
@@ -155,7 +155,7 @@
 	</aside>
 {:else if learned?.move}
 	{@const m = learned.move}
-	<aside class="learning learned" class:docked aria-live="polite" aria-label="Move learned" style:--t={TYPE_COLORS[m.type] ?? 'var(--border)'}>
+	<aside class="learning learned" class:docked class:takeover={docked} aria-live="polite" aria-label="Move learned" style:--t={TYPE_COLORS[m.type] ?? 'var(--border)'}>
 		<p class="row">
 			<span class="muted">{learned.mon} learned</span>
 			<span class="name pixel">{m.name}</span>
@@ -167,14 +167,9 @@
 {/if}
 
 <style>
-	/* Docked: in the Link cable card's place (it hides while this shows), as tall as it needs. */
+	/* Docked: in the Link cable card's place (.takeover: /play hides that card while this shows), as tall as it needs. */
 	.learning.docked {
 		box-shadow: none;
-	}
-	@media not ((max-width: 760px) or ((orientation: landscape) and (max-height: 520px))) {
-		:global(.slot:has(> .learning.docked) > :not(.learning)) {
-			display: none;
-		}
 	}
 	/* Not docked: phones only (below), over the Game Boy screen (place in its positioned slot). */
 	.learning:not(.docked) {

@@ -16,6 +16,7 @@
 	import DailyRewards from '#lib/components/DailyRewards.svelte';
 	import Printout from '#lib/components/Printout.svelte';
 	import MoveLearning from '#lib/components/MoveLearning.svelte';
+	import BattleFoe from '#lib/components/BattleFoe.svelte';
 	import WeeklyReport from '#lib/components/WeeklyReport.svelte';
 	import FullscreenToggle from '#lib/components/FullscreenToggle.svelte';
 	import { offer, tip, TOUR } from '#lib/tour.svelte.ts';
@@ -475,7 +476,7 @@
 				{/if}
 				<div class="screen-slot" bind:this={screenSlot}>
 					<GameScreen bind:this={screen}>
-						{#snippet leading()}{#if config.fast > 1}<SpeedControl speed={myGame?.speed} />{/if}<ResetControl />{/snippet}
+						{#snippet leading()}<BattleFoe mode="chip" />{#if config.fast > 1}<SpeedControl speed={myGame?.speed} />{/if}<ResetControl />{/snippet}
 						{#snippet controls()}<span class="bezel-controls"><ChatOverlayToggle /><SoundControl /><FullscreenToggle /></span>{/snippet}
 					</GameScreen>
 					<GameToasts />
@@ -515,7 +516,7 @@
 						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 					</button>
 				</header>
-				<div class="slot link" data-panel="link" class:p-off={!linkOn}><MoveLearning docked />{#if feature('link-cable')}<LinkPanel />{:else}<p class="muted off-note">The link cable is switched off here.</p>{/if}</div>
+				<div class="slot link" data-panel="link" class:p-off={!linkOn}><MoveLearning docked /><BattleFoe mode="docked" />{#if feature('link-cable')}<LinkPanel />{:else}<p class="muted off-note">The link cable is switched off here.</p>{/if}</div>
 				<div class="slot run" data-panel="run" class:p-off={!runOn}><GameStatus /></div>
 			</section>
 			<section class="board panel" class:sheet-off={tab !== 'scores' && tab !== 'activity' && tab !== 'chat'} aria-label="Scoreboard, activity and chat">
@@ -558,6 +559,7 @@
 	{#if feature('notes')}<NoteComposer />{/if}
 	{#if feature('daily-rewards')}<DailyRewards />{/if}
 	<Printout />
+	<BattleFoe mode="window" />
 	{#if feature('weekly-report')}<WeeklyReport />{/if}
 {:else if loadFailed}
 	<section class="load-error" role="alert">
@@ -673,6 +675,16 @@
 	}
 	.screen-slot {
 		position: relative;
+	}
+	/* The move learning / battle cards take the Link cable card's place on desktop and tablets. */
+	@media not ((max-width: 760px) or ((orientation: landscape) and (max-height: 520px))) {
+		.slot.link:has(> :global(.takeover)) > :global(:not(.takeover)) {
+			display: none;
+		}
+	}
+	/* Phones in a battle: the foe's chip stands where LIVE was. */
+	.screen-slot :global(.strip .left:has(.foe-chip) .live) {
+		display: none;
 	}
 	/* Full screen (FullscreenToggle): the bezel as large as the window allows, on black; the cards and chat bubbles
 	   float over it as usual. 68px: the bezel's padding, gap and button strip. */

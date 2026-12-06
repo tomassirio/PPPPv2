@@ -6,12 +6,31 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
-		version: '2.2.49',
+		version: '2.2.52',
 		date: '2026-12-06',
 		items: [
 			"Settings has a sidebar now: UI, Controller and Other. The Pokédex on the sides and your controller's colour live there (the colour swatch on the controller opens it).",
 			'Get the weekly report by email every Sunday: turn it on in Settings › Other. Every mail has a link to stop them.',
 			'New in Settings: turn off phone buzzes, the chat floating over the screen, or the daily reward and weekly report opening by themselves.'
+		]
+	},
+	{
+		version: '2.2.51',
+		date: '2026-12-06',
+		items: [
+			'Play from a terminal: install pppp with one line (curl -fsSL https://raw.githubusercontent.com/tomassirio/PPPPv2/main/tui/install.sh | sh), run pppp login and approve the code on the page it opens, then run pppp. Same Game Boy, same save, with the scoreboard, chat and link cable beside it.'
+		]
+	},
+	{
+		version: '2.2.50',
+		date: '2026-12-06',
+		items: ["On phones, a trade or battle offer can wait: tap Later and it folds into a small bar at the top, so you can finish what you're doing in the game and open it again to accept."]
+	},
+	{
+		version: '2.2.49',
+		date: '2026-12-06',
+		items: [
+			"In a battle, see the Pokémon you're fighting: its stats and DVs, how good they are, its Hidden Power, held item and moves. Beside the game on a computer; on a phone, tap its name under the screen (and Minimize to put it away)."
 		]
 	},
 	{

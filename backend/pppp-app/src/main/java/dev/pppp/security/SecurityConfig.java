@@ -1,5 +1,7 @@
 package dev.pppp.security;
 
+import dev.pppp.service.AllowlistService;
+import dev.pppp.service.TerminalLogins;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -17,7 +19,8 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, AllowlistOidcUserService allowlistOidcUserService) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, AllowlistOidcUserService allowlistOidcUserService,
+                                    TerminalLogins terminalLogins, AllowlistService allowlist) throws Exception {
         return http
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/", "/assets/**", "/actuator/health/**", "/actuator/prometheus", "/error").permitAll()
@@ -42,6 +45,8 @@ public class SecurityConfig {
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         new AntPathRequestMatcher("/api/**")))
                 .csrf(c -> c
+                        // The terminal client: no cookies, so no cross-site forgery to guard against.
+                        .ignoringRequestMatchers(BearerTokenFilter::hasBearer, new AntPathRequestMatcher("/api/v1/public/terminal/**"))
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         // A mail client's one-click unsubscribe POSTs without a token; the link's own signature guards it.
@@ -51,6 +56,7 @@ public class SecurityConfig {
                     if (req.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken token) token.getToken();
                     chain.doFilter(req, res);
                 }, BasicAuthenticationFilter.class)
+                .addFilterBefore(new BearerTokenFilter(terminalLogins, allowlist), BasicAuthenticationFilter.class)
                 .logout(l -> l.logoutUrl("/api/v1/logout")
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(204)))
                 .build();

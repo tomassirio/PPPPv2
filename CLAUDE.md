@@ -550,6 +550,36 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `docked` in the Link cable card's slot on desktop/tablets (the Link cable card hides meanwhile), else over the top of
   the Game Boy screen on phones (2x2 grid, Hide); the one under the cursor shows its description and ▲/▼ vs the new
   move. Only the player's own /play, no feature flag yet. `MoveLearningTest` on data/'s ROMs + a fake bus.
+- Done: battle card (`BattleFoe`, core `service/game`, no ROM patch). A frame hook reads wEnemyMon (battle_struct)
+  while wBattleMode is set and wLinkMode is 0 (never link battles) and sends `BATTLE_FOE` {user, state battle|closed,
+  wild (wOtherTrainerClass 0), species, name, level, tier, types, item, hp, maxHp, status, shiny, stats, dvs (hidden HP
+  DV first), dvTotal, stars (DV total: 35/55/75%), hiddenPower {type, power}, moves} whenever the struct changes.
+  `battle.svelte.ts` keeps it; `BattleFoe.svelte` modes: `docked` in the Link cable card's slot on desktop/tablets
+  (`.takeover`, shared with MoveLearning: /play hides the Link cable card while one shows), `chip` in the bezel strip on
+  phones (in LIVE's place), `window` a centred card on phones (outside the page, no scrim; Minimize). `BattleFoeTest`.
+- Done: terminal client (`tui/`, Go + Bubble Tea v2, binary `pppp`; mock-up https://claude.ai/artifact/NCdDaF9LVSqDxLdS3eU6rw).
+  Sign-in like the GitHub CLI (`TerminalLogins`, core): `pppp login` gets a code + secret (`POST
+  /api/v1/public/terminal/codes`, Redis hash `pibs:terminal:code:{code}` {secret, user}, 10 min), the player approves it
+  on `/terminal?code=` in a signed-in browser (`POST /api/v1/terminal/approve`), the terminal polls `POST
+  /api/v1/public/terminal/token` {code, secret} (202 waiting, 200 {token} once, 404 expired) and keeps the token in
+  `~/Library/Application Support/pppp/config.json` (os.UserConfigDir, 0600). Only its SHA-256 is stored
+  (`pibs:terminal:token:{sha256}` = user id, 180 days); `pppp logout` = `DELETE /api/v1/terminal/token`.
+  `BearerTokenFilter` (security, added in SecurityConfig, not a bean) signs in a request carrying `Authorization:
+  Bearer` for that request only, reading the allowlist each time (bans and role changes apply at once); CSRF is
+  skipped for bearer requests and /api/v1/public/terminal/**. The client uses the browser's sockets and REST: /ws/screen
+  PNGs drawn as half blocks (`halfBlocks`, 160x72 cells, names over Pibs from the ghosts message, radar on the edge),
+  /ws/input down/up ("active" once a minute), /ws/events ("alive" every 25 s) for panels Run / Scores / Activity /
+  Chat (/pray, /commands) / Link (ready, challenge, accept/decline modal, unplug), close codes 4408 (Continue), 4409
+  (game picker), others retry. Key releases come from the Kitty keyboard protocol when the terminal has it; elsewhere
+  `holds` keeps a tapped button down for `-hold` (300 ms) plus 120 ms per key repeat. The screen fits the window (`model.size`): half blocks at full size when 76 rows fit, else
+  `sextants` (U+1FB00, 2x3 pixels a cell in the cell's two commonest colours) from a nearest-pixel `resize` (averaged
+  colours turned into speckle), 48 rows when there is room (borderless when only that fits), down to 28; its width keeps
+  the Game Boy's shape for the terminal's cell shape (TIOCGWINSZ pixels, `term.go`; `-aspect`), snapped to 1/1.25/1.5/2
+  pixels a column (an uneven scale made moiré); `-pixels half|sextant|auto`. Frames coalesce (`Live.frame` + `pending`:
+  only the newest is drawn) and the drawn picture is cached; the renderer runs at `-fps` (30): a scrolling map rewrites
+  every cell and tmux fell behind at 60. deploy.yml's `terminal` job runs go vet/test and attaches
+  pppp-{darwin,linux}-{arm64,amd64} to each GitHub Release; `tui/install.sh` (curl | sh) puts the newest one in
+  ~/.local/bin (`PPPP_INSTALL_DIR`, `PPPP_VERSION`; from a checkout it builds with Go when there is no binary, `--source`).
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
