@@ -2,6 +2,8 @@
 	import { config, feature, title } from '#lib/config.svelte.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
+	import { session } from '#lib/session.svelte.ts';
+	import SettingsDialog from '#lib/components/SettingsDialog.svelte';
 	import PrayerAlerts from '#lib/components/admin/PrayerAlerts.svelte';
 	import { loadConfig } from '#lib/config.svelte.ts';
 	import type { LayoutProps } from './$types';
@@ -21,4 +23,5 @@
 </svelte:head>
 
 {@render children()}
+{#if session.me}<SettingsDialog />{/if}
 {#if feature('prayers')}<PrayerAlerts />{/if}

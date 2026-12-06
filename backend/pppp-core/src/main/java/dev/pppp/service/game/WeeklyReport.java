@@ -129,7 +129,7 @@ public class WeeklyReport {
     }
 
     /** The Sunday whose {@code at} (in now's zone) is the latest one at or before now. */
-    static LocalDate lastSunday(ZonedDateTime now, LocalTime at) {
+    public static LocalDate lastSunday(ZonedDateTime now, LocalTime at) {
         LocalDate sunday = now.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         return now.isBefore(sunday.atTime(at).atZone(now.getZone())) ? sunday.minusWeeks(1) : sunday;
     }

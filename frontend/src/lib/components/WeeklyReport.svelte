@@ -4,13 +4,14 @@
      long (the runs as a strip through the week), the viewer's own week, climbers and fallers, the big moments (Hall of
      Fame, epic and legendary achievements, badges), the best catches, the Pibs' Pokédex firsts, link rivalries, the
      week's rhythm and its blackouts. Once per Sunday per browser (localStorage pppp.weekly:{user} = that date).
-     /play?weekly opens it at any time, and so does the daily rewards dialog's "This week's report". -->
+     /play?weekly opens it at any time, and so does the daily rewards dialog's "This week's report". Not by itself when the player turned that off (Settings › UI, autoOpen.weekly). -->
 <script lang="ts">
 	import { page } from '$app/state';
 	import { api } from '#lib/api.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { config, players } from '#lib/config.svelte.ts';
 	import { daily, weekly } from '#lib/daily.svelte.ts';
+	import { autoOpen } from '#lib/autoOpen.svelte.ts';
 	import { loadTiers, tiers } from '#lib/game.svelte.ts';
 	import { loadWords } from '#lib/notes.svelte.ts';
 	import { duration } from '#lib/play.ts';
@@ -46,7 +47,7 @@
 		const user = me;
 		if (!user || daily.open) return; // after the daily reward, which can open up to ~4 s in
 		const forced = page.url.searchParams.has('weekly');
-		if (!forced && !reportTime()) return;
+		if (!forced && (!reportTime() || !autoOpen.weekly)) return;
 		const key = `pppp.weekly:${user}`;
 		const t = setTimeout(
 			async () => {

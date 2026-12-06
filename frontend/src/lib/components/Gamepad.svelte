@@ -3,6 +3,7 @@
      with the player's own key bindings (Settings in the account menu; arrows + Z/X by default). Controllers (Gamepad
      API, read every animation frame while one is plugged in) with the bindings from Settings (#lib/pad.svelte.ts). -->
 <script lang="ts">
+	import { buzz } from '#lib/buzz.svelte.ts';
 	import { api, ApiError } from '#lib/api.ts';
 	import { keyToButton, padButtons, type Binding, type Button } from '#lib/play.ts';
 	import { pad } from '#lib/pad.svelte.ts';
@@ -128,8 +129,8 @@
 	}
 
 	/** A short buzz for touch presses (Android; ignored where unsupported, e.g. iPhone). */
-	function buzz(e: Event) {
-		if ((e as PointerEvent).pointerType === 'touch') navigator.vibrate?.(12);
+	function touchBuzz(e: Event) {
+		if ((e as PointerEvent).pointerType === 'touch') buzz(12);
 	}
 
 	/*
@@ -142,7 +143,7 @@
 
 	function pointerDown(e: PointerEvent, b: Button) {
 		if (e.button !== 0) return;
-		buzz(e);
+		touchBuzz(e);
 		fingers.set(e.pointerId, b);
 		press(b);
 	}
@@ -155,7 +156,7 @@
 		fingers.set(e.pointerId, b);
 		if (was && ![...fingers.values()].includes(was)) release(was);
 		if (b) {
-			buzz(e);
+			touchBuzz(e);
 			press(b);
 		}
 	}

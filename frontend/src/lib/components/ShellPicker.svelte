@@ -1,85 +1,47 @@
-<!-- The controller colour picker: a swatch opening a grid of shells. up: the grid opens upward (landscape rail). The
-     grid is a popover (the top layer), so the controller's rounded, clipped box cannot cut it off; it is placed next
-     to the swatch when it opens, kept inside the window. -->
+<!-- The controller colour: inline, the grid of shells (Settings › UI); otherwise the swatch in the controller's
+     corner, which opens Settings on UI. -->
 <script lang="ts">
 	import { SHELLS, variant } from '#lib/shells.ts';
 	import { currentShell, pickShell, setAtomic } from '#lib/shell.svelte.ts';
+	import { openSettings } from '#lib/settings.svelte.ts';
 
-	let { up = false }: { up?: boolean } = $props();
+	let { inline = false }: { inline?: boolean } = $props();
 	const shell = $derived(currentShell.value);
-	let button = $state<HTMLButtonElement>();
-	let panel = $state<HTMLElement>();
-	let open = $state(false);
-	const uid = $props.id(); // two pickers on the page (pad corner, landscape rail): separate radio groups
-
-	// Beside the swatch: below it and right-aligned to it (up: above it, left-aligned), inside the window. Lengths
-	// are divided by the page's zoom (the big-screen layout zooms /play), which also applies to the popover.
-	function place() {
-		if (!button || !panel) return;
-		const zoom = (button as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
-		const r = button.getBoundingClientRect(), w = panel.offsetWidth * zoom, h = panel.offsetHeight * zoom, m = 8;
-		let left = up ? r.left : r.right - w;
-		let top = up ? r.top - h - 8 : r.bottom + 8;
-		left = Math.max(m, Math.min(left, innerWidth - w - m));
-		top = Math.max(m, Math.min(top, innerHeight - h - m));
-		panel.style.left = `${left / zoom}px`;
-		panel.style.top = `${top / zoom}px`;
-	}
+	const uid = $props.id(); // a unique radio group name per inline grid
 </script>
 
-<svelte:window onresize={() => open && place()} />
-
-<span class="shells">
-	<button
-		type="button"
-		class="trigger"
-		bind:this={button}
-		popovertarget="shells-{uid}"
-		aria-expanded={open}
-		aria-label="Controller colour: {shell.name}"
-		title="Controller colour: {shell.name}"
-	>
-		<span class="swatch" style:background={shell.shell}></span>
-	</button>
-	<div
-		id="shells-{uid}"
-		class="panel"
-		popover="auto"
-		bind:this={panel}
-		ontoggle={(e) => {
-			open = (e as ToggleEvent).newState === 'open';
-			if (open) place();
-		}}
-	>
-		<fieldset>
-			<legend>Controller colour</legend>
-			<!-- Solid or Atomic (see-through) plastic, for the colours that come in both. -->
-			<div class="plastic" role="group" aria-label="Plastic">
-				<button type="button" aria-pressed={!currentShell.atomic} onclick={() => setAtomic(false)}>Solid</button>
-				<button type="button" aria-pressed={currentShell.atomic} onclick={() => setAtomic(true)}>Atomic</button>
-			</div>
-			<div class="grid">
-				{#each SHELLS.map((b) => variant(b, currentShell.atomic)) as s (s.id)}
-					<label title={s.name}>
-						<input
-							type="radio"
-							name="shell-{uid}"
-							value={s.id}
-							checked={s.id === shell.id}
-							onchange={() => {
-								pickShell(s.id);
-								panel?.hidePopover();
-							}}
-						/>
-						<span class="swatch" style:background={s.shell}><span class="dot" style:background={s.ab}></span></span>
-						<span class="sr-only">{s.name}</span>
-					</label>
-				{/each}
-			</div>
-			<p class="current">{shell.name}</p>
-		</fieldset>
-	</div>
-</span>
+{#if inline}
+	<fieldset>
+		<legend>Controller colour</legend>
+		<!-- Solid or Atomic (see-through) plastic, for the colours that come in both. -->
+		<div class="plastic" role="group" aria-label="Plastic">
+			<button type="button" aria-pressed={!currentShell.atomic} onclick={() => setAtomic(false)}>Solid</button>
+			<button type="button" aria-pressed={currentShell.atomic} onclick={() => setAtomic(true)}>Atomic</button>
+		</div>
+		<div class="grid">
+			{#each SHELLS.map((b) => variant(b, currentShell.atomic)) as s (s.id)}
+				<label title={s.name}>
+					<input type="radio" name="shell-{uid}" value={s.id} checked={s.id === shell.id} onchange={() => pickShell(s.id)} />
+					<span class="swatch" style:background={s.shell}><span class="dot" style:background={s.ab}></span></span>
+					<span class="sr-only">{s.name}</span>
+				</label>
+			{/each}
+		</div>
+		<p class="current">{shell.name}</p>
+	</fieldset>
+{:else}
+	<span class="shells">
+		<button
+			type="button"
+			class="trigger"
+			aria-label="Controller colour: {shell.name}. Opens Settings"
+			title="Controller colour: {shell.name}"
+			onclick={() => openSettings('ui')}
+		>
+			<span class="swatch" style:background={shell.shell}></span>
+		</button>
+	</span>
+{/if}
 
 <style>
 	.shells {
@@ -115,17 +77,6 @@
 		width: 7px;
 		height: 7px;
 		border-radius: 50%;
-	}
-	.panel {
-		position: fixed;
-		inset: auto;
-		margin: 0;
-		padding: 12px;
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		background: var(--panel);
-		color: var(--text);
-		box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
 	}
 	fieldset {
 		margin: 0;

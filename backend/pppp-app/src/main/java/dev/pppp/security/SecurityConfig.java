@@ -48,7 +48,9 @@ public class SecurityConfig {
                         // The terminal client: no cookies, so no cross-site forgery to guard against.
                         .ignoringRequestMatchers(BearerTokenFilter::hasBearer, new AntPathRequestMatcher("/api/v1/public/terminal/**"))
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        // A mail client's one-click unsubscribe POSTs without a token; the link's own signature guards it.
+                        .ignoringRequestMatchers("/api/v1/public/unsubscribe"))
                 // Tokens are deferred by default; load it on every request so the SPA always has an XSRF-TOKEN cookie.
                 .addFilterAfter((req, res, chain) -> {
                     if (req.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken token) token.getToken();

@@ -385,6 +385,22 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   shows "N online" too. With workers, the brain sets `online` in a worker's SCOREBOARD_CHANGED from every worker's
   awake consoles (`WorkerHub`; a worker knows only its own). Controllers: Gamepad API read per frame in `Gamepad.svelte` (`padButtons` in play.ts; default right/top face = A, bottom/left = B, Back/Start, d-pad, left stick, RB = Fast); Settings' Controller section (`ControllerSettings`) rebinds by pressing, per browser (`pad.svelte.ts`, localStorage `pppp.padmap`). Konami: a click within 800 ms of the code
   doesn't skip (a phone's A tap clicked the curtains).
+- Done: settings and the weekly email. Settings (`SettingsDialog`, mounted once by the root layout, opened via
+  `openSettings(section)` in settings.svelte.ts; remembers the last section for the page session, UI at first) has a
+  rail: UI (`settings/UiSettings`: Pokédex on the sides, chat on
+  screen, controller colour (`ShellPicker inline`; the pad's swatch opens Settings on UI), auto-open of the daily
+  reward / weekly report (`autoOpen.svelte.ts`, localStorage `pppp.autoOpen`), phone strips, the tour), Controller
+  (`settings/KeysSettings`: keyboard, hidden only on touch screens, + `ControllerSettings`), Other (`settings/OtherSettings`: phone buzz (`buzz()` in
+  buzz.svelte.ts, every navigator.vibrate goes through it, localStorage `pppp.buzz`), weekly email). The account menu
+  keeps Theme and links only (its Settings item shows on tablets too). Weekly email: `GET/PUT /api/v1/me/notifications` {weeklyEmail, email}, Redis set
+  `pibs:weekly:subscribers` (kept across a reset); `WeeklyMailer` (core `service/game`, brain only, cron "0 5 * * * *" in
+  `pppp.weekly.zone`, acts only on Sunday after `pppp.weekly.at`, needs features weekly-email and weekly-report) mails
+  `WeeklyMail` (the full report as table HTML with hex colours for Outlook, pictures as cid: parts from the reader's ROM, subject CR/LF-free; story bits in
+  `WeeklyStory` = weekly.ts's, keep both in step; `WeeklyStory.hue` matches the browser's nameColor over code points) once per Sunday (`pibs:weekly:mailed:{sunday}`, a failure is retried
+  next hour). `Mailer` (pppp.mail: Brevo `smtp-relay.brevo.com:587` as Wanderer, from `ppppv2@tomassir.io`; off = only
+  logged; `PPPP_MAIL_PASSWORD` and `PPPP_MAIL_UNSUBSCRIBE_SECRET` in sops `apps.ppppv2`). Unsubscribe:
+  `/api/v1/public/unsubscribe?u=&t=` (HMAC, `UnsubscribeTokens`; GET shows a confirm page and changes nothing, POST unsubscribes, CSRF-exempt for one-click) + List-Unsubscribe
+  headers. Feature `weekly-email`; `/public/config` `mail`.
 - Done: radar and waves. `Ghosts.radar`: the players on your map off screen but within 20 steps (screen pixels past
   the edge), sent as `radar` beside `ghosts` on /ws/screen and /ws/watch; GameScreen grows a faint cyan ring out of
   each every 2.4 s until it passes you, so its arc comes in from their side, and an edge marker (name, arrow toward them, steps away)
@@ -440,7 +456,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
 - Done: configuration. `PpppProperties` (`pppp.*`, every default today's value via `@DefaultValue`): `consoles`
   {inactivity, grace, unwatched}, `link` {challenge-ttl, away-limit, stranded-limit}, `chat` {max-length,
   message-every, wave-every, pray-every, reaction-every, prayer-max-length, prayers-kept, prayers-for}, `weekly` {zone,
-  at}, `days` {zone: where a day starts for daily rewards, Wonder Trade, active players and rank moves; UTC},
+  at}, `mail` {enabled, host, port, username, from, from-name, base-url}, `days` {zone: where a day starts for daily rewards, Wonder Trade, active players and rank moves; UTC},
   `people` {nickname-max, access-requests, presence-timeout}, `cartridges` {min-size, max-size}, `progress`
   {battery-every, battery-every-in-tower}, `consoles` also {snapshot-every, history}, `gifts` {waiting-reminder}, `retention` {bloodstains,
   bloodstains-per-player, blackouts, notes, notes-per-player, printouts, replay, link-history, feed-reactions, chat-reactions,
@@ -477,7 +493,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   {talk-within 20s, leave-readings 3, diagnose-every 10s}, `pppp.jobs.*` (`@Scheduled(fixedDelayString =
   "${pppp.jobs.x:default}")`, not in PpppProperties): sweep 5s, progress 1s, link 1s, gifts 10s, wonder-arrivals 10s,
   aaaa-mail 10s, aaaa-calls 5s, bloodstains 500ms, printouts 1s.
-- Done: feature flags. `pppp.features.<kebab-case Feature>: true|false`, all 21 spelled out in the ConfigMap
+- Done: feature flags. `pppp.features.<kebab-case Feature>: true|false`, all 25 spelled out in the ConfigMap
   (values.yaml `application.features.<camelCase>`, all true: every feature stays on while the friends play; one left
   out is on; a misspelt name stops start-up). `PpppProperties.flags()` gives the `Features` (on, require, disabled). Off means:
   `FeatureGate` (pppp-app config) answers 404 for that feature's endpoints (one path table; only registered when

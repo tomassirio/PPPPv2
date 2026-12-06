@@ -27,7 +27,7 @@ class ConsoleRouterTest {
         return new PpppProperties(d.admins(), d.dataDir(), d.consoles(), d.link(), d.chat(), d.weekly(), d.days(), d.people(),
                 d.cartridges(), d.progress(), d.retention(), d.features(), d.gifts(), d.brand(), d.wonder(), d.nearby(),
                 d.printer(), d.rom(), d.konami(), new PpppProperties.Workers(PpppProperties.Role.BRAIN,
-                d.workers().brain(), "", d.workers().replyTimeout()));
+                d.workers().brain(), "", d.workers().replyTimeout()), d.mail());
     }
 
     /** worker -> calls it got; answers ok with value "w:op" unless told otherwise. */

@@ -499,7 +499,7 @@
 							{#if badge}<span class="badge" aria-hidden="true">{typeof badge === 'number' ? (badge > 99 ? '99+' : badge) : badge === '@' ? '@' : ''}</span>{/if}
 						</button>
 					{/each}
-					<span class="rail-picker"><ShellPicker up /></span>
+					<span class="rail-picker"><ShellPicker /></span>
 				</nav>
 				<!-- The Play panel: the controller and, on upright phones, the strips the player picked (one swipe unit). -->
 				<div class="play-panel" data-panel="play" bind:this={playPanelEl} class:off={tab !== 'play'} style:--pad-h={padH ? `${padH}px` : null}>

@@ -28,7 +28,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                              @DefaultValue Retention retention, @DefaultValue Map<Feature, Boolean> features,
                              @DefaultValue Gifts gifts, @DefaultValue Brand brand, @DefaultValue Wonder wonder,
                              @DefaultValue Nearby nearby, @DefaultValue Printer printer, @DefaultValue Rom rom,
-                             @DefaultValue Konami konami, @DefaultValue Workers workers) {
+                             @DefaultValue Konami konami, @DefaultValue Workers workers, @DefaultValue Mail mail) {
     @ConstructorBinding
     public PpppProperties {
         admins = admins == null ? List.of() : admins;
@@ -49,7 +49,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
     public static PpppProperties defaults(List<String> admins, Path dataDir) {
         PpppProperties d = new Binder().bindOrCreate("pppp", PpppProperties.class);
         return new PpppProperties(admins, dataDir, d.consoles, d.link, d.chat, d.weekly, d.days, d.people,
-                d.cartridges, d.progress, d.retention, d.features, d.gifts, d.brand, d.wonder, d.nearby, d.printer, d.rom, d.konami, d.workers);
+                d.cartridges, d.progress, d.retention, d.features, d.gifts, d.brand, d.wonder, d.nearby, d.printer, d.rom, d.konami, d.workers, d.mail);
     }
 
     /**
@@ -81,6 +81,18 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                        @DefaultValue("5s") Duration waveEvery, @DefaultValue("10m") Duration prayEvery,
                        @DefaultValue("250ms") Duration reactionEvery, @DefaultValue("200") int prayerMaxLength,
                        @DefaultValue("20") int prayersKept, @DefaultValue("7d") Duration prayersFor) {}
+
+    /**
+     * Mailer: the SMTP relay (Brevo) the weekly report goes out through. enabled false: mails are only logged (local
+     * runs, tests). password: env PPPP_MAIL_PASSWORD (a Brevo SMTP key); unsubscribeSecret: env
+     * PPPP_MAIL_UNSUBSCRIBE_SECRET, signs the unsubscribe links. baseUrl: where links in a mail point.
+     */
+    public record Mail(@DefaultValue("false") boolean enabled, @DefaultValue("smtp-relay.brevo.com") String host,
+                       @DefaultValue("587") int port, @DefaultValue("") String username,
+                       @DefaultValue("") String password, @DefaultValue("ppppv2@tomassir.io") String from,
+                       @DefaultValue("PPPPv2") String fromName,
+                       @DefaultValue("https://pppp-v2.tomassir.io") String baseUrl,
+                       @DefaultValue("") String unsubscribeSecret) {}
 
     /** WeeklyReport: the snapshot is Sunday at this time in this zone, covering that week from Monday 00:00. */
     public record Weekly(@DefaultValue("Europe/Amsterdam") ZoneId zone, @DefaultValue("10:00") LocalTime at) {}

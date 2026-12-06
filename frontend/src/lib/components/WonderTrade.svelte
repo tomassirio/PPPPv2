@@ -5,6 +5,7 @@
      cards. Party from GET /players/{me}/profile; the pool from lib/wonder.svelte.ts; POST /wonder-trade {slot, species}.
      Nothing changes until the result: a 409 says why. -->
 <script lang="ts">
+	import { buzz } from '#lib/buzz.svelte.ts';
 	import { config } from '#lib/config.svelte.ts';
 	import { api, ApiError } from '#lib/api.ts';
 	import Name from '#lib/components/Name.svelte';
@@ -60,7 +61,7 @@
 			const [r] = await Promise.all([api<Traded>('POST', '/wonder-trade', { slot: picked, species: chosen.species }), minimum]);
 			result = r;
 			step = 'done';
-			navigator.vibrate?.([20, 40, 60]);
+			buzz([20, 40, 60]);
 		} catch (e) {
 			error = e instanceof ApiError ? e.detail : 'The trade didn’t go through.';
 			step = 'pick';

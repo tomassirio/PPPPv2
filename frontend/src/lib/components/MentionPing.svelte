@@ -2,6 +2,7 @@
      top of their Game Boy screen for a few seconds, "@ Name tagged you: “what they said”", the newest replacing the last; the
      chat badges say "@" until Chat is opened. Phones buzz (the player's own screen). Text only. -->
 <script lang="ts">
+	import { buzz } from '#lib/buzz.svelte.ts';
 	import { fade, fly } from 'svelte/transition';
 	import { on } from '#lib/events.ts';
 	import { mentions, plainText, spoken } from '#lib/chat/bubble.ts';
@@ -20,7 +21,7 @@
 			if (!user || m.kind !== 'USER' || m.user === user || !mentions(m.text, handlesOf(user))) return;
 			ping = { user: m.user, text: plainText(spoken(m.text)), at: m.at };
 			if (user === session.me?.id) {
-				navigator.vibrate?.([30, 40, 30]);
+				buzz([30, 40, 30]);
 				tip('mention');
 			}
 		})

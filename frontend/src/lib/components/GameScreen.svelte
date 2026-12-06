@@ -4,6 +4,7 @@
      Other players' ghosts (drawn into the frames by the server) get their name under them, and everyone on screen (the
      player too) gets their chat line above their head for a few seconds, fading out. Text only, never HTML. -->
 <script lang="ts">
+	import { buzz } from '#lib/buzz.svelte.ts';
 	import { config, feature } from '#lib/config.svelte.ts';
 	import Name from '#lib/components/Name.svelte';
 	import GodMessage from '#lib/components/GodMessage.svelte';
@@ -122,7 +123,7 @@
 		const now = new Set([...ghosts.slice(1), ...radar].map((g) => g.user));
 		const fresh = [...now].filter((u) => !inRange.has(u) && Date.now() - (buzzed.get(u) ?? -Infinity) >= BUZZ_AGAIN_MS);
 		fresh.forEach((u) => buzzed.set(u, Date.now()));
-		if (fresh.length && !watch) navigator.vibrate?.([20, 60, 20]);
+		if (fresh.length && !watch) buzz([20, 60, 20]);
 		inRange = now;
 	}
 	// Edge markers: where each radar Pib is, as their name and an arrow on the screen's edge, on the line from you to

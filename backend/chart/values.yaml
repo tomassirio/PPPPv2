@@ -73,6 +73,14 @@ application:
   weekly:                 # the weekly report: Sunday at this time in this zone
     zone: Europe/Amsterdam
     at: "10:00"
+  mail:                   # the weekly report by email (Brevo SMTP relay); password: PPPP_MAIL_PASSWORD in the secret
+    enabled: true
+    host: smtp-relay.brevo.com
+    port: 587
+    username: a39a49001@smtp-brevo.com   # Brevo SMTP login (as Wanderer's)
+    from: ppppv2@tomassir.io             # tomassir.io verified in Brevo
+    fromName: PPPPv2
+    baseUrl: https://pppp-v2.tomassir.io # links in the mail
   days:                   # where a day starts: daily rewards, Wonder Trade's one a day, active players, rank moves
     zone: UTC
   people:
@@ -164,6 +172,7 @@ application:
     mysteryGifts: true
     groupDex: true
     weeklyReport: true
+    weeklyEmail: true
     konami: true
     intro: true           # Oak's speech (rom.oak)
     oakFace: true         # Oak's picture (rom.oak.face)
@@ -190,7 +199,7 @@ application:
     weeklyReports: 60d
     reigns: 40d           # runs at #1, for the weekly report (each Pib's longest is kept for good)
 
-# The backend's secrets (GOOGLE_CLIENT_SECRET, PPPP_WORKERS_SECRET), made by turing-pi-server's cluster-secrets
+# The backend's secrets (GOOGLE_CLIENT_SECRET, PPPP_WORKERS_SECRET, PPPP_MAIL_PASSWORD, PPPP_MAIL_UNSUBSCRIBE_SECRET), made by turing-pi-server's cluster-secrets
 # chart from sops (config/secrets/secrets.yaml, apps.ppppv2). This chart creates no Secret.
 secretName: ppppv2-backend-env
 

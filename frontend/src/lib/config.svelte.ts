@@ -26,6 +26,8 @@ export type Config = {
 	fast: number;
 	/** Wonder Trades a player may send a day. */
 	wonderPerDay: number;
+	/** Mails go out (pppp.mail.enabled): the email setting hides when off. */
+	mail: boolean;
 	/** B waves at players this many steps away or closer. */
 	waveSteps: number;
 	/** The Konami opera's diva: her name and face (an image URL; empty: the bundled one). */
@@ -36,7 +38,7 @@ export type Config = {
 export type Feature =
 	| 'chat' | 'prayers' | 'god-messages' | 'dance' | 'waves' | 'radar' | 'notes' | 'bloodstains' | 'spectating'
 	| 'feed-reactions' | 'link-cable' | 'wonder-trade' | 'daily-rewards' | 'mystery-gifts' | 'group-dex'
-	| 'weekly-report' | 'konami' | 'intro' | 'oak-face' | 'names' | 'helicopter' | 'credits' | 'aaaa' | 'short-texts';
+	| 'weekly-report' | 'weekly-email' | 'konami' | 'intro' | 'oak-face' | 'names' | 'helicopter' | 'credits' | 'aaaa' | 'short-texts';
 
 /** Whether a feature is on (everything is, unless the server says otherwise). */
 export const feature = (f: Feature) => !config.disabled.includes(f);
@@ -47,6 +49,7 @@ export const config = $state<Config>({ challengeSeconds: 60, chatMaxLength: 300,
 	brand: { name: 'PPPPv2', player: 'Pib', players: 'Pibs', title: 'Pibs & Pibettes Play Pokémon V2', logo: '', banner: '', signInTitle: '', favicon: '' },
 	fast: 4,
 	wonderPerDay: 1,
+	mail: false,
 	waveSteps: 3,
 	konami: { diva: 'PIBSIGNO.', face: '' }
 });

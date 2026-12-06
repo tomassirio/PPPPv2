@@ -4,6 +4,7 @@
      tier's ball), the line itself, the points, framed in the tier's colour (tierOf); epic and legendary ones shine and
      sparkle. A bar runs down the time it stays. Text only (never HTML). Place inside a positioned container. -->
 <script lang="ts">
+	import { buzz } from '#lib/buzz.svelte.ts';
 	import { config } from '#lib/config.svelte.ts';
 	import { fly } from 'svelte/transition';
 	import { backOut } from 'svelte/easing';
@@ -43,7 +44,7 @@
 			const name = g.name.replace(/\s*\(.*\)$/, ''); // "Celebi (GS Ball, Lv 30)" -> "Celebi"
 			const detail = g.pokemon ? `${name === 'Odd Egg' ? 'An Odd Egg' : name} joined your party` : `${g.quantity}× ${name} in your PC`;
 			queue = [...queue, { user: g.user, type: 'GIFT', detail, points: 0, at: Date.now(), src: giftArt(g.name)?.src }].slice(-5);
-			if (mine) navigator.vibrate?.([20, 30, 20, 30, 60]);
+			if (mine) buzz([20, 30, 20, 30, 60]);
 		})
 	);
 	// An event Pokémon that can't join a party of six yet (the server says so every 30 minutes until it fits).
@@ -53,7 +54,7 @@
 			const name = g.name.replace(/\s*\(.*\)$/, '');
 			const detail = `${name} is waiting for you! Your party is full: leave a Pokémon in a PC box to make room.`;
 			queue = [...queue, { user: g.user, type: 'GIFT_WAIT', detail, points: 0, at: Date.now(), src: giftArt(g.name)?.src }].slice(-5);
-			if (mine) navigator.vibrate?.([20, 30, 20]);
+			if (mine) buzz([20, 30, 20]);
 		})
 	);
 	// Someone Wonder Traded and got the Pokémon this player had put in the pool.
@@ -70,7 +71,7 @@
 			if (a.user !== whose) return;
 			const detail = `${nameOf(a.from)}'s ${a.got.nickname ?? a.got.name} (Lv ${a.got.level}) joined your party. Your game was saved.`;
 			queue = [...queue, { user: a.user, type: 'WONDER', detail, points: 0, at: Date.now(), src: `/api/v1/game/icons/${a.got.species}.png` }].slice(-5);
-			if (mine) navigator.vibrate?.([20, 40, 60]);
+			if (mine) buzz([20, 40, 60]);
 		})
 	);
 	// Another Pib reacted to one of this player's bloodstains (backend Bloodstains.react; first reaction each).
@@ -95,7 +96,7 @@
 			const c = m.kind === 'USER' ? commandLine(m.text) : null;
 			if (c?.kind !== 'announce') return;
 			queue = [...queue, { user: m.user, type: 'ANNOUNCE', detail: c.text.replace(/^📣 /, ''), points: 0, at: Date.now() }].slice(-5);
-			if (mine) navigator.vibrate?.([30, 40, 30]);
+			if (mine) buzz([30, 40, 30]);
 		})
 	);
 	$effect(() => {
