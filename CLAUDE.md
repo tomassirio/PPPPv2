@@ -549,7 +549,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   mon, level, move, moves, cursor} (cards from `PokemonGen2.moveInfo/moveName/moveType`). `MoveLearning.svelte` on /play:
   `docked` in the Link cable card's slot on desktop/tablets (the Link cable card hides meanwhile), else over the top of
   the Game Boy screen on phones (2x2 grid, Hide); the one under the cursor shows its description and ▲/▼ vs the new
-  move. Only the player's own /play, no feature flag yet. `MoveLearningTest` on data/'s ROMs + a fake bus.
+  move. Only the player's own /play, no feature flag yet. `MoveLearningTest` on data/'s ROMs + a fake bus. HMs can be forgotten (`MoveLearning.forgetHms`, after `patch`: ForgetMove's `jr c, .hmmove` after IsHMMove becomes two nops, so no "HM moves can't be forgotten now.").
 - Done: battle card (`BattleFoe`, core `service/game`, no ROM patch). A frame hook reads wEnemyMon (battle_struct)
   while wBattleMode is set and wLinkMode is 0 (never link battles) and sends `BATTLE_FOE` {user, state battle|closed,
   wild (wOtherTrainerClass 0), species, name, level, tier, types, item, hp, maxHp, status, shiny, stats, dvs (hidden HP

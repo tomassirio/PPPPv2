@@ -148,6 +148,28 @@ public class MoveLearning {
         return out;
     }
 
+    /**
+     * HMs can be forgotten like any move: ForgetMove's {@code call IsHMMove; pop bc; pop de; ld a, d; jr c, .hmmove}
+     * (bank 1, the only {@code C1 D1 7A 38 04} there) loses its jump, so "HM moves can't be forgotten now." never
+     * shows. The ROM is returned as it was when the bytes are not found exactly once.
+     */
+    public static byte[] forgetHms(byte[] rom) {
+        if (crystal(rom) == null) return rom;
+        int site = -1;
+        for (int i = 0x4000; i + 5 <= 0x8000; i++) {
+            if (u8(rom, i) == 0xC1 && u8(rom, i + 1) == 0xD1 && u8(rom, i + 2) == 0x7A && u8(rom, i + 3) == 0x38
+                    && u8(rom, i + 4) == 0x04) {
+                if (site >= 0) return rom;
+                site = i;
+            }
+        }
+        if (site < 0) return rom;
+        byte[] out = rom.clone();
+        out[site + 3] = 0; // nop
+        out[site + 4] = 0; // nop
+        return out;
+    }
+
     /** A frame hook (emulator thread: out must hand off) reading what {@link #patch} marks. */
     public static Consumer<Bus> hook(Consumer<Moment> out) {
         return new Consumer<>() {

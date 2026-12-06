@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.53',
+		date: '2026-12-06',
+		items: ['HM moves can be forgotten like any other move: teach a TM or a new move over Cut or Flash without a trip to the Move Deleter.']
+	},
+	{
 		version: '2.2.52',
 		date: '2026-12-06',
 		items: [
