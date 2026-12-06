@@ -56,7 +56,7 @@ class NotificationController {
         check(user, token);
         String u = HtmlUtils.htmlEscape(user);
         return HEAD + "<h1>Stop the weekly report?</h1><p>No more weekly report emails to " + u + ".</p>"
-                + "<form method=\"post\"><input type=\"hidden\" name=\"u\" value=\"" + u + "\">"
+                + "<form method=\"post\" action=\"/api/v1/public/unsubscribe\"><input type=\"hidden\" name=\"u\" value=\"" + u + "\">"
                 + "<input type=\"hidden\" name=\"t\" value=\"" + HtmlUtils.htmlEscape(token) + "\">"
                 + "<button type=\"submit\">Stop these emails</button></form></body></html>";
     }

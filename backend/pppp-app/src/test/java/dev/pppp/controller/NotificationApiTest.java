@@ -106,7 +106,7 @@ class NotificationApiTest {
                 .andExpect(status().isForbidden());
         assertTrue(repo.subscribed("link@x.y"));
         mvc.perform(get("/api/v1/public/unsubscribe").param("u", "link@x.y").param("t", tokens.token("link@x.y")))
-                .andExpect(status().isOk()).andExpect(content().string(Matchers.containsString("<form method=\"post\">")));
+                .andExpect(status().isOk()).andExpect(content().string(Matchers.containsString("<form method=\"post\" action=\"/api/v1/public/unsubscribe\">")));
         assertTrue(repo.subscribed("link@x.y")); // a GET (a mail scanner's) changes nothing
         mvc.perform(post("/api/v1/public/unsubscribe").param("u", "link@x.y").param("t", tokens.token("link@x.y")))
                 .andExpect(status().isOk()).andExpect(content().string(Matchers.containsString("weekly report")));
