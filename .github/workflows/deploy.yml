@@ -155,8 +155,39 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
+  # The terminal client (tui/): tested on every run; on a release, built for macOS and Linux and attached to it.
+  terminal:
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tui/go.mod
+          cache-dependency-path: tui/go.sum
+      - name: Test
+        working-directory: tui
+        run: go vet ./... && go test ./...
+      - name: Build pppp for macOS and Linux
+        if: ${{ github.event_name != 'pull_request' }}
+        working-directory: tui
+        run: |
+          for target in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64; do
+            os=${target%/*} arch=${target#*/}
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "../dist/pppp-$os-$arch" .
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name != 'pull_request' }}
+        with:
+          name: pppp
+          path: dist/pppp-*
+
   release:
-    needs: [version, build]
+    needs: [version, build, terminal]
     if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
@@ -170,6 +201,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pppp
+          path: dist
 
       # Each chart is packaged at the release version and points at that version's image (not "latest").
       - name: Package and push the Helm charts
@@ -196,8 +232,9 @@ jobs:
             echo "- \`ghcr.io/$owner/ppppv2-backend:$VERSION\`"
             echo "- \`ghcr.io/$owner/ppppv2-frontend:$VERSION\`"
             echo "- Charts: \`helm install ppppv2-backend $CHARTS/ppppv2-backend --version $VERSION\` (and \`ppppv2-frontend\`)"
+            echo "- Terminal client: \`pppp-{darwin,linux}-{arm64,amd64}\` below (see tui/README.md)"
           } > notes.md
-          gh release create "v$VERSION" dist/*.tgz --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
+          gh release create "v$VERSION" dist/*.tgz dist/pppp-* --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
 
   deploy:
     needs: [version, build]
