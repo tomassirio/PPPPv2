@@ -113,10 +113,16 @@ public final class WeeklyStory {
         return m > 0 ? m + "m" : "under a minute";
     }
 
-    /** nameColor's hue (chat/messages.ts): FNV-1a over the id's UTF-16 units, mod 360. */
+    /**
+     * nameColor's hue (chat/messages.ts): FNV-1a over the id's code points, mod 360. An astral code point counts as
+     * its high surrogate, as charCodeAt(0) does in the browser.
+     */
     public static int hue(String user) {
         int h = 0x811c9dc5;
-        for (int i = 0; i < user.length(); i++) h = (h ^ user.charAt(i)) * 0x01000193;
+        for (int cp : user.codePoints().toArray()) {
+            int unit = Character.isBmpCodePoint(cp) ? cp : Character.highSurrogate(cp);
+            h = (h ^ unit) * 0x01000193;
+        }
         return (int) (Integer.toUnsignedLong(h) % 360);
     }
 }

@@ -65,9 +65,11 @@ class WeeklyStoryTest {
 
     @Test
     void hueMatchesTheBrowsersNameColor() {
-        // FNV-1a over UTF-16 units, as nameColor in chat/messages.ts: same user, same colour everywhere.
-        int h = 0x811c9dc5;
-        for (char ch : "pib@x.y".toCharArray()) h = (h ^ ch) * 0x01000193;
-        assertEquals((int) (Integer.toUnsignedLong(h) % 360), WeeklyStory.hue("pib@x.y"));
+        // Pinned values: the hue nameColor (chat/messages.ts) gives in the browser, computed with node from its TS code.
+        // The emoji id is the case where UTF-16 units and code points differ.
+        assertEquals(249, WeeklyStory.hue("pib@x.y"));
+        assertEquals(230, WeeklyStory.hue("tomas@example.com"));
+        assertEquals(55, WeeklyStory.hue("josé@x.y"));
+        assertEquals(141, WeeklyStory.hue("p😀b@x.y"));
     }
 }
