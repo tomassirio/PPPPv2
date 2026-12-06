@@ -894,6 +894,11 @@ public class ProgressTracker {
         return state == null ? null : new Reading(profile.progress(state), profile.summary(state), profile.save(state));
     }
 
+    /** The player's Gold, Silver or Crystal as read from its ROM; null for another game or none. */
+    PokemonGen2 gen2(String userId) {
+        return profile(userId) instanceof PokemonGen2 g ? g : null;
+    }
+
     private GameProfile<?> profile(String userId) {
         String game = consoles.game(userId);
         return game == null ? null : profiles.computeIfAbsent(game, this::load).orElse(null);

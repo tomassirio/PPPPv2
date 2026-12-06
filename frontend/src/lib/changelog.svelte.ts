@@ -6,6 +6,14 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.48',
+		date: '2026-12-06',
+		items: [
+			"When a Pokémon tries to learn a new move, a card shows the move's type, power, accuracy, PP and what it does, next to the four it already knows. While you pick one to forget, the card follows the cursor and tells you how the new move compares.",
+			"A Pokémon with a free move slot shows a short card with what it just learned."
+		]
+	},
+	{
 		version: '2.2.46',
 		date: '2026-12-06',
 		items: ['The game no longer slows to a crawl after a long time on /play: a busy chat used to pile up and drag the page down, Fast or not.']

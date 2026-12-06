@@ -524,6 +524,16 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (points Monday..Sunday), `reigns` (runs at #1 cut to the week), `lastTotals` / `lastPlayers` / `lastPoints` (last
   week's kept report). `WeeklyReport.svelte`: headline, podium, Your week, King of the hill (longest run + a timeline),
   the week's rhythm, totals with ▲/▼, Awards, blackouts, rarest.
+- Done: move learning card (`MoveLearning`, core `service/game`). Every way a Gen 2 Pokémon learns a move runs pret's
+  LearnMove (bank 1). `MoveLearning.patch` (in the insert chain, before CableClubRooms) puts two stubs at bank 1's
+  $7FC0/$7FE0 (zeros in all three games): LearnMove's `call ForgetMove` goes through one that marks wUnusedMapBuffer
+  ("PM") and zeroes wListMoves_MoveIndicesBuffer (filled = the "Which move should be forgotten?" menu, cursor in
+  wMenuCursorY), and .learn's `ld a, [wPutativeTMHMMove]` through one that counts moves learned in the byte after.
+  `MoveLearning.hook` (a frame hook) reads them; `MOVE_LEARNING` {user, state asking|choosing|closed|learned, species,
+  mon, level, move, moves, cursor} (cards from `PokemonGen2.moveInfo/moveName/moveType`). `MoveLearning.svelte` on /play:
+  `docked` in the Link cable card's slot on desktop/tablets (the Link cable card hides meanwhile), else over the top of
+  the Game Boy screen on phones (2x2 grid, Hide); the one under the cursor shows its description and ▲/▼ vs the new
+  move. Only the player's own /play, no feature flag yet. `MoveLearningTest` on data/'s ROMs + a fake bus.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
