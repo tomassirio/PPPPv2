@@ -35,6 +35,7 @@ class FeatureGate implements WebMvcConfigurer, HandlerInterceptor {
             Map.entry("/api/v1/admin/gifts", Feature.MYSTERY_GIFTS),
             Map.entry("/api/v1/dex/group", Feature.GROUP_DEX),
             Map.entry("/api/v1/weekly", Feature.WEEKLY_REPORT),
+            Map.entry("/api/v1/me/notifications", Feature.WEEKLY_EMAIL),
             Map.entry("/api/v1/me/konami", Feature.KONAMI));
     private static final Map<PathPattern, Feature> PATTERNS = PATHS.entrySet().stream().collect(java.util.stream.Collectors
             .toMap(e -> PathPatternParser.defaultInstance.parse(e.getKey()), Map.Entry::getValue));
