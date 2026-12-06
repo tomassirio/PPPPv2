@@ -886,7 +886,7 @@ public class PlayerConsoles {
             rom = PokecenterDig.patch(rom, features.on(Feature.SHORT_TEXTS), brand.name());
             rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
             if (intro) rom = Intro.patch(rom, brand, words, features, face);
-            rom = MoveLearning.patch(rom);
+            rom = MoveLearning.forgetHms(MoveLearning.patch(rom));
             return CableClubRooms.patch(rom); // last: it takes zeros the others left
         });
         if (aaaa) {

@@ -44,6 +44,22 @@ class MoveLearningTest {
         assertThat(MoveLearning.patch(out)).as("patching twice changes nothing").isSameAs(out);
     }
 
+    @ParameterizedTest(allowZeroInvocations = true)
+    @MethodSource("roms")
+    void hmsCanBeForgotten(Path file) throws Exception {
+        byte[] rom = Files.readAllBytes(file);
+        assumeTrue(MoveLearning.crystal(rom) != null, "not Gold, Silver or Crystal");
+        byte[] out = MoveLearning.forgetHms(rom);
+        assertThat(out).isNotSameAs(rom);
+        // ForgetMove's jr c, .hmmove after call IsHMMove is gone, nothing else changed
+        assertThat(count(out, new byte[] {(byte) 0xC1, (byte) 0xD1, 0x7A, 0x38, 0x04})).isZero();
+        assertThat(count(out, new byte[] {(byte) 0xC1, (byte) 0xD1, 0x7A, 0x00, 0x00, (byte) 0xE1})).isEqualTo(1);
+        int changed = 0;
+        for (int i = 0; i < rom.length; i++) if (rom[i] != out[i]) changed++;
+        assertThat(changed).isEqualTo(2);
+        assertThat(MoveLearning.forgetHms(out)).as("patching twice changes nothing").isSameAs(out);
+    }
+
     @Test
     void hookSeesAskingChoosingClosedAndLearned() {
         byte[] mem = new byte[0x10000];
