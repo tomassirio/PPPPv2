@@ -1,5 +1,5 @@
-<!-- The avatar in the top bar opens this menu: who you are, light/dark (Solrock/Lunatone, with a reveal animation), Pokédex banners (wide desktops), My profile (not on it already),
-     Settings (key bindings; the Play strips on phones), Admin (admins only), Play (on /admin only: elsewhere the top bar's tabs have it), Sign out. -->
+<!-- The avatar in the top bar opens this menu: who you are, light/dark (Solrock/Lunatone, with a reveal animation), My profile (not on it already),
+     Settings (UI, Controller, Other), Admin (admins only), Play (on /admin only: elsewhere the top bar's tabs have it), Sign out. -->
 <script lang="ts">
 	import { config } from '#lib/config.svelte.ts';
 	import { initialsOf, nameOf, usernameOf } from '#lib/pictures.svelte.ts';
@@ -7,8 +7,7 @@
 	import { isAdmin, logout, type Me } from '#lib/session.svelte.ts';
 	import { pending, watchRequests } from '#lib/requests.svelte.ts';
 	import { switchTheme, theme } from '#lib/theme.svelte.ts';
-	import { dexBanners, setDexBanners } from '#lib/dex.svelte.ts';
-	import SettingsDialog from '#lib/components/SettingsDialog.svelte';
+	import { openSettings } from '#lib/settings.svelte.ts';
 	import Changelog from '#lib/components/Changelog.svelte';
 	import { hasNew, openChangelog } from '#lib/changelog.svelte.ts';
 
@@ -22,7 +21,6 @@
 	let root = $state<HTMLDivElement>();
 	let trigger = $state<HTMLButtonElement>();
 	let pictureFailed = $state(false);
-	let settingsOpen = $state(false);
 
 	const initials = $derived(initialsOf(me.id));
 
@@ -95,13 +93,6 @@
 				</div>
 			</div>
 
-			{#if !page.url.pathname.startsWith('/admin')}
-				<label class="row dex-row">
-					<span class="label"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M4 17a2 2 0 0 1 2-2h12"/></svg>Pokédex on the sides</span>
-					<input type="checkbox" checked={dexBanners.on} onchange={(e) => setDexBanners(e.currentTarget.checked)} />
-				</label>
-			{/if}
-
 			{#if page.url.pathname.startsWith('/admin')}
 				<a class="item" href="/play"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Play</a>
 			{/if}
@@ -110,10 +101,10 @@
 			{/if}
 			<button
 				type="button"
-				class="item keys-item"
+				class="item"
 				onclick={() => {
 					close();
-					settingsOpen = true;
+					openSettings();
 				}}><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button
 			>
 			{#if isAdmin(me) && !page.url.pathname.startsWith('/admin')}
@@ -133,7 +124,6 @@
 			>
 		</div>
 	{/if}
-	<SettingsDialog bind:open={settingsOpen} />
 	<Changelog />
 </div>
 
@@ -157,31 +147,6 @@
 		font-size: 11px;
 		text-align: center;
 		letter-spacing: 0.04em;
-	}
-	/* Settings: key bindings, and on upright phones the strips under the controller. A touch screen wider than a phone
-	   has nothing to set there. */
-	@media (hover: none) and (pointer: coarse) and (min-width: 761px) and (min-height: 521px) {
-		.item.keys-item {
-			display: none;
-		}
-	}
-	/* Only where /play shows the banners (its wide media query); elsewhere the option would do nothing. Beats
-	   `.dropdown .row` below, which would show it on phones too. */
-	.dropdown .row.dex-row {
-		display: none;
-		cursor: pointer;
-	}
-	@media (min-width: 1520px) and (min-height: 600px) {
-		.dropdown .row.dex-row {
-			display: flex;
-		}
-	}
-	.dex-row input {
-		width: 16px;
-		height: 16px;
-		margin: 0;
-		accent-color: var(--accent-text);
-		cursor: pointer;
 	}
 	.version:hover {
 		color: var(--text);

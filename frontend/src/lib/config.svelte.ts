@@ -38,7 +38,7 @@ export type Config = {
 export type Feature =
 	| 'chat' | 'prayers' | 'god-messages' | 'dance' | 'waves' | 'radar' | 'notes' | 'bloodstains' | 'spectating'
 	| 'feed-reactions' | 'link-cable' | 'wonder-trade' | 'daily-rewards' | 'mystery-gifts' | 'group-dex'
-	| 'weekly-report' | 'konami' | 'intro' | 'oak-face' | 'names' | 'helicopter' | 'credits' | 'aaaa' | 'short-texts';
+	| 'weekly-report' | 'weekly-email' | 'konami' | 'intro' | 'oak-face' | 'names' | 'helicopter' | 'credits' | 'aaaa' | 'short-texts';
 
 /** Whether a feature is on (everything is, unless the server says otherwise). */
 export const feature = (f: Feature) => !config.disabled.includes(f);
