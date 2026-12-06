@@ -70,15 +70,15 @@ Brought over from wanderer-auth's `SmtpEmailServiceImpl`, cut down:
 
 ### Opt-in
 
-- Redis `pibs:player:{userId}` field `weeklyEmail` = "1" (absent = off). Kept across a player reset, like key
-  bindings. Added to the design doc's key table.
+- Redis set `pibs:weekly:subscribers` (user ids opted in). Not a `pibs:player:{userId}` field: a player reset deletes
+  that hash, and the opt-in should survive a reset, like key bindings. Added to the design doc's key table.
 - `GET /api/v1/me/notifications` → {weeklyEmail, email}; `PUT` {weeklyEmail}. 404 when `weekly-email` is off
   (FeatureGate path table).
 - The address is the user id (the lower-cased sign-in email); nothing else is stored.
 
 ### Sending
 
-- `WeeklyMailer` (core `job`, brain/all only), `@Scheduled(cron)` every hour on Sundays from `pppp.weekly.at` + 5 min
+- `WeeklyMailer` (core `service/game`, beside `Reigns`; brain/all only), `@Scheduled(cron)` every hour on Sundays from `pppp.weekly.at` + 5 min
   in `pppp.weekly.zone` (10:05, 11:05 ... 23:05 Europe/Amsterdam). It gets that Sunday's report through `WeeklyReport` (made if no
   request made it yet), then for each player with `weeklyEmail` sends one mail.
 - Once per player per week: Redis set `pibs:weekly:mailed:{sunday}` (SADD before sending; 60-day TTL as the report).
