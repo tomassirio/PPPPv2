@@ -104,8 +104,9 @@ public class GameMetrics implements MeterBinder {
     @Override
     public void bindTo(MeterRegistry r) {
         registry = r;
-        // The brain's wait for a worker per op (hold = a button press): input lag the browser cannot see apart.
-        consoles.onCallTime((op, nanos) -> Timer.builder("pppp_console_call").description("Brain to worker call, reply included")
+        // The brain's wait for a worker per op (hold = a button press): input lag the browser cannot see apart. A worker
+        // never calls another, so only the brain (or one process, where nothing is timed) listens.
+        if (!worker) consoles.onCallTime((op, nanos) -> Timer.builder("pppp_console_call").description("Brain to worker call, reply included")
                 .tag("op", op)
                 .serviceLevelObjectives(Duration.ofMillis(2), Duration.ofMillis(5), Duration.ofMillis(10), Duration.ofMillis(20),
                         Duration.ofMillis(50), Duration.ofMillis(100), Duration.ofMillis(250), Duration.ofSeconds(1))
