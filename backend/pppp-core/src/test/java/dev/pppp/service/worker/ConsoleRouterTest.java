@@ -89,6 +89,18 @@ class ConsoleRouterTest {
     }
 
     @Test
+    void timesOnlyCallsThatCrossToAWorker() {
+        List<String> timed = new ArrayList<>();
+        router.onCallTime((op, nanos) -> timed.add(op + (nanos >= 0 ? "" : "?")));
+        when(local.run(any())).thenReturn(new Wire.Reply(1, true, "here", 0, null));
+        router.call("u", "touch", null); // one process: nothing to wait for
+        brain();
+        router.hello("w1", 6, List.of("u"));
+        router.call("u", "hold", Map.of("button", "A", "down", true));
+        assertThat(timed).containsExactly("hold");
+    }
+
+    @Test
     void silenceIsGameBoyNotAnswering() {
         router.transport((w, call) -> new CompletableFuture<>());
         router.hello("w1", 6, List.of("u"));

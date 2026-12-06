@@ -20,6 +20,7 @@ import dev.pppp.model.ScoreRow;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.binder.MeterBinder;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -27,6 +28,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 import org.springframework.context.event.EventListener;
@@ -102,6 +104,13 @@ public class GameMetrics implements MeterBinder {
     @Override
     public void bindTo(MeterRegistry r) {
         registry = r;
+        // The brain's wait for a worker per op (hold = a button press): input lag the browser cannot see apart. A worker
+        // never calls another, so only the brain (or one process, where nothing is timed) listens.
+        if (!worker) consoles.onCallTime((op, nanos) -> Timer.builder("pppp_console_call").description("Brain to worker call, reply included")
+                .tag("op", op)
+                .serviceLevelObjectives(Duration.ofMillis(2), Duration.ofMillis(5), Duration.ofMillis(10), Duration.ofMillis(20),
+                        Duration.ofMillis(50), Duration.ofMillis(100), Duration.ofMillis(250), Duration.ofSeconds(1))
+                .register(r).record(nanos, TimeUnit.NANOSECONDS));
         for (String state : STATES) {
             gauge(r, "pppp_consoles", "Game Boys in memory by state", m -> count(s -> state.equals(s.state())), "state", state);
         }

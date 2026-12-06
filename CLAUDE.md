@@ -432,7 +432,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   pppp_gifts{state sent|delivered|waiting}, pppp_access_*; pppp_notes_rated, pppp_note_goods. Later features: pppp_bloodstains (those kept),
   pppp_group_dex{state seen|caught}, pppp_wonder_pool, pppp_aaaa_calls{call} (players it rang for), pppp_konami_gifts;
   pppp_events_total also counts WATCH_REACTION, WONDER_TRADE/ARRIVED/POOL, DEX_FIRST, DAY_PLAYED (the dashboard's Community row). Timer pppp_play_session
-  (a /ws/screen socket open to close, SLO buckets 1m-4h). The Redis-heavy gauges are built at most once a minute. Scraped by turing-pi-server's Prometheus (job
+  (a /ws/screen socket open to close, SLO buckets 1m-4h); timer pppp_console_call{op} (brain only: each call to a worker, reply included, 2 ms-1 s buckets; op="hold" is a button press, `ConsoleRouter.onCallTime`). The Redis-heavy gauges are built at most once a minute. Scraped by turing-pi-server's Prometheus (job
   `ppppv2-backend-prod`, labels project=ppppv2 ...); Grafana dashboard `services/grafana/dashboards/ppppv2.json` there.
   With workers the brain's console gauges add up every worker (ConsoleRouter sessions/status); each worker pod is
   also scraped (job `ppppv2-workers-prod`, project=ppppv2-workers, labels worker + node) and exposes only its own
