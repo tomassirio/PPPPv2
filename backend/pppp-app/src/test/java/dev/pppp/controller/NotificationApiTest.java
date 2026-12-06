@@ -1,5 +1,6 @@
 package dev.pppp.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -13,7 +14,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.pppp.TestRedis;
 import dev.pppp.repository.WeeklyMailRepository;
+import dev.pppp.service.game.WeeklyMailer;
 import dev.pppp.service.mail.UnsubscribeTokens;
+import java.time.LocalDate;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +38,16 @@ class NotificationApiTest {
     @Autowired MockMvc mvc;
     @Autowired WeeklyMailRepository repo;
     @Autowired UnsubscribeTokens tokens;
+    @Autowired WeeklyMailer weeklyMailer;
+
+    @Test
+    void mailsEachSubscriberOncePerSunday() throws Exception {
+        repo.subscribe("one@x.y", true);
+        repo.subscribe("two@x.y", true);
+        LocalDate sunday = LocalDate.of(2026, 12, 6);
+        assertTrue(weeklyMailer.send(sunday) >= 2);
+        assertEquals(0, weeklyMailer.send(sunday)); // a restart or the next hourly run mails nobody twice
+    }
 
     @Test
     void optsInAndOut() throws Exception {
