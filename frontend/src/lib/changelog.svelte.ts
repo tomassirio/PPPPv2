@@ -6,6 +6,13 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.50',
+		date: '2026-12-06',
+		items: [
+			"In a battle, see the Pokémon you're fighting: its stats and DVs, how good they are, its Hidden Power, held item and moves. Beside the game on a computer; on a phone, tap its name under the screen (and Minimize to put it away)."
+		]
+	},
+	{
 		version: '2.2.48',
 		date: '2026-12-06',
 		items: [

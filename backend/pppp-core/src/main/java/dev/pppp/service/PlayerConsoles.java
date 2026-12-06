@@ -9,6 +9,7 @@ import dev.pppp.exception.ConsolesFullException;
 import dev.pppp.repository.CartridgeRepository;
 import dev.pppp.repository.PlayerRepository;
 import dev.pppp.service.game.AaaaCalls;
+import dev.pppp.service.game.BattleFoe;
 import dev.pppp.service.game.CableClubRooms;
 import dev.pppp.service.game.Credits;
 import dev.pppp.service.game.Intro;
@@ -73,6 +74,7 @@ public class PlayerConsoles {
     /** Told how each battle ends on a Gold/Silver/Crystal console: "beaten", "lost" or "blackout" (AaaaCalls.battles). */
     private final List<BiConsumer<String, String>> battleListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, MoveLearning.Moment>> learnListeners = new CopyOnWriteArrayList<>();
+    private final List<BiConsumer<String, BattleFoe.Reading>> foeListeners = new CopyOnWriteArrayList<>();
     /** When each player last did something (a button, or the browser's activity ping): userId -> epoch ms. */
     private final Map<String, Long> lastActive = new ConcurrentHashMap<>();
     /** Consoles parked since: userId -> epoch ms; set and cleared inside the consoles map's compute for that key. */
@@ -500,6 +502,11 @@ public class PlayerConsoles {
         learnListeners.add(listener);
     }
 
+    /** The Pokémon being fought (BattleFoe). Runs on the emulator thread: hand off and return. */
+    public void onFoe(BiConsumer<String, BattleFoe.Reading> listener) {
+        foeListeners.add(listener);
+    }
+
     public void onIdle(Consumer<String> listener) {
         idleListeners.add(listener);
     }
@@ -887,6 +894,7 @@ public class PlayerConsoles {
             host.afterFrame(AaaaCalls.battles(outcome -> battleListeners.forEach(l -> l.accept(userId, outcome))));
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
+        host.afterFrame(BattleFoe.hook(reading -> foeListeners.forEach(l -> l.accept(userId, reading))));
         host.afterFrame(MoveLearning.hook(moment -> learnListeners.forEach(l -> l.accept(userId, moment))));
         host.afterFrame(PokecenterDig.invisibleFriend()); // the partner's live ghost (Ghosts) stands in its place
         // Crystal's "Apache Helicopter": a boy to the game, walking as the Sailor (rebuilt off the emulator's thread).

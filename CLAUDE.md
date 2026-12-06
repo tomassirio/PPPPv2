@@ -534,6 +534,13 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `docked` in the Link cable card's slot on desktop/tablets (the Link cable card hides meanwhile), else over the top of
   the Game Boy screen on phones (2x2 grid, Hide); the one under the cursor shows its description and ▲/▼ vs the new
   move. Only the player's own /play, no feature flag yet. `MoveLearningTest` on data/'s ROMs + a fake bus.
+- Done: battle card (`BattleFoe`, core `service/game`, no ROM patch). A frame hook reads wEnemyMon (battle_struct)
+  while wBattleMode is set and wLinkMode is 0 (never link battles) and sends `BATTLE_FOE` {user, state battle|closed,
+  wild (wOtherTrainerClass 0), species, name, level, tier, types, item, hp, maxHp, status, shiny, stats, dvs (hidden HP
+  DV first), dvTotal, stars (DV total: 35/55/75%), hiddenPower {type, power}, moves} whenever the struct changes.
+  `battle.svelte.ts` keeps it; `BattleFoe.svelte` modes: `docked` in the Link cable card's slot on desktop/tablets
+  (`.takeover`, shared with MoveLearning: /play hides the Link cable card while one shows), `chip` in the bezel strip on
+  phones (in LIVE's place), `window` a centred card on phones (outside the page, no scrim; Minimize). `BattleFoeTest`.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch
