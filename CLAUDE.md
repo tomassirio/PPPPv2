@@ -399,7 +399,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `WeeklyStory` = weekly.ts's, keep both in step; `WeeklyStory.hue` matches the browser's nameColor over code points) once per Sunday (`pibs:weekly:mailed:{sunday}`, a failure is retried
   next hour). `Mailer` (pppp.mail: Brevo `smtp-relay.brevo.com:587` as Wanderer, from `ppppv2@tomassir.io`; off = only
   logged; `PPPP_MAIL_PASSWORD` and `PPPP_MAIL_UNSUBSCRIBE_SECRET` in sops `apps.ppppv2`). Unsubscribe:
-  `GET|POST /api/v1/public/unsubscribe?u=&t=` (HMAC, `UnsubscribeTokens`; CSRF-exempt for one-click) + List-Unsubscribe
+  `/api/v1/public/unsubscribe?u=&t=` (HMAC, `UnsubscribeTokens`; GET shows a confirm page and changes nothing, POST unsubscribes, CSRF-exempt for one-click) + List-Unsubscribe
   headers. Feature `weekly-email`; `/public/config` `mail`.
 - Done: radar and waves. `Ghosts.radar`: the players on your map off screen but within 20 steps (screen pixels past
   the edge), sent as `radar` beside `ghosts` on /ws/screen and /ws/watch; GameScreen grows a faint cyan ring out of

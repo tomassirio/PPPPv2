@@ -89,9 +89,10 @@ Brought over from wanderer-auth's `SmtpEmailServiceImpl`, cut down:
 ### Unsubscribe
 
 - Link in the footer: `GET /api/v1/public/unsubscribe?u={userId}&t={token}`, token = HMAC-SHA256(userId) keyed by
-  `pppp.mail.unsubscribe-secret` (env `PPPP_MAIL_UNSUBSCRIBE_SECRET`, sops). Clears `weeklyEmail` and answers a
-  plain HTML page "You won't get the weekly report any more" with a link to Settings. `POST` on the same URL does the
-  same (RFC 8058 one-click).
+  `pppp.mail.unsubscribe-secret` (env `PPPP_MAIL_UNSUBSCRIBE_SECRET`, sops). GET changes nothing (mail scanners open
+  links): a valid token gets a confirm page with a "Stop these emails" form that POSTs the same u and t. `POST` on the
+  same URL clears `weeklyEmail` and answers a plain HTML page "You won't get the weekly report any more" with a link
+  to Settings (also RFC 8058 one-click). A bad token is 403 on both.
 - Headers `List-Unsubscribe: <url>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`.
 - Permitted without login in the security config.
 

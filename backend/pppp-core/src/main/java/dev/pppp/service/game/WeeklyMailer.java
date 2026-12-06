@@ -14,6 +14,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -41,6 +42,7 @@ public class WeeklyMailer {
     private final boolean brain;
     private final ZoneId zone;
     private final LocalTime at;
+    private final AtomicBoolean sending = new AtomicBoolean();
 
     public WeeklyMailer(WeeklyReport reports, WeeklyMailRepository repo, Mailer mailer, UnsubscribeTokens tokens,
                         AllowlistService people, NoteService notes, ProgressTracker tracker, PpppProperties props) {
@@ -64,11 +66,23 @@ public class WeeklyMailer {
         if (!brain || !features.on(Feature.WEEKLY_EMAIL) || !features.on(Feature.WEEKLY_REPORT)) return;
         ZonedDateTime now = ZonedDateTime.now(zone);
         if (now.getDayOfWeek() != DayOfWeek.SUNDAY || now.toLocalTime().isBefore(at)) return;
-        send(WeeklyReport.lastSunday(now, at));
+        LocalDate sunday = WeeklyReport.lastSunday(now, at);
+        // Off the shared scheduler thread: a hanging SMTP relay must not freeze the other jobs; never two at once.
+        if (!sending.compareAndSet(false, true)) return;
+        Thread.ofVirtual().name("weekly-mail").start(() -> {
+            try {
+                send(sunday);
+            } catch (Exception e) {
+                log.warn("Weekly mail run failed: {}", e.getMessage());
+            } finally {
+                sending.set(false);
+            }
+        });
     }
 
     /** Mails that Sunday's report to each subscriber not mailed yet; how many were made. */
     public int send(LocalDate sunday) {
+        if (!mailer.enabled()) return 0; // nobody is claimed while mail is off
         List<String> to = new ArrayList<>(repo.subscribers());
         if (to.isEmpty()) return 0;
         WeeklyReport.Report report = reports.report();
@@ -78,6 +92,7 @@ public class WeeklyMailer {
         Map<String, String> pictures = people.pictures();
         int made = 0;
         for (String user : to) {
+            if (people.role(user) == null || people.isBanned(user)) continue; // revoked or banned: no mail
             if (!repo.claim(sunday, user)) continue;
             try {
                 WeeklyMail.Sources s = new WeeklyMail.Sources(people::displayName, pictures::get, species, tiers,
@@ -93,7 +108,7 @@ public class WeeklyMailer {
                 log.warn("Weekly mail to {} failed, trying again next hour: {}", user, e.getMessage());
             }
         }
-        if (made > 0) log.info("Weekly report {} mailed to {} {}", sunday, made, mailer.enabled() ? "players" : "players (mail off: logged)");
+        if (made > 0) log.info("Weekly report {} mailed to {} players", sunday, made);
         return made;
     }
 }

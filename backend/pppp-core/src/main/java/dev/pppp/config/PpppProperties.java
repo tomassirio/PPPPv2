@@ -82,7 +82,6 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                        @DefaultValue("250ms") Duration reactionEvery, @DefaultValue("200") int prayerMaxLength,
                        @DefaultValue("20") int prayersKept, @DefaultValue("7d") Duration prayersFor) {}
 
-    /** WeeklyReport: the snapshot is Sunday at this time in this zone, covering that week from Monday 00:00. */
     /**
      * Mailer: the SMTP relay (Brevo) the weekly report goes out through. enabled false: mails are only logged (local
      * runs, tests). password: env PPPP_MAIL_PASSWORD (a Brevo SMTP key); unsubscribeSecret: env
@@ -95,6 +94,7 @@ public record PpppProperties(List<String> admins, Path dataDir, @DefaultValue Co
                        @DefaultValue("https://pppp-v2.tomassir.io") String baseUrl,
                        @DefaultValue("") String unsubscribeSecret) {}
 
+    /** WeeklyReport: the snapshot is Sunday at this time in this zone, covering that week from Monday 00:00. */
     public record Weekly(@DefaultValue("Europe/Amsterdam") ZoneId zone, @DefaultValue("10:00") LocalTime at) {}
 
     /**

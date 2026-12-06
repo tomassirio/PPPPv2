@@ -3,6 +3,11 @@ package dev.pppp.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,7 +18,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.pppp.TestRedis;
+import dev.pppp.model.Role;
 import dev.pppp.repository.WeeklyMailRepository;
+import dev.pppp.service.AllowlistService;
+import dev.pppp.service.mail.Mailer;
 import dev.pppp.service.game.WeeklyMailer;
 import dev.pppp.service.mail.UnsubscribeTokens;
 import java.time.LocalDate;
@@ -25,6 +33,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -39,14 +48,41 @@ class NotificationApiTest {
     @Autowired WeeklyMailRepository repo;
     @Autowired UnsubscribeTokens tokens;
     @Autowired WeeklyMailer weeklyMailer;
+    @Autowired AllowlistService people;
+    @MockitoSpyBean Mailer mailer;
 
     @Test
     void mailsEachSubscriberOncePerSunday() throws Exception {
-        repo.subscribe("one@x.y", true);
-        repo.subscribe("two@x.y", true);
+        mailOn();
+        for (String u : new String[] {"one@x.y", "two@x.y"}) {
+            people.put(u, Role.PLAYER);
+            repo.subscribe(u, true);
+        }
         LocalDate sunday = LocalDate.of(2026, 12, 6);
-        assertTrue(weeklyMailer.send(sunday) >= 2);
+        assertEquals(2, weeklyMailer.send(sunday));
         assertEquals(0, weeklyMailer.send(sunday)); // a restart or the next hourly run mails nobody twice
+    }
+
+    @Test
+    void skipsRemovedAndBannedPlayersAndMailOff() throws Exception {
+        people.put("stay@x.y", Role.PLAYER);
+        people.put("gone@x.y", Role.PLAYER);
+        people.put("bad@x.y", Role.PLAYER);
+        for (String u : new String[] {"stay@x.y", "gone@x.y", "bad@x.y"}) repo.subscribe(u, true);
+        people.remove("gone@x.y");
+        people.ban("bad@x.y");
+        LocalDate sunday = LocalDate.of(2026, 12, 13);
+        assertEquals(0, weeklyMailer.send(sunday)); // mail off: nobody claimed
+        mailOn();
+        weeklyMailer.send(sunday); // other tests' subscribers may be in the same Redis
+        verify(mailer).send(eq("stay@x.y"), any(), any(), any(), any());
+        verify(mailer, never()).send(eq("gone@x.y"), any(), any(), any(), any());
+        verify(mailer, never()).send(eq("bad@x.y"), any(), any(), any(), any());
+    }
+
+    private void mailOn() throws Exception {
+        doReturn(true).when(mailer).enabled();
+        doReturn(true).when(mailer).send(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -66,8 +102,13 @@ class NotificationApiTest {
         repo.subscribe("link@x.y", true);
         mvc.perform(get("/api/v1/public/unsubscribe").param("u", "link@x.y").param("t", "nope"))
                 .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/public/unsubscribe").param("u", "link@x.y").param("t", "nope"))
+                .andExpect(status().isForbidden());
         assertTrue(repo.subscribed("link@x.y"));
         mvc.perform(get("/api/v1/public/unsubscribe").param("u", "link@x.y").param("t", tokens.token("link@x.y")))
+                .andExpect(status().isOk()).andExpect(content().string(Matchers.containsString("<form method=\"post\">")));
+        assertTrue(repo.subscribed("link@x.y")); // a GET (a mail scanner's) changes nothing
+        mvc.perform(post("/api/v1/public/unsubscribe").param("u", "link@x.y").param("t", tokens.token("link@x.y")))
                 .andExpect(status().isOk()).andExpect(content().string(Matchers.containsString("weekly report")));
         assertFalse(repo.subscribed("link@x.y"));
     }

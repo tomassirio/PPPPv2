@@ -9,6 +9,8 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,12 +20,17 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class UnsubscribeTokens {
+    private static final Logger log = LoggerFactory.getLogger(UnsubscribeTokens.class);
+
     private final byte[] key;
     private final String base;
 
     public UnsubscribeTokens(PpppProperties props) {
         String secret = props.mail().unsubscribeSecret();
         if (secret.isBlank()) {
+            if (props.mail().enabled())
+                log.error("PPPP_MAIL_UNSUBSCRIBE_SECRET is empty with mail on: unsubscribe links in every mail already "
+                        + "sent break on each restart. Set it (pppp.mail.unsubscribe-secret).");
             key = new byte[32];
             new SecureRandom().nextBytes(key);
         } else {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { buzz, buzzing, setBuzz } from './buzz.svelte';
 
 // The node test environment has no localStorage (Node 25's global is a stub without getItem): an in-memory one.
@@ -8,6 +8,8 @@ vi.stubGlobal('localStorage', {
 	setItem: (k: string, v: string) => void store.set(k, String(v)),
 	removeItem: (k: string) => void store.delete(k)
 });
+
+afterAll(() => vi.unstubAllGlobals());
 
 describe('buzz', () => {
 	afterEach(() => setBuzz(true));
