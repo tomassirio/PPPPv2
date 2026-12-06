@@ -27,18 +27,18 @@ class WeeklyMailTest {
 
     static WeeklyReport.Report report() {
         long from = 0, to = 6 * DAY + 10 * 3_600_000L;
-        List<String> tiersByDex = new ArrayList<>();
         return new WeeklyReport.Report(3, from, to,
                 List.of(top("a@x.y", 300, 7), top("b@x.y", 200, 5), top("c@x.y", 100, 2)),
                 Map.of("caught", 9, "seen", 20, "badges", 2, "achievements", 4, "linkWins", 1, "hallOfFame", 0, "blackouts", 3),
                 5, new WeeklyReport.Highlight("a@x.y", "Champion", 25),
-                new WeeklyReport.Count("b@x.y", 2), new WeeklyReport.Count("Leader Whitney's Miltank", 2),
+                new WeeklyReport.Count("b@x.y", 2), new WeeklyReport.Count("<script>", 2),
                 List.of(top("a@x.y", 300, 7), top("b@x.y", 200, 5), top("c@x.y", 100, 2), top("<script>@x.y", 0, 1)),
                 List.of(10, 0, 50, 300, 20, 120, 100),
                 List.of(new Reign("a@x.y", 0, 3 * DAY, false), new Reign("b@x.y", 3 * DAY, to, true)),
                 Map.of("caught", 4), 4, Map.of("a@x.y", 200),
                 List.of(new WeeklyReport.Move("c@x.y", 5, 3), new WeeklyReport.Move("b@x.y", 1, 2)),
-                List.of(new ScoreEvent("a@x.y", "BADGE", "Zephyr", 50, DAY), new ScoreEvent("b@x.y", "BADGE", "Boulder", 50, 2 * DAY)),
+                List.of(new ScoreEvent("a@x.y", "BADGE", "Zephyr", 50, DAY), new ScoreEvent("b@x.y", "BADGE", "Boulder", 50, 2 * DAY),
+                        new ScoreEvent("a@x.y", "ACHIEVEMENT", "<img src=x onerror=alert(1)>", 25, 3 * DAY)),
                 Map.of("Pikachu", List.of("a@x.y"), "Mewtwo", List.of("b@x.y")),
                 List.of(new WeeklyReport.First("Pikachu", "a@x.y", DAY)),
                 List.of(new WeeklyReport.Rivalry("a@x.y", "b@x.y", 2, 1, 1)));
@@ -52,7 +52,7 @@ class WeeklyMailTest {
         List<String> tiers = new ArrayList<>(Arrays.asList(new String[252]));
         tiers.set(25, "B");
         tiers.set(150, "S+");
-        return new WeeklyMail.Sources(u -> u.equals("a@x.y") ? "Ash & Co" : u.substring(0, u.indexOf('@')),
+        return new WeeklyMail.Sources(u -> u.equals("a@x.y") ? "Ash & Co" : u.equals("b@x.y") ? "<b>\"x\"</b>" : u.substring(0, u.indexOf('@')),
                 u -> null, species, tiers, dex -> PNG, i -> PNG);
     }
 
@@ -76,7 +76,26 @@ class WeeklyMailTest {
     void escapesWhatPlayersWrote() {
         String html = mail.build(report(), "a@x.y", sources(), "https://u/x").html();
         assertTrue(html.contains("Ash &amp; Co"));
-        assertFalse(html.contains("<script>"));
+        assertTrue(html.contains("&lt;b&gt;&quot;x&quot;&lt;/b&gt;"), "display name");
+        assertTrue(html.contains("&lt;img src=x onerror=alert(1)&gt;"), "moment title");
+        assertTrue(html.contains("&lt;script&gt;"), "deadliest foe");
+        for (String raw : List.of("<b>\"x\"</b>", "<img src=x", "<script>")) assertFalse(html.contains(raw), raw);
+    }
+
+    @Test
+    void coloursAreHexForOutlook() {
+        String html = mail.build(report(), "a@x.y", sources(), "https://u/x").html();
+        assertFalse(html.contains("hsl("));
+        assertTrue(Pattern.compile("background:#[0-9a-f]{6};height:14px").matcher(html).find(), "King of the hill strip");
+    }
+
+    @Test
+    void subjectHasNoLineBreaks() {
+        WeeklyMail.Sources s = sources();
+        WeeklyMail.Sources evil = new WeeklyMail.Sources(u -> "Ash\r\nBcc: x@y.z", s.picture(), s.species(), s.tiers(), s.icon(), s.badge());
+        String subject = mail.build(report(), "a@x.y", evil, "https://u/x").subject();
+        assertFalse(subject.contains("\r") || subject.contains("\n"), subject);
+        assertTrue(subject.contains("Ash Bcc: x@y.z"), subject);
     }
 
     @Test

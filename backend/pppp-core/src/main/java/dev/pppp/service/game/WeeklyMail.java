@@ -107,7 +107,7 @@ public final class WeeklyMail {
                 .append("</table></td></tr></table></body></html>");
 
         String subject = brand.name() + " weekly: " + (headline.isEmpty() ? week : headline.get(0)[1]);
-        return new Mail(subject, b.toString(), images);
+        return new Mail(subject.replaceAll("[\\r\\n]+", " "), b.toString(), images);
     }
 
     /** Up to three [emoji, text] lines, as the dialog's headline. */
@@ -436,9 +436,19 @@ public final class WeeklyMail {
         };
     }
 
-    /** nameColor's hue at a lightness that reads on white. */
+    /** nameColor's hue (saturation 60%) at a lightness that reads on white, as hex: Outlook ignores hsl(). */
     private static String color(String user, int lightness) {
-        return "hsl(" + WeeklyStory.hue(user) + ",60%," + lightness + "%)";
+        double h = WeeklyStory.hue(user), sat = 0.6, l = lightness / 100.0, c = (1 - Math.abs(2 * l - 1)) * sat;
+        double x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+        double[] rgb = switch ((int) (h / 60) % 6) {
+            case 0 -> new double[] {c, x, 0};
+            case 1 -> new double[] {x, c, 0};
+            case 2 -> new double[] {0, c, x};
+            case 3 -> new double[] {0, x, c};
+            case 4 -> new double[] {x, 0, c};
+            default -> new double[] {c, 0, x};
+        };
+        return String.format("#%02x%02x%02x", Math.round((rgb[0] + m) * 255), Math.round((rgb[1] + m) * 255), Math.round((rgb[2] + m) * 255));
     }
 
     private static String pct(long part, long whole) {
