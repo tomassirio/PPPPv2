@@ -2,6 +2,7 @@
      a soft chime (unless their sound is off) and a buzz on phones. Answer opens a box right there that sends a god
      message (POST /admin/players/{id}/god-message); Open goes to their admin page. The newest four stay. Text only. -->
 <script lang="ts">
+	import { buzz } from '#lib/buzz.svelte.ts';
 	import { fly } from 'svelte/transition';
 	import { api, ApiError } from '#lib/api.ts';
 	import { loadPrefs } from '#lib/audio.ts';
@@ -20,7 +21,7 @@
 			needPicture(p.user);
 			alerts = [{ ...p, answering: false, reply: '', note: '', sent: false }, ...alerts].slice(0, 4);
 			chime();
-			navigator.vibrate?.([20, 60, 20]);
+			buzz([20, 60, 20]);
 		});
 	});
 

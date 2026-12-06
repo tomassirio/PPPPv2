@@ -3,6 +3,7 @@
 // opens by itself once per day per browser (localStorage pppp.daily:{user} = the day count it last showed).
 
 import { api } from '#lib/api.ts';
+import { autoOpen } from '#lib/autoOpen.svelte.ts';
 
 export type Grant = { gift: string; name: string; quantity: number; pokemon: boolean };
 export type Tier = 'common' | 'rare' | 'epic' | 'legendary';
@@ -32,6 +33,7 @@ const key = (user: string) => `pppp.daily:${user}`;
 
 /** Opens the dialog when today counted and this browser has not shown this day yet. */
 export function maybeShow(user: string) {
+	if (!autoOpen.daily) return;
 	const d = daily.data;
 	if (!d?.today) return;
 	try {
