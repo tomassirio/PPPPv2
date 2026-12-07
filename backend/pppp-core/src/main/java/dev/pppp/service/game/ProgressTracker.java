@@ -241,6 +241,11 @@ public class ProgressTracker {
         return out;
     }
 
+    /** Red's trainer picture (class $3F, PlayerPic) from the player's cartridge; null for other games. */
+    public byte[] redPic(String userId) {
+        return profile(userId) instanceof PokemonGen2 g ? g.trainerPic(0x3F) : null;
+    }
+
     /** True when the player holds the achievement. */
     public boolean has(String userId, String achievementId) {
         return unlocked.computeIfAbsent(userId, repo::achievements).containsKey(achievementId);

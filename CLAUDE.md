@@ -580,7 +580,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   every cell and tmux fell behind at 60. deploy.yml's `terminal` job runs go vet/test and attaches
   pppp-{darwin,linux}-{arm64,amd64} to each GitHub Release; `tui/install.sh` (curl | sh) puts the newest one in
   ~/.local/bin (`PPPP_INSTALL_DIR`, `PPPP_VERSION`; from a checkout it builds with Go when there is no binary, `--source`).
-- Done: Hall of Fame (`/hall-of-fame`, header tab and burger item; `GET /api/v1/hall-of-fame` {rival, entries}).
+- Done: Hall of Fame (`/hall-of-fame`, header tab and burger item; `GET /api/v1/hall-of-fame` {rival, entries}). Two
+  tabs: Hall of Fame (gold, one row per Pib in induction order, latest team up front, every entry under a fold) and
+  Mt. Silver (a dark snowy summit with Red's picture from the viewer's ROM, `GET /api/v1/hall-of-fame/red.png`, class $3F;
+  the tab is always "Mt. Silver", the name inside is `rival`).
   Elite Four teams come from each champion's battery save (`PokemonGen2.hallOfFame`: sHallOfFame, Crystal $1:B2C0,
   Gold/Silver $1:B21A, 30 entries of 98 bytes, newest first, keyed by the entry's win number), dated by Redis hash
   `pibs:halloffame:{userId}` "e4:{n}" (seen happen on the HALL_OF_FAME map; #1 falls back to champion-of-johto's unlock).

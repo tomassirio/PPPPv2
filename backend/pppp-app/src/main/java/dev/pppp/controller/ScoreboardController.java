@@ -8,8 +8,11 @@ import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.game.ProgressTracker;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -65,6 +68,15 @@ class ScoreboardController {
     HallOfFame hallOfFame(Authentication auth) {
         boolean beat = tracker.has(CurrentUser.id(auth), "the-silent-summit");
         return new HallOfFame(beat ? aaaa : "Red", tracker.hallOfFame());
+    }
+
+    /** Red's trainer picture from the viewer's own cartridge, for the Hall of Fame's Mt. Silver tab. */
+    @GetMapping("/hall-of-fame/red.png")
+    ResponseEntity<byte[]> redPic(Authentication auth) {
+        byte[] png = tracker.redPic(CurrentUser.id(auth));
+        if (png == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate()).body(png);
     }
 
     /** Ranked: best Trainer Score first, then achievement points. */
