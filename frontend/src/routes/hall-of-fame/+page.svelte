@@ -1,9 +1,11 @@
-<!-- /hall-of-fame: two tabs. Hall of Fame: every team that entered the game's Hall of Fame (from each Pib's battery
-     save), grouped by Pib in the order they were inducted, their latest team first. Mt. Silver: every team that beat
-     the trainer at the summit (kept as he fell), newest first, under his picture from the viewer's ROM
-     (GET /hall-of-fame/red.png). He is "Red" to anyone who has not beaten him: the server sends the name the viewer may
-     see (rival), and the tab itself only ever says Mt. Silver. Sprites from the viewer's ROM, framed by their Power
-     Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED) or progress fetches it again. -->
+<!-- /hall-of-fame: two tabs, each a scene with its trainer's picture from the viewer's ROM
+     (GET /hall-of-fame/{lance|red}.png) and its own palette for the light and dark themes.
+     Hall of Fame: the Indigo Plateau's hall in gold light, every Pib who entered the game's Hall of Fame (from their
+     battery save) in the order they got there, their latest team up front and every other entry under a fold.
+     Mt. Silver: the summit in the snow, every team that beat its trainer (kept as he fell), newest first. He is "Red"
+     to anyone who has not beaten him: the server sends the name the viewer may see (rival); the tab only ever says
+     Mt. Silver. Sprites framed by their Power Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED)
+     or progress fetches it again. -->
 <script lang="ts">
 	import { config, title } from '#lib/config.svelte.ts';
 	import SubPage from '#lib/components/SubPage.svelte';
@@ -21,7 +23,7 @@
 	let entries = $state<Entry[] | null>(null);
 	let tab = $state<Tab>('fame');
 	let tiers = $state<(string | null)[]>([]);
-	let redPic = $state(true);
+	let pics = $state({ lance: true, red: true });
 
 	const load = () =>
 		api<{ rival: string; entries: Entry[] }>('GET', '/hall-of-fame').then(
@@ -44,6 +46,7 @@
 	});
 
 	const summit = $derived((entries ?? []).filter((e) => e.kind === 'RED'));
+	const fameCount = $derived((entries ?? []).filter((e) => e.kind === 'ELITE_FOUR').length);
 	// One group per Pib, in the order they first entered (their entry #1's date; undated last), newest entry first.
 	const inducted = $derived.by(() => {
 		const by = new Map<string, Entry[]>();
@@ -55,9 +58,9 @@
 	});
 	const day = (at: number) => new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' });
 	const when = (at: number) => (at ? new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Before records began');
-	const inductedOn = (list: Entry[]) => list.find((e) => e.number === 1)?.at;
-	// Snowflakes over the summit: fixed positions, so the scene is the same on every visit.
-	const FLAKES = Array.from({ length: 24 }, (_, i) => ({ x: (i * 37) % 100, delay: (i * 0.7) % 9, size: 2 + (i % 3) }));
+	const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+	// Falling snow and rising sparkles: fixed positions, so a scene looks the same on every visit.
+	const SPECKS = Array.from({ length: 26 }, (_, i) => ({ x: (i * 37) % 100, delay: (i * 0.7) % 9, size: 2 + (i % 3) }));
 </script>
 
 <svelte:head><title>{title('Hall of Fame')}</title></svelte:head>
@@ -74,6 +77,23 @@
 	</ul>
 {/snippet}
 
+{#snippet scene(who: 'lance' | 'red', heading: string, lines: string[])}
+	<header class="stage">
+		<div class="specks" aria-hidden="true">
+			{#each SPECKS as f, i (i)}
+				<span style:left="{f.x}%" style:animation-delay="-{f.delay}s" style:width="{f.size}px" style:height="{f.size}px"></span>
+			{/each}
+		</div>
+		{#if pics[who]}
+			<img class="trainer" src="/api/v1/hall-of-fame/{who}.png" alt="" onerror={() => (pics[who] = false)} />
+		{/if}
+		<div class="said">
+			<h1 class="pixel">{heading}</h1>
+			{#each lines as line, i (i)}<p class="pixel">{line}</p>{/each}
+		</div>
+	</header>
+{/snippet}
+
 <SubPage>
 	<div class="tabs" role="tablist" aria-label="Hall of Fame">
 		<button type="button" role="tab" id="tab-fame" aria-controls="panel-fame" aria-selected={tab === 'fame'} class="fame" onclick={() => (tab = 'fame')}>
@@ -87,85 +107,69 @@
 	{#if entries === null}
 		<p class="muted small">Loading the Hall of Fame…</p>
 	{:else if tab === 'fame'}
-		<div id="panel-fame" role="tabpanel" aria-labelledby="tab-fame" class="fame-panel">
-			<header class="banner">
-				<h1 class="pixel">Hall of Fame</h1>
-				<p>The {config.brand.players} who beat the Elite Four, in the order they got there, with every team they entered with.</p>
-			</header>
+		<div id="panel-fame" role="tabpanel" aria-labelledby="tab-fame" class="panel fame">
+			{@render scene('lance', 'Hall of Fame', [
+				inducted.length === 0
+					? 'Nobody has made it yet.'
+					: `${inducted.length} ${inducted.length === 1 ? config.brand.player : config.brand.players} beat the Elite Four, ${fameCount} ${fameCount === 1 ? 'time' : 'times'} in all.`
+			])}
 			{#if !inducted.length}
-				<p class="muted small empty">No {config.brand.player} has beaten the Elite Four yet.</p>
+				<p class="empty">No {config.brand.player} has beaten the Elite Four yet.</p>
 			{:else}
-				<ol class="inductees">
+				<ol>
 					{#each inducted as g, rank (g.user)}
 						{@const latest = g.list[0]}
-						{@const since = inductedOn(g.list)}
-						<li class="inductee" class:me={g.user === session.me?.id}>
+						{@const since = g.list.find((e) => e.number === 1)?.at}
+						<li class="row" class:me={g.user === session.me?.id}>
 							<div class="who">
 								<span class="rank pixel">{rank + 1}</span>
 								<Avatar user={g.user} size={40} />
 								<div class="col">
 									<b><Name user={g.user} link /></b>
-									<span class="muted xs">{since ? `Champion since ${day(since)}` : 'Champion'} · {g.list.length === 1 ? 'once' : `${g.list.length} times`}</span>
+									<span class="title pixel">Champion{g.list.length > 1 ? ` x${g.list.length}` : ''}</span>
+									<span class="xs dim">{since ? `Since ${day(since)}` : 'Since before records began'}</span>
 								</div>
 							</div>
-							<div class="entry">
-								<span class="stamp pixel">#{latest.number}</span>
-								<span class="muted xs">{when(latest.at)}</span>
+							<div class="teams">
+								<span class="xs dim">Entry #{latest.number} · {when(latest.at)}</span>
+								{@render team(latest.team, true)}
+								{#if g.list.length > 1}
+									<details>
+										<summary>Every entry ({g.list.length})</summary>
+										<ol class="older">
+											{#each g.list.slice(1) as e (e.number)}
+												<li>
+													<span class="xs dim">Entry #{e.number} · {when(e.at)}</span>
+													{@render team(e.team)}
+												</li>
+											{/each}
+										</ol>
+									</details>
+								{/if}
 							</div>
-							{@render team(latest.team, true)}
-							{#if g.list.length > 1}
-								<details>
-									<summary>Every entry ({g.list.length})</summary>
-									<ol class="older">
-										{#each g.list.slice(1) as e (e.number)}
-											<li>
-												<div class="entry">
-													<span class="stamp pixel">#{e.number}</span>
-													<span class="muted xs">{when(e.at)}</span>
-												</div>
-												{@render team(e.team)}
-											</li>
-										{/each}
-									</ol>
-								</details>
-							{/if}
 						</li>
 					{/each}
 				</ol>
 			{/if}
 		</div>
 	{:else}
-		<div id="panel-silver" role="tabpanel" aria-labelledby="tab-silver" class="silver-panel">
-			<header class="summit">
-				<div class="snow" aria-hidden="true">
-					{#each FLAKES as f, i (i)}
-						<span style:left="{f.x}%" style:animation-delay="-{f.delay}s" style:width="{f.size}px" style:height="{f.size}px"></span>
-					{/each}
-				</div>
-				{#if redPic}
-					<img class="red" src="/api/v1/hall-of-fame/red.png" alt="" onerror={() => (redPic = false)} />
-				{/if}
-				<div class="said">
-					<h1 class="pixel">Mt. Silver</h1>
-					<p>…</p>
-					<p class="beaten">{summit.length === 0 ? `${rival} has never lost.` : `${rival} has lost ${summit.length === 1 ? 'once' : `${summit.length} times`}.`}</p>
-				</div>
-			</header>
+		<div id="panel-silver" role="tabpanel" aria-labelledby="tab-silver" class="panel silver">
+			{@render scene('red', 'Mt. Silver', ['…', summit.length === 0 ? `${rival} has never lost.` : `${rival} has lost ${times(summit.length)}.`])}
 			{#if !summit.length}
-				<p class="muted small empty">No {config.brand.player} has reached the summit and won. Yet.</p>
+				<p class="empty">No {config.brand.player} has reached the summit and won. Yet.</p>
 			{:else}
-				<ol class="climbs">
+				<ol>
 					{#each summit as e (`${e.user}|${e.number}`)}
-						<li class="climb" class:me={e.user === session.me?.id}>
+						<li class="row" class:me={e.user === session.me?.id}>
 							<div class="who">
 								<Avatar user={e.user} size={40} />
 								<div class="col">
 									<b><Name user={e.user} link /></b>
-									<span class="beat pixel">Beat {rival}{e.number > 1 ? ` again (#${e.number})` : ''}</span>
-									<span class="xs dim">{when(e.at)}{e.team.length === 1 ? ' · with one Pokémon' : ''}</span>
+									<span class="title pixel">Beat {rival}{e.number > 1 ? ' again' : ''}</span>
+									<span class="xs dim">{when(e.at)}{e.number > 1 ? ` · win #${e.number}` : ''}{e.team.length === 1 ? ' · one Pokémon' : ''}</span>
 								</div>
 							</div>
-							{@render team(e.team, true)}
+							<div class="teams">{@render team(e.team, true)}</div>
 						</li>
 					{/each}
 				</ol>
@@ -181,10 +185,6 @@
 	p {
 		margin: 0;
 	}
-	h1 {
-		margin: 0;
-		font-size: 20px;
-	}
 	ol,
 	ul {
 		list-style: none;
@@ -199,9 +199,6 @@
 	}
 	.xs {
 		font-size: 12px;
-	}
-	.empty {
-		padding: 16px 4px;
 	}
 
 	/* Tabs: gold for the Hall of Fame, ice for Mt. Silver. */
@@ -235,6 +232,180 @@
 		color: var(--muted);
 	}
 
+	/* A scene: its palette in custom properties (dark here, light in the theme blocks at the end). --sky: the
+	   stage's backdrop; --rays: light falling into the hall; --floor: what the trainer stands on (carpet, snow);
+	   --speck: sparkles or snow; --bg/--line/--me: the list; --tile: inside each Pokémon's frame; --head/--title:
+	   the scene's own colours. */
+	.panel {
+		border-radius: 14px;
+		overflow: hidden;
+		background: var(--bg);
+		color: var(--fg);
+		border: 1px solid var(--line);
+	}
+	.panel.fame {
+		--bg: #1c1424;
+		--fg: #f3ecde;
+		--dim: #c5b6a2;
+		--line: #3a2c3c;
+		--me: #2e2236;
+		--tile: #221a2c;
+		--head: #f2c14e;
+		--title: #f2c14e;
+		--speck: #ffe08a;
+		--sky: radial-gradient(ellipse at 50% -10%, #6b4a1e 0%, transparent 60%), linear-gradient(180deg, #2a1838, #1c1424);
+		--floor: linear-gradient(180deg, #9b2335, #6e1626);
+		--rays: repeating-conic-gradient(from 180deg at 50% -20%, #ffd46a22 0deg 6deg, transparent 6deg 14deg);
+	}
+	.panel.silver {
+		--bg: #18263b;
+		--fg: #e8eef5;
+		--dim: #9fb3c8;
+		--line: #2a3a52;
+		--me: #22344f;
+		--tile: #142033;
+		--head: #cfe3f2;
+		--title: #ff8a7a;
+		--speck: #ffffff;
+		--sky: radial-gradient(ellipse at 70% 0%, #2a3d5c, transparent 60%), linear-gradient(180deg, #0d1626, #18263b);
+		--floor: linear-gradient(160deg, transparent 50%, #e6eef6 50.5%, #b9c9d9 80%);
+		--rays: linear-gradient(transparent, transparent);
+	}
+	.stage {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		gap: 18px;
+		min-height: 150px;
+		padding: 18px 20px 0;
+		overflow: hidden;
+		background: var(--floor) bottom / 100% 30px no-repeat, var(--rays), var(--sky);
+	}
+	.specks span {
+		position: absolute;
+		top: -6px;
+		border-radius: 50%;
+		background: var(--speck);
+		opacity: 0.8;
+		animation: fall 9s linear infinite;
+	}
+	.fame .specks span {
+		top: auto;
+		bottom: 20px;
+		animation-name: rise;
+		box-shadow: 0 0 4px var(--speck);
+	}
+	@keyframes fall {
+		to {
+			transform: translate(-30px, 200px);
+			opacity: 0.2;
+		}
+	}
+	@keyframes rise {
+		to {
+			transform: translate(10px, -160px);
+			opacity: 0;
+		}
+	}
+	.trainer {
+		position: relative;
+		width: 112px;
+		height: 112px;
+		image-rendering: pixelated;
+		margin-bottom: 14px;
+	}
+	.said {
+		position: relative;
+		padding-bottom: 44px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.said h1 {
+		margin: 0;
+		font-size: 20px;
+		color: var(--head);
+		letter-spacing: 2px;
+	}
+	.said p {
+		font-size: 12px;
+		color: var(--dim);
+	}
+	.said p:last-child {
+		color: var(--fg);
+	}
+	.empty {
+		padding: 18px 20px;
+		font-size: 13px;
+		color: var(--dim);
+	}
+	.dim {
+		color: var(--dim);
+	}
+
+	/* The list: one row per Pib (Hall of Fame) or per win (Mt. Silver). */
+	.row {
+		display: grid;
+		grid-template-columns: 250px 1fr;
+		align-items: center;
+		gap: 14px;
+		padding: 14px 20px;
+		border-top: 1px solid var(--line);
+	}
+	.row.me {
+		background: var(--me);
+	}
+	.row :global(a) {
+		color: var(--fg);
+	}
+	.who {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.col {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		gap: 3px;
+	}
+	.rank {
+		width: 22px;
+		text-align: right;
+		color: var(--head);
+		font-size: 14px;
+	}
+	.title {
+		font-size: 11px;
+		color: var(--title);
+	}
+	.teams {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		min-width: 0;
+	}
+	summary {
+		cursor: pointer;
+		font-size: 13px;
+		color: var(--head);
+		width: fit-content;
+	}
+	.older {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin-top: 10px;
+		padding-left: 12px;
+		border-left: 2px solid var(--line);
+	}
+	.older li {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
 	/* Teams: six framed sprites; big ones for the headline team. */
 	.team {
 		display: grid;
@@ -249,8 +420,8 @@
 		border-radius: 10px;
 		text-align: center;
 		min-width: 0;
-		--frame-bg: var(--panel);
-		background: var(--panel);
+		--frame-bg: var(--tile);
+		background: var(--tile);
 	}
 	.mon img {
 		width: 40px;
@@ -271,224 +442,90 @@
 	}
 	.lv {
 		font-size: 11px;
-		color: var(--muted);
+		color: var(--dim);
 	}
 	.shiny {
 		color: var(--r-legendary);
 	}
-	.who {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-width: 0;
-	}
-	.col {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-		gap: 2px;
-	}
 
-	/* Hall of Fame: gold, like the game's own Hall of Fame screen. */
-	.banner {
-		padding: 14px 16px;
-		border: 2px solid var(--r-legendary);
-		border-radius: 12px;
-		background: linear-gradient(135deg, color-mix(in oklab, var(--r-legendary) 22%, transparent), transparent 70%);
-		margin-bottom: 4px;
+	/* Light theme (picked, or the OS's under Auto): the hall in daylight gold, the summit on a bright winter day. */
+	:global(:root[data-theme='light']) .panel.fame {
+		--bg: #fbf5e8;
+		--fg: #2b2118;
+		--dim: #7a6a55;
+		--line: #eadcc0;
+		--me: #f5e7c4;
+		--tile: #fffaf0;
+		--head: #9a6a00;
+		--title: #a4192d;
+		--speck: #e0a800;
+		--sky: radial-gradient(ellipse at 50% -10%, #ffe7a3 0%, transparent 65%), linear-gradient(180deg, #fff1cf, #fbf5e8);
+		--floor: linear-gradient(180deg, #c8323f, #9b2335);
+		--rays: repeating-conic-gradient(from 180deg at 50% -20%, #ffffff66 0deg 6deg, transparent 6deg 14deg);
 	}
-	.banner h1 {
-		color: var(--r-legendary);
-		letter-spacing: 2px;
-		margin-bottom: 6px;
+	:global(:root[data-theme='light']) .panel.silver {
+		--bg: #eef4fa;
+		--fg: #1b2a3d;
+		--dim: #5d7189;
+		--line: #d3e0ec;
+		--me: #dde9f5;
+		--tile: #ffffff;
+		--head: #1f4d7a;
+		--title: #c0392b;
+		--speck: #8fa9c4;
+		--sky: radial-gradient(ellipse at 70% 0%, #ffffff, transparent 60%), linear-gradient(180deg, #bcd3ea, #eef4fa);
+		--floor: linear-gradient(160deg, transparent 50%, #ffffff 50.5%, #dbe6f0 80%);
 	}
-	.banner p {
-		font-size: 13px;
-		color: var(--muted);
-	}
-	.inductee {
-		display: grid;
-		grid-template-columns: 240px 1fr;
-		grid-template-areas: 'who team' 'entry team' 'more more';
-		column-gap: 14px;
-		row-gap: 4px;
-		padding: 14px 4px;
-		border-bottom: 1px solid var(--border);
-	}
-	.inductee.me {
-		background: var(--accent-tint);
-	}
-	.inductee > .who {
-		grid-area: who;
-	}
-	.inductee > .entry {
-		grid-area: entry;
-		padding-left: 34px;
-	}
-	.inductee > .team {
-		grid-area: team;
-		align-self: center;
-	}
-	.inductee > details {
-		grid-area: more;
-		margin-top: 6px;
-	}
-	.rank {
-		width: 24px;
-		text-align: right;
-		color: var(--r-legendary);
-		font-size: 14px;
-	}
-	.entry {
-		display: flex;
-		align-items: baseline;
-		gap: 8px;
-	}
-	.stamp {
-		font-size: 11px;
-		color: var(--r-legendary);
-	}
-	summary {
-		cursor: pointer;
-		font-size: 13px;
-		color: var(--link);
-		width: fit-content;
-	}
-	.older {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		margin-top: 10px;
-		padding-left: 12px;
-		border-left: 2px solid color-mix(in oklab, var(--r-legendary) 50%, transparent);
-	}
-	.older .entry {
-		margin-bottom: 4px;
-	}
-
-	/* Mt. Silver: a cold, dark summit with snow falling, whatever the theme. */
-	.silver-panel {
-		--ice: #cfe3f2;
-		border-radius: 14px;
-		overflow: hidden;
-		background: linear-gradient(180deg, #0d1626, #18263b 260px, #1c2a40);
-		color: #e8eef5;
-	}
-	.summit {
-		position: relative;
-		display: flex;
-		align-items: flex-end;
-		gap: 18px;
-		min-height: 150px;
-		padding: 18px 20px 0;
-		overflow: hidden;
-		background:
-			linear-gradient(160deg, transparent 55%, #e6eef6 55.5%, #b9c9d9 75%) bottom / 100% 34px no-repeat,
-			radial-gradient(ellipse at 70% 0%, #2a3d5c, transparent 60%);
-	}
-	.snow span {
-		position: absolute;
-		top: -6px;
-		border-radius: 50%;
-		background: #fff;
-		opacity: 0.8;
-		animation: fall 9s linear infinite;
-	}
-	@keyframes fall {
-		to {
-			transform: translate(-30px, 200px);
-			opacity: 0.2;
+	@media (prefers-color-scheme: light) {
+		:global(:root:not([data-theme='dark'])) .panel.fame {
+			--bg: #fbf5e8;
+			--fg: #2b2118;
+			--dim: #7a6a55;
+			--line: #eadcc0;
+			--me: #f5e7c4;
+			--tile: #fffaf0;
+			--head: #9a6a00;
+			--title: #a4192d;
+			--speck: #e0a800;
+			--sky: radial-gradient(ellipse at 50% -10%, #ffe7a3 0%, transparent 65%), linear-gradient(180deg, #fff1cf, #fbf5e8);
+			--floor: linear-gradient(180deg, #c8323f, #9b2335);
+			--rays: repeating-conic-gradient(from 180deg at 50% -20%, #ffffff66 0deg 6deg, transparent 6deg 14deg);
 		}
-	}
-	.red {
-		position: relative;
-		width: 112px;
-		height: 112px;
-		image-rendering: pixelated;
-		margin-bottom: 18px;
-	}
-	.said {
-		position: relative;
-		padding-bottom: 46px;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.said h1 {
-		color: var(--ice);
-		letter-spacing: 2px;
-	}
-	.said p {
-		font: 12px var(--pixel-font);
-		color: #9fb3c8;
-	}
-	.said .beaten {
-		color: var(--ice);
-	}
-	.silver-panel .empty {
-		color: #9fb3c8;
-		padding: 18px 20px;
-	}
-	.climbs {
-		display: flex;
-		flex-direction: column;
-	}
-	.climb {
-		display: grid;
-		grid-template-columns: 240px 1fr;
-		align-items: center;
-		gap: 14px;
-		padding: 14px 20px;
-		border-top: 1px solid #2a3a52;
-	}
-	.climb.me {
-		background: #22344f;
-	}
-	.climb :global(a) {
-		color: #e8eef5;
-	}
-	.beat {
-		font-size: 11px;
-		color: #ff8a7a;
-	}
-	.dim {
-		color: #9fb3c8;
-	}
-	.silver-panel .mon {
-		--frame-bg: #142033;
-		background: #142033;
-	}
-	.silver-panel .lv {
-		color: #9fb3c8;
+		:global(:root:not([data-theme='dark'])) .panel.silver {
+			--bg: #eef4fa;
+			--fg: #1b2a3d;
+			--dim: #5d7189;
+			--line: #d3e0ec;
+			--me: #dde9f5;
+			--tile: #ffffff;
+			--head: #1f4d7a;
+			--title: #c0392b;
+			--speck: #8fa9c4;
+			--sky: radial-gradient(ellipse at 70% 0%, #ffffff, transparent 60%), linear-gradient(180deg, #bcd3ea, #eef4fa);
+			--floor: linear-gradient(160deg, transparent 50%, #ffffff 50.5%, #dbe6f0 80%);
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.snow {
+		.specks {
 			display: none;
 		}
 	}
 	@media (max-width: 760px) {
-		.inductee,
-		.climb {
+		.row {
 			grid-template-columns: 1fr;
-			grid-template-areas: 'who' 'entry' 'team' 'more';
-		}
-		.inductee > .entry {
-			padding-left: 0;
+			padding: 12px 14px;
 		}
 		.team,
 		.team.big {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
-		.summit {
+		.stage {
 			padding: 14px 14px 0;
 		}
-		.red {
+		.trainer {
 			width: 80px;
 			height: 80px;
-		}
-		.climb {
-			padding: 12px 14px;
 		}
 	}
 </style>

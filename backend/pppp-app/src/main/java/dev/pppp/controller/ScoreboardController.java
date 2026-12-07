@@ -11,6 +11,7 @@ import dev.pppp.service.game.ProgressTracker;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -70,10 +71,14 @@ class ScoreboardController {
         return new HallOfFame(beat ? aaaa : "Red", tracker.hallOfFame());
     }
 
-    /** Red's trainer picture from the viewer's own cartridge, for the Hall of Fame's Mt. Silver tab. */
-    @GetMapping("/hall-of-fame/red.png")
-    ResponseEntity<byte[]> redPic(Authentication auth) {
-        byte[] png = tracker.redPic(CurrentUser.id(auth));
+    /** The Hall of Fame tabs' trainers: Lance (CHAMPION, $10) and Red ($3F), as PlayerPic names their classes. */
+    private static final Map<String, Integer> HALL_PICS = Map.of("lance", 0x10, "red", 0x3F);
+
+    /** Lance's or Red's trainer picture from the viewer's own cartridge, for the Hall of Fame's two tabs. */
+    @GetMapping("/hall-of-fame/{who}.png")
+    ResponseEntity<byte[]> hallPic(@PathVariable String who, Authentication auth) {
+        Integer trainerClass = HALL_PICS.get(who);
+        byte[] png = trainerClass == null ? null : tracker.trainerPic(CurrentUser.id(auth), trainerClass);
         if (png == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate()).body(png);
