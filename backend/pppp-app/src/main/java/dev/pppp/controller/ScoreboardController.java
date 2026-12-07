@@ -1,5 +1,7 @@
 package dev.pppp.controller;
 
+import dev.pppp.config.PpppProperties;
+import dev.pppp.model.HallOfFameEntry;
 import dev.pppp.model.PlayerAchievements;
 import dev.pppp.model.PlayerProfile;
 import dev.pppp.model.ScoreEvent;
@@ -28,11 +30,19 @@ class ScoreboardController {
 
     private final dev.pppp.service.FeedReactions reactions;
 
+    /** The name Mt. Silver's trainer goes by (pppp.rom.aaaa.name), told only to those who beat him. */
+    private final String aaaa;
+
     record FeedReact(String id, String reaction) {}
 
+    /** rival: "Red", or the real name for a viewer holding the-silent-summit. */
+    record HallOfFame(String rival, List<HallOfFameEntry> entries) {}
+
     ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks,
-                         dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions) {
+                         dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions,
+                         PpppProperties props) {
         this.tracker = tracker;
+        this.aaaa = props.rom().aaaa().name();
         this.reactions = reactions;
         this.ranks = ranks;
         this.weekly = weekly;
@@ -48,6 +58,13 @@ class ScoreboardController {
     @GetMapping("/scoreboard/baseline")
     java.util.Map<String, Integer> baseline() {
         return ranks.today(tracker.scoreboard().stream().map(dev.pppp.model.ScoreRow::userId).toList());
+    }
+
+    /** Every Elite Four and Mt. Silver win, newest first; Mt. Silver's trainer is Red until the viewer beat him. */
+    @GetMapping("/hall-of-fame")
+    HallOfFame hallOfFame(Authentication auth) {
+        boolean beat = tracker.has(CurrentUser.id(auth), "the-silent-summit");
+        return new HallOfFame(beat ? aaaa : "Red", tracker.hallOfFame());
     }
 
     /** Ranked: best Trainer Score first, then achievement points. */

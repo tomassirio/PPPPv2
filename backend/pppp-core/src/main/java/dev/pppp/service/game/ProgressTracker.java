@@ -15,6 +15,7 @@ import dev.pppp.model.PlayerAchievements;
 import dev.pppp.model.PlayerProfile;
 import dev.pppp.model.Progress;
 import dev.pppp.model.ScoreEvent;
+import dev.pppp.model.HallOfFameEntry;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.model.TrainerCard;
 import dev.pppp.model.TrainerLog;
@@ -28,6 +29,7 @@ import dev.pppp.service.PlayerConsoles;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -190,8 +192,58 @@ public class ProgressTracker {
      */
     public synchronized void record(String userId, Progress now, Gen2Save save) {
         boolean changed = award(userId, now);
-        if (save != null) changed |= rate(userId, saves.put(userId, save), save) | card(userId, save);
+        if (save != null) {
+            Gen2Save before = saves.put(userId, save);
+            changed |= rate(userId, before, save) | card(userId, save);
+            hallOfFameMoment(userId, before, save);
+        }
         if (changed) events.publishEvent(new LiveEvent("SCOREBOARD_CHANGED", scoreboard()));
+    }
+
+    /**
+     * Dates a new Hall of Fame entry (its team is in the battery save) and keeps the party as Red falls (nothing in the
+     * game keeps that). Only where it happens (the HALL_OF_FAME map, Red's room SILVER_CAVE_ROOM_3): a Reset onto an older
+     * save can flip the same values elsewhere.
+     */
+    private void hallOfFameMoment(String userId, Gen2Save before, Gen2Save save) {
+        if (before == null) return;
+        long at = System.currentTimeMillis();
+        if (save.hallOfFame() > before.hallOfFame() && "HALL_OF_FAME".equals(save.map())) {
+            repo.saveChampion(userId, save.hallOfFame(), at);
+        }
+        if (!before.redBeaten() && save.redBeaten() && "SILVER_CAVE_ROOM_3".equals(save.map())) {
+            repo.saveRedWin(userId, at, save.members().stream().filter(m -> !m.egg()).map(HallOfFameEntry.Mon::of).toList());
+        }
+    }
+
+    /**
+     * Every Hall of Fame entry of every player who reached it (from their battery save, dated when it was seen
+     * happen, the first by their Champion of Johto achievement) and every win over Red, newest first; undated ones last.
+     */
+    public List<HallOfFameEntry> hallOfFame() {
+        List<HallOfFameEntry> out = new ArrayList<>();
+        for (ScoreRow row : scoreboard()) {
+            String user = row.userId();
+            if (row.medals().contains("champion-of-johto") && profile(user) instanceof PokemonGen2 g) {
+                Map<Integer, Long> dates = repo.championDates(user);
+                Long first = unlocked.computeIfAbsent(user, repo::achievements).get("champion-of-johto");
+                if (first != null) dates.putIfAbsent(1, first);
+                g.hallOfFame(consoles.savedBattery(user)).forEach((n, team) ->
+                        out.add(new HallOfFameEntry(user, HallOfFameEntry.ELITE_FOUR, n, dates.getOrDefault(n, 0L), team)));
+            }
+            int n = 0;
+            for (var win : repo.redWins(user).entrySet()) {
+                out.add(new HallOfFameEntry(user, HallOfFameEntry.RED, ++n, win.getKey(), win.getValue()));
+            }
+        }
+        out.sort(Comparator.comparingLong(HallOfFameEntry::at).reversed()
+                .thenComparing(Comparator.comparingInt(HallOfFameEntry::number).reversed()));
+        return out;
+    }
+
+    /** True when the player holds the achievement. */
+    public boolean has(String userId, String achievementId) {
+        return unlocked.computeIfAbsent(userId, repo::achievements).containsKey(achievementId);
     }
 
     /** True when it scored something. */

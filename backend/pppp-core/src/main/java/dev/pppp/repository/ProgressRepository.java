@@ -4,6 +4,7 @@ import dev.pppp.config.PpppProperties;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.pppp.model.HallOfFameEntry;
 import dev.pppp.model.Progress;
 import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.TrainerCard;
@@ -16,6 +17,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.Limit;
 import org.springframework.data.redis.connection.RedisStreamCommands.XAddOptions;
@@ -36,6 +39,7 @@ import org.springframework.stereotype.Repository;
  * ever seen, eggs hatched, trades, the Elite Four run, link battle record); "pibs:scoreboard", the ranking: a sorted set of user ids by
  * trainer score x 10,000 + achievement points (every player who picked a game is a member, from 0);
  * "pibs:events", the activity stream {user, type, detail, points, at} capped at ~10,000 entries.
+ * "pibs:halloffame:{userId}": Hall of Fame dates and wins over Red (below).
  */
 @Repository
 public class ProgressRepository {
@@ -189,6 +193,48 @@ public class ProgressRepository {
     }
 
     /** Removes the player's progress, achievements, Trainer Score, history, rank and every activity entry of theirs. */
+    /**
+     * pibs:halloffame:{userId}: the moments the game itself does not date or keep. "e4:{n}" -> epoch ms of Hall of Fame
+     * entry n (the team is in the battery save); "red:{epoch ms}" -> the party (JSON list of HallOfFameEntry.Mon) as Red
+     * fell on Mt. Silver.
+     */
+    private static final String HALL_OF_FAME = "pibs:halloffame:";
+
+    public void saveChampion(String userId, int number, long at) {
+        redis.opsForHash().put(HALL_OF_FAME + userId, "e4:" + number, Long.toString(at));
+    }
+
+    public void saveRedWin(String userId, long at, List<HallOfFameEntry.Mon> team) {
+        try {
+            redis.opsForHash().put(HALL_OF_FAME + userId, "red:" + at, json.writeValueAsString(team));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** When each Hall of Fame entry was made: number -> epoch ms (those seen happen since this was kept). */
+    public Map<Integer, Long> championDates(String userId) {
+        Map<Integer, Long> out = new HashMap<>();
+        redis.<String, String>opsForHash().entries(HALL_OF_FAME + userId).forEach((k, v) -> {
+            if (k.startsWith("e4:")) out.put(Integer.parseInt(k.substring(3)), Long.parseLong(v));
+        });
+        return out;
+    }
+
+    /** The player's wins over Red: epoch ms -> team, oldest first; an unreadable one is skipped. */
+    public SortedMap<Long, List<HallOfFameEntry.Mon>> redWins(String userId) {
+        SortedMap<Long, List<HallOfFameEntry.Mon>> out = new TreeMap<>();
+        redis.<String, String>opsForHash().entries(HALL_OF_FAME + userId).forEach((k, v) -> {
+            if (!k.startsWith("red:")) return;
+            try {
+                out.put(Long.parseLong(k.substring(4)), List.of(json.readValue(v, HallOfFameEntry.Mon[].class)));
+            } catch (JsonProcessingException | NumberFormatException ignored) {
+                // skipped
+            }
+        });
+        return out;
+    }
+
     /** pibs:milestones:{userId}: achievement id -> in-game play time (minutes) when it was unlocked. */
     private static final String MILESTONES = "pibs:milestones:";
 
@@ -206,7 +252,7 @@ public class ProgressRepository {
 
     public void delete(String userId) {
         redis.delete(List.of(key(userId), achievementsKey(userId), trainerKey(userId), historyKey(userId),
-                MILESTONES + userId));
+                MILESTONES + userId, HALL_OF_FAME + userId));
         redis.opsForZSet().remove(SCOREBOARD, userId);
         List<MapRecord<String, Object, Object>> all = redis.opsForStream().range(EVENTS, Range.unbounded());
         if (all == null) return;

@@ -45,7 +45,7 @@
 	const row = $derived(rank < 0 ? null : board.rows[rank]);
 	const version = $derived(row ? versionOf(row.game, board.names) : null);
 	const NAV = $derived(
-		([['/play', 'Play'], ['/scoreboard', 'Scoreboard'], ['/dex', 'Pokédex'], ['/watch', 'Live'], [mine, 'My profile']] as [string, string][]).filter(([href]) => shown(href))
+		([['/play', 'Play'], ['/scoreboard', 'Scoreboard'], ['/dex', 'Pokédex'], ['/hall-of-fame', 'Hall of Fame'], ['/watch', 'Live'], [mine, 'My profile']] as [string, string][]).filter(([href]) => shown(href))
 	);
 	// Pages and panels of switched-off features stay out of the menus (admins can still watch everyone).
 	const shown = (to: string) =>
@@ -61,6 +61,7 @@
 		{ label: 'Activity', panel: 'activity', d: 'M3 12h4l3-8 4 16 3-8h4' },
 		{ label: 'Chat', panel: 'chat', d: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z' },
 		{ label: `${config.brand.players}' Pokédex`, href: '/dex', d: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6' },
+		{ label: 'Hall of Fame', href: '/hall-of-fame', d: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6v3H9z' },
 		{ label: 'Live', href: '/watch', d: 'M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8' }
 	]);
 

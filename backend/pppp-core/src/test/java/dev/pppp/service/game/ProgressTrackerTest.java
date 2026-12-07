@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -424,6 +426,31 @@ class ProgressTrackerTest {
         twice(tracker);
         assertThat(unlockedEvents()).contains("the-silent-summit", "rattata-rules", "low-level");
         assertThat(trainers.get(ASH).story()).isEqualTo(80);
+    }
+
+    @Test
+    void hallOfFameKeepsTheMomentsWhereTheyHappen() throws Exception {
+        var tracker = goldTracker();
+        gold.mon(0, 20, 60, Gen2Ram.PLAYER_ID); // Raticate
+        gold.event(1890, true);
+        twice(tracker);
+        gold.map(16, 8); // HALL_OF_FAME (pokegold-maps.txt)
+        gold.hallOfFame(1);
+        gold.event(68, true); // EVENT_BEAT_ELITE_FOUR
+        gold.event(1890, false);
+        twice(tracker);
+        verify(repo).saveChampion(eq(ASH), eq(1), anyLong());
+        gold.map(1, 1); // a Reset onto a save where Red was already gone: not a win
+        gold.event(1890, true);
+        twice(tracker);
+        verify(repo, never()).saveRedWin(any(), anyLong(), any());
+        gold.event(1890, false);
+        twice(tracker);
+        gold.map(3, 68); // SILVER_CAVE_ROOM_3
+        gold.event(1890, true);
+        twice(tracker);
+        verify(repo).saveRedWin(eq(ASH), anyLong(), argThat(team -> team.size() == 1 // the party as he fell: Raticate Lv 60
+                && team.getFirst().species() == 20 && team.getFirst().level() == 60));
     }
 
     /** The Cable Club steps from a reading: a starter, then Mr. Pokémon's Mystery Egg, then the egg given to Elm. */
