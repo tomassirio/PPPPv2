@@ -6,6 +6,13 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.54',
+		date: '2026-12-07',
+		items: [
+			"New Hall of Fame page in the menu: every team that beat the Elite Four, and every team that beat Red on Mt. Silver, with each Pokémon's nickname and level. Beat him again with a different team and it gets its own entry."
+		]
+	},
+	{
 		version: '2.2.53',
 		date: '2026-12-06',
 		items: ['HM moves can be forgotten like any other move: teach a TM or a new move over Cut or Flash without a trip to the Move Deleter.']
@@ -86,7 +93,7 @@ export const CHANGELOG: Release[] = [
 		version: '2.2.37',
 		date: '2026-12-03',
 		items: [
-			'Medals! Beat the Elite Four and a gold medal shines next to your name; beat AAAA on Mt. Silver for a silver one. They show on your profile, in Your run and on every scoreboard. Hover one to see what it is for.',
+			'Medals! Beat the Elite Four and a gold medal shines next to your name; beat Red on Mt. Silver for a silver one. They show on your profile, in Your run and on every scoreboard. Hover one to see what it is for.',
 			'Profiles: the Link cable card stays beside your party on smaller screens instead of dropping below it.'
 		]
 	},

@@ -1,12 +1,14 @@
 package dev.pppp.service.game;
 
 import dev.pppp.model.GameSummary;
+import dev.pppp.model.HallOfFameEntry;
 import dev.pppp.model.PartyMon;
 import dev.pppp.model.Progress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -901,6 +903,35 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
                     shiny(ram.u8(mon + MON_DVS), ram.u8(mon + MON_DVS + 1))));
         }
         return List.copyOf(members);
+    }
+
+    /**
+     * The game's own Hall of Fame from the battery save, newest first, keyed by its win number (the entry's first
+     * byte, wHallOfFameCount then). sHallOfFame (pokecrystal11.sym $1:B2C0; pokegold/pokesilver $1:B21A, each ROM loads
+     * it with ld hl in the same three places): NUM_HOF_TEAMS (30) entries of HOF_LENGTH (98): the count, six hof_mon
+     * (species, ID word, DVs word, level, a 10-byte nickname) and a terminator; a team shorter than six ends with
+     * species $FF. Reading stops at the first slot that is not well-formed (the unused ones).
+     */
+    public Map<Integer, List<HallOfFameEntry.Mon>> hallOfFame(byte[] sav) {
+        int from = sram(1, at.crystal() ? 0xB2C0 : 0xB21A), entry = 98, mon = 16;
+        Map<Integer, List<HallOfFameEntry.Mon>> out = new LinkedHashMap<>();
+        if (sav == null || sav.length < from + 30 * entry || (sav[sram(1, 0xA008)] & 0xFF) != SAVE_CHECK_VALUE_1) return out;
+        for (int e = 0; e < 30; e++) {
+            int o = from + e * entry, wins = sav[o] & 0xFF;
+            List<HallOfFameEntry.Mon> team = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                int m = o + 1 + i * mon, id = sav[m] & 0xFF, level = sav[m + 5] & 0xFF;
+                if (id == 0xFF && i > 0) break;
+                if (id < 1 || id > DEX_SIZE || level < 1 || level > 100) return out;
+                String nickname = PokemonRed.text(sav, m + 6, 10);
+                team.add(new HallOfFameEntry.Mon(id, names[id],
+                        nickname.isEmpty() || nickname.equalsIgnoreCase(names[id]) ? null : nickname, level,
+                        shiny(sav[m + 3] & 0xFF, sav[m + 4] & 0xFF)));
+            }
+            if (wins == 0 || out.containsKey(wins)) return out;
+            out.put(wins, List.copyOf(team));
+        }
+        return out;
     }
 
     /** A party member for the profile: the struct at mon, its nickname at nick. */

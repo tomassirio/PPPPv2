@@ -580,6 +580,20 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   every cell and tmux fell behind at 60. deploy.yml's `terminal` job runs go vet/test and attaches
   pppp-{darwin,linux}-{arm64,amd64} to each GitHub Release; `tui/install.sh` (curl | sh) puts the newest one in
   ~/.local/bin (`PPPP_INSTALL_DIR`, `PPPP_VERSION`; from a checkout it builds with Go when there is no binary, `--source`).
+- Done: Hall of Fame (`/hall-of-fame`, header tab and burger item; `GET /api/v1/hall-of-fame` {rival, entries}). Two
+  tabs, each a scene with its trainer's picture from the viewer's ROM (`GET /api/v1/hall-of-fame/{lance|red}.png`,
+  classes $10 / $3F) and a palette per theme (custom properties, light under data-theme or Auto): Hall of Fame (the
+  hall in gold with a red carpet and rising sparkles; one row per Pib in induction order, latest team up front, every
+  entry under a fold) and Mt. Silver (the summit with falling snow; every win, newest first; the tab is always
+  "Mt. Silver", the name inside is `rival`).
+  Elite Four teams come from each champion's battery save (`PokemonGen2.hallOfFame`: sHallOfFame, Crystal $1:B2C0,
+  Gold/Silver $1:B21A, 30 entries of 98 bytes, newest first, keyed by the entry's win number), dated by Redis hash
+  `pibs:halloffame:{userId}` "e4:{n}" (seen happen on the HALL_OF_FAME map; #1 falls back to champion-of-johto's unlock).
+  The game keeps nothing of a win over Red, so `ProgressTracker.hallOfFameMoment` stores the party as he falls
+  ("red:{epoch ms}" -> JSON `HallOfFameEntry.Mon` list; only on SILVER_CAVE_ROOM_3, as a Reset onto an older save can
+  flip the flag elsewhere); every win is its own entry (Camilo beat him twice). Wins before this were seeded by hand
+  from the save history copies. Spoiler: `rival` is "Red" unless the viewer holds the-silent-summit, then
+  `pppp.rom.aaaa.name`. A player reset removes the hash.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

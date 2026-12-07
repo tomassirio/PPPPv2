@@ -1,13 +1,19 @@
 package dev.pppp.controller;
 
+import dev.pppp.config.PpppProperties;
+import dev.pppp.model.HallOfFameEntry;
 import dev.pppp.model.PlayerAchievements;
 import dev.pppp.model.PlayerProfile;
 import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.game.ProgressTracker;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,11 +34,19 @@ class ScoreboardController {
 
     private final dev.pppp.service.FeedReactions reactions;
 
+    /** The name Mt. Silver's trainer goes by (pppp.rom.aaaa.name), told only to those who beat him. */
+    private final String aaaa;
+
     record FeedReact(String id, String reaction) {}
 
+    /** rival: "Red", or the real name for a viewer holding the-silent-summit. */
+    record HallOfFame(String rival, List<HallOfFameEntry> entries) {}
+
     ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks,
-                         dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions) {
+                         dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions,
+                         PpppProperties props) {
         this.tracker = tracker;
+        this.aaaa = props.rom().aaaa().name();
         this.reactions = reactions;
         this.ranks = ranks;
         this.weekly = weekly;
@@ -48,6 +62,26 @@ class ScoreboardController {
     @GetMapping("/scoreboard/baseline")
     java.util.Map<String, Integer> baseline() {
         return ranks.today(tracker.scoreboard().stream().map(dev.pppp.model.ScoreRow::userId).toList());
+    }
+
+    /** Every Elite Four and Mt. Silver win, newest first; Mt. Silver's trainer is Red until the viewer beat him. */
+    @GetMapping("/hall-of-fame")
+    HallOfFame hallOfFame(Authentication auth) {
+        boolean beat = tracker.has(CurrentUser.id(auth), "the-silent-summit");
+        return new HallOfFame(beat ? aaaa : "Red", tracker.hallOfFame());
+    }
+
+    /** The Hall of Fame tabs' trainers: Lance (CHAMPION, $10) and Red ($3F), as PlayerPic names their classes. */
+    private static final Map<String, Integer> HALL_PICS = Map.of("lance", 0x10, "red", 0x3F);
+
+    /** Lance's or Red's trainer picture from the viewer's own cartridge, for the Hall of Fame's two tabs. */
+    @GetMapping("/hall-of-fame/{who}.png")
+    ResponseEntity<byte[]> hallPic(@PathVariable String who, Authentication auth) {
+        Integer trainerClass = HALL_PICS.get(who);
+        byte[] png = trainerClass == null ? null : tracker.trainerPic(CurrentUser.id(auth), trainerClass);
+        if (png == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate()).body(png);
     }
 
     /** Ranked: best Trainer Score first, then achievement points. */

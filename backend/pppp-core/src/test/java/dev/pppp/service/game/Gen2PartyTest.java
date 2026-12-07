@@ -2,8 +2,10 @@ package dev.pppp.service.game;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.pppp.model.HallOfFameEntry;
 import dev.pppp.model.PartyMon;
 import dev.pppp.model.ScoreRow;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.assertj.core.groups.Tuple;
@@ -115,6 +117,43 @@ class Gen2PartyTest {
         assertThat(saved.get(0).detail().dvs()).containsExactly(10, 15, 14, 13, 12);
         assertThat(saved.get(0).detail().happiness()).isEqualTo(200);
         assertThat(g.profile().savedParty(null)).isEmpty();
+    }
+
+    @Test
+    void hallOfFameComesFromTheSaveNewestFirst() {
+        for (var at : List.of(Gen2Ram.CRYSTAL, Gen2Ram.GOLD)) {
+            var g = new Gen2Ram(at);
+            g.speciesName(QUAGSIRE, "QUAGSIRE");
+            g.speciesName(FERALIGATR, "FERALIGATR");
+            byte[] sav = new byte[0x8000];
+            int from = 0x2000 + (at == Gen2Ram.CRYSTAL ? 0xB2C0 : 0xB21A) - 0xA000;
+            hofMon(sav, from + 1, FERALIGATR, 55, 0x2A, 0xAA, "GATOR"); // win 2: Feraligatr alone, shiny
+            sav[from + 1 + 16] = (byte) 0xFF;
+            sav[from] = 2;
+            hofMon(sav, from + 98 + 1, QUAGSIRE, 40, 0, 0, "QUAGSIRE"); // win 1: kept its name
+            hofMon(sav, from + 98 + 17, FERALIGATR, 41, 0, 0, "GATOR");
+            sav[from + 98 + 33] = (byte) 0xFF;
+            sav[from + 98] = 1;
+            assertThat(g.profile().hallOfFame(sav)).as("never saved").isEmpty();
+
+            sav[0x2000 + 0xA008 - 0xA000] = 99;
+            var hof = g.profile().hallOfFame(sav);
+            assertThat(hof.keySet()).containsExactly(2, 1);
+            assertThat(hof.get(2)).containsExactly(new HallOfFameEntry.Mon(FERALIGATR, "Feraligatr", "GATOR", 55, true));
+            assertThat(hof.get(1)).containsExactly(new HallOfFameEntry.Mon(QUAGSIRE, "Quagsire", null, 40, false),
+                    new HallOfFameEntry.Mon(FERALIGATR, "Feraligatr", "GATOR", 41, false));
+        }
+    }
+
+    /** A hof_mon: species, ID word, DVs word, level, a 10-byte nickname ($50-terminated). */
+    private static void hofMon(byte[] sav, int at, int species, int level, int atkDef, int spdSpc, String nickname) {
+        sav[at] = (byte) species;
+        sav[at + 3] = (byte) atkDef;
+        sav[at + 4] = (byte) spdSpc;
+        sav[at + 5] = (byte) level;
+        byte[] name = PokemonRedTest.encode(nickname);
+        Arrays.fill(sav, at + 6, at + 16, (byte) 0x50);
+        System.arraycopy(name, 0, sav, at + 6, Math.min(name.length, 10));
     }
 
     @Test
