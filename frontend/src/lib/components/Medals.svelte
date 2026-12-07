@@ -1,7 +1,12 @@
 <script lang="ts">
-	// Medals beside a Pib's name: the Elite Four (Hall of Fame, gold), AAAA on Mt. Silver (silver), only once earned,
+	// Medals beside a Pib's name: the Elite Four (Hall of Fame, gold), Red on Mt. Silver (silver), only once earned,
 	// and the longest run at #1 on the scoreboard of anyone (violet, a gold crown; it moves when someone beats it). ids: the achievement ids they hold (others are ignored); size: the medal's height in px.
+	import { board } from '#lib/board.svelte.ts';
+	import { session } from '#lib/session.svelte.ts';
+
 	let { ids = [], size = 30 }: { ids?: string[]; size?: number } = $props();
+	// Mt. Silver's trainer is Red until the viewer has beaten him themselves (no spoiler; as /hall-of-fame's rival).
+	const beat = $derived(board.rows.find((r) => r.userId === session.me?.id)?.medals?.includes('the-silent-summit') ?? false);
 
 	// Pixel art on a 14x20 grid, [x, y, w, h, part]: a striped ribbon, its clasp, the disc's rim, face, shade and shine,
 	// then an emblem (a star; Mt. Silver's snowy peak).
@@ -18,11 +23,11 @@
 		[3, 11, 1, 1, 'em'], [6, 11, 2, 1, 'em'], [10, 11, 1, 1, 'em'], [3, 12, 2, 1, 'em'], [6, 12, 2, 1, 'em'],
 		[9, 12, 2, 1, 'em'], [3, 13, 8, 3, 'em'], [5, 14, 1, 1, 'gem'], [8, 14, 1, 1, 'gem'], [6, 14, 2, 1, 'snow']
 	];
-	const MEDALS = [
+	const MEDALS = $derived([
 		{ id: 'champion-of-johto', kind: 'e4', label: 'Champion: beat the Elite Four', px: [...BASE, ...STAR] },
-		{ id: 'the-silent-summit', kind: 'red', label: 'Beat AAAA on Mt. Silver', px: [...BASE, ...PEAK] },
+		{ id: 'the-silent-summit', kind: 'red', label: `Beat ${beat ? 'AAAA' : 'Red'} on Mt. Silver`, px: [...BASE, ...PEAK] },
 		{ id: 'longest-reign', kind: 'reign', label: 'Longest reign at #1 of anyone', px: [...BASE, ...CROWN] }
-	];
+	]);
 	const shown = $derived(MEDALS.filter((m) => ids.includes(m.id)));
 
 	// The label under the hovered medal, in the top layer (a popover) so no row's overflow or transform clips it.
