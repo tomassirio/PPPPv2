@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.56',
+		date: '2026-12-08',
+		items: ["Your own Pokémon's stats sheet now shows its Hidden Power: type and power. Only you can see it, nobody else's profile view shows it."]
+	},
+	{
 		version: '2.2.54',
 		date: '2026-12-07',
 		items: [

@@ -2,7 +2,7 @@
      one's DV (0-15, fixed at birth) and Stat Exp (0-65535, earned battling: Gen 2's EVs); Sp. Atk and Sp. Def share
      the Special DV and Stat Exp. Friendship with its icon, Pokérus, shiny, and the species tier beside this one's
      quality stars (PartyMon.Detail: DVs 60 + Stat Exp 40 of 100). Above them the Pokédex card's facts and entry beside the
-     picture (the viewer's own Pokédex, as the hover). One view, no tabs. -->
+     picture (the viewer's own Pokédex, as the hover). Hidden Power only on the viewer's own Pokémon. One view, no tabs. -->
 <script lang="ts">
 	import { friendIcon, friendship, starText, TIER_NAMES, TYPE_COLORS, type ProfileMon } from '#lib/play.ts';
 	import { feet, kilos, loadDex, metres, type DexEntry } from '#lib/dexhover.svelte.ts';
@@ -76,6 +76,13 @@
 				<dd>{#if dex === 'caught' && entry?.heightFeet != null}{feet(entry)} <span class="muted">· {metres(entry)} m</span>{:else}?′??″{/if}</dd>
 				<dt>Weight</dt>
 				<dd>{#if dex === 'caught' && entry?.weightPounds != null}{entry.weightPounds.toFixed(1)} lb <span class="muted">· {kilos(entry)} kg</span>{:else}???.? lb{/if}</dd>
+				{#if d.hiddenPower}
+					<dt>Hidden Power</dt>
+					<dd class="types" title="Only you can see this">
+						<span class="type" style:--t={TYPE_COLORS[d.hiddenPower.type] ?? 'var(--border)'}>{d.hiddenPower.type}</span>
+						{d.hiddenPower.power}
+					</dd>
+				{/if}
 			</dl>
 		</div>
 		<p class="entry" class:muted={dex !== 'caught'}>
@@ -270,6 +277,7 @@
 	.types {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 4px;
 	}
 	.type {

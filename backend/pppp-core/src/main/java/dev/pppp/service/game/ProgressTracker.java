@@ -801,7 +801,8 @@ public class ProgressTracker {
         return cards.computeIfAbsent(userId, repo::card).pin();
     }
 
-    public PlayerProfile playerProfile(String userId) {
+    /** viewer: who asks; only the owner sees their party's Hidden Power. */
+    public PlayerProfile playerProfile(String userId, String viewer) {
         ScoreRow row = scoreboard().stream().filter(r -> r.userId().equals(userId)).findFirst()
                 .orElseThrow(() -> new NotFoundException("No player " + userId));
         TrainerCard card = withDetail(userId, cards.computeIfAbsent(userId, repo::card));
@@ -825,7 +826,11 @@ public class ProgressTracker {
             return new PlayerProfile.Entry(x.id(), x.category(), x.name(), x.description(), x.points(), x.rarity(),
                     x.hidden(), x.unlockedAt() != null, progress, goal, shares.getOrDefault(x.id(), 0.0));
         }).toList();
-        return new PlayerProfile(row, card.party(), entries, new PlayerProfile.Stats(row.caught(), row.seen(),
+        List<PartyMon> party = card.party();
+        if (userId.equals(viewer) && party != null) party = party.stream().map(m -> m.detail() == null ? m
+                : new PartyMon(m.species(), m.name(), m.nickname(), m.level(), m.hp(), m.maxHp(), m.status(), m.item(),
+                m.moves(), m.shiny(), m.egg(), m.types(), m.moveTypes(), m.tier(), m.detail().withHiddenPower())).toList();
+        return new PlayerProfile(row, party, entries, new PlayerProfile.Stats(row.caught(), row.seen(),
                 card.playTime(), log.trades(), log.linkWins(), log.linkLosses(), partners(userId, log)), repo.newest(userId, 10),
                 card.pin(), reigns.longest(System.currentTimeMillis()).get(userId));
     }

@@ -1607,7 +1607,11 @@
 	/* Desktop: the party sets the row's height and the Link cable card takes exactly that (fitDrops gives up parts
 	   that don't fit), so the profile never scrolls for it. Stacked (narrow), it grows with its content. */
 	@media (min-width: 761px) {
-		/* The row is exactly the window's room (fillWindow); the party gives up its stat rows, then moves (fitDrops). */
+		/* The row is exactly the window's room (fillWindow); the party gives up its stat rows, then moves (fitDrops).
+		   On a tall monitor it stops growing (max-height wins over fillWindow's height), so cards never stretch empty. */
+		.overview {
+			max-height: 720px;
+		}
 		.overview .party {
 			container-type: size;
 			overflow: hidden;

@@ -343,6 +343,8 @@ export type MonDetail = {
 	stars: number;
 	/** Each known move's numbers, in the order of the moves (missing from older data). */
 	moves?: MoveInfo[];
+	/** Its Hidden Power (type lower case, power 31-70): only on the owner's own profile. */
+	hiddenPower?: { type: string; power: number } | null;
 };
 export type MoveInfo = { category: 'physical' | 'special' | 'status'; power: number | null; accuracy: number; pp: number; maxPp: number; description: string | null };
 /** Friendship in words (220 is where friendship evolutions happen in Gen 2). */
