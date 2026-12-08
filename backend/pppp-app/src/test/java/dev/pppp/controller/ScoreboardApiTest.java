@@ -194,7 +194,8 @@ class ScoreboardApiTest {
         mvc.perform(get("/api/v1/players/brock@x.y/profile").with(misty)).andExpect(status().isNotFound());
 
         var quagsire = new PartyMon(195, "Quagsire", "MUDDY", 34, 30, 91, "PSN", "Leftovers",
-                List.of("Surf", "Earthquake"), true, false, List.of("water", "ground"));
+                List.of("Surf", "Earthquake"), true, false, List.of("water", "ground"), null, null,
+                PartyMon.Detail.of(List.of(91, 60, 60, 30, 50, 50), List.of(0, 0, 0, 0, 0), List.of(6, 10, 13, 9, 12), 70, null, List.of()));
         var egg = new PartyMon(175, "Egg", null, 5, 12, 12, null, null, List.of(), false, true, List.of());
         tracker.record("brock@x.y", new Progress(Set.of(), Set.of("Onix"), Set.of("Onix", "Geodude"), 14, false),
                 save(0b1, "Ecruteak City", List.of(quagsire, egg)));
@@ -219,6 +220,8 @@ class ScoreboardApiTest {
                 .andExpect(jsonPath("$.party[0].moves[1]").value("Earthquake"))
                 .andExpect(jsonPath("$.party[0].types[1]").value("ground"))
                 .andExpect(jsonPath("$.party[1].nickname").doesNotExist())
+                .andExpect(jsonPath("$.party[0].detail.dvs[1]").value(10))
+                .andExpect(jsonPath("$.party[0].detail.hiddenPower").doesNotExist()) // hidden from everyone but brock
                 .andExpect(jsonPath("$.achievements.length()").value(87))
                 .andExpect(jsonPath("$.achievements[0].id").value("new-bark-beginnings"))
                 .andExpect(jsonPath("$.achievements[0].unlocked").value(true))
@@ -236,6 +239,11 @@ class ScoreboardApiTest {
                 .andExpect(jsonPath("$.recent[0].user").value("brock@x.y"))
                 .andExpect(jsonPath("$.recent[0].type").value("ACHIEVEMENT"))
                 .andExpect(jsonPath("$.recent[?(@.user != 'brock@x.y')]").isEmpty());
+        mvc.perform(get("/api/v1/players/brock@x.y/profile").with(user("brock@x.y").roles("PLAYER"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.party[0].detail.hiddenPower.type").value("water")) // (10 & 3) << 2 | 13 & 3 = 9
+                .andExpect(jsonPath("$.party[0].detail.hiddenPower.power").value(68))
+                .andExpect(jsonPath("$.party[1].detail").doesNotExist());
+        assertThat(redis.opsForHash().get("pibs:trainer:brock@x.y", "card").toString()).doesNotContain("\"power\""); // never stored
         assertThat(redis.opsForHash().keys("pibs:trainer:brock@x.y")).contains("card", "score");
         // A restarted backend reads the card back from Redis.
         assertThat(progressRepo.card("brock@x.y").party()).containsExactly(quagsire, egg);

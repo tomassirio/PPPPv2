@@ -35,9 +35,6 @@ public class BattleFoe {
     /** battle_struct (macros/ram.asm): species, item, moves, DVs, PP, happiness, level, status, HP, max HP, stats, types. */
     static final int SPECIES = 0, ITEM = 1, MOVES = 2, DVS = 6, PP = 8, LEVEL = 0x0D, STATUS = 0x0E, HP = 0x10,
             MAX_HP = 0x12, STATS = 0x14, TYPES = 0x1E, SIZE = 0x20;
-    /** Hidden Power's type by (Atk DV & 3) << 2 | (Def DV & 3) (engine/battle/hidden_power.asm). */
-    static final String[] HIDDEN_POWER = {"fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel",
-            "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark"};
 
     /** The battle struct as read, whether it is a wild battle; null bytes = the battle ended. */
     public record Reading(byte[] mon, boolean wild) {}
@@ -88,8 +85,8 @@ public class BattleFoe {
         c.put("dvs", List.of(hpDv, atk, def, spd, spc));
         c.put("dvTotal", total);
         c.put("stars", pct >= 75 ? 3 : pct >= 55 ? 2 : pct >= 35 ? 1 : 0);
-        int power = (5 * ((spc >> 3) + 2 * (spd >> 3) + 4 * (def >> 3) + 8 * (atk >> 3)) + (spc & 3)) / 2 + 31;
-        c.put("hiddenPower", Map.of("type", HIDDEN_POWER[(atk & 3) << 2 | def & 3], "power", power));
+        PartyMon.Detail.HiddenPower hp = PartyMon.Detail.HiddenPower.of(atk, def, spd, spc);
+        c.put("hiddenPower", Map.of("type", hp.type(), "power", hp.power()));
         List<Map<String, Object>> moves = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             int move = u8(m, MOVES + i);

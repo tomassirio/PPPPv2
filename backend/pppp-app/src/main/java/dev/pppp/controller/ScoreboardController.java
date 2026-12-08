@@ -130,8 +130,8 @@ class ScoreboardController {
 
     /** A Pib's page: scoreboard row, party, achievements with progress, stats, newest activity; 404 for anyone else. */
     @GetMapping("/players/{userId}/profile")
-    PlayerProfile profile(@PathVariable String userId) {
-        return tracker.playerProfile(userId.toLowerCase(Locale.ROOT));
+    PlayerProfile profile(@PathVariable String userId, Authentication auth) {
+        return tracker.playerProfile(userId.toLowerCase(Locale.ROOT), CurrentUser.id(auth));
     }
 
     /** The badges' Gym Leaders and their teams, from that Pib's own cartridge (Crystal's differ from Gold/Silver's). */

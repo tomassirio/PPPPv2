@@ -32,10 +32,11 @@ public record PartyMon(int species, String name, String nickname, int level, int
      * battling); dvs: HP, Attack, Defense, Speed, Special (0-15, fixed at birth; HP is made of the other four's low
      * bits); happiness: friendship 0-255; pokerus: null, "infected" or "cured"; quality 0-100 and stars 0-3: how good
      * this one is next to others of its species ({@link #of}); moves: each known move's numbers, in the order of
-     * PartyMon's moves.
+     * PartyMon's moves; hiddenPower: its Hidden Power, only on the owner's own profile ({@link #withHiddenPower}), else
+     * null (never stored).
      */
     public record Detail(List<Integer> stats, List<Integer> statExp, List<Integer> dvs, int happiness, String pokerus,
-                         int quality, int stars, List<MoveInfo> moves) {
+                         int quality, int stars, List<MoveInfo> moves, HiddenPower hiddenPower) {
         /**
          * The quality: DVs count 60 (their sum out of 75), Stat Exp 40 (each stat's ceil(sqrt), what the stat
          * formula adds, out of 255, summed out of 1275). Level stays out: the card shows it. Stars at 35, 55, 75:
@@ -48,7 +49,7 @@ public record PartyMon(int species, String name, String nickname, int level, int
             int exp = statExp.stream().mapToInt(e -> Math.min(255, (int) Math.ceil(Math.sqrt(e)))).sum();
             int quality = (dv * 60 + 37) / 75 + (exp * 40 + 637) / 1275;
             int stars = quality >= 75 ? 3 : quality >= 55 ? 2 : quality >= 35 ? 1 : 0;
-            return new Detail(stats, statExp, dvs, happiness, pokerus, quality, stars, moves);
+            return new Detail(stats, statExp, dvs, happiness, pokerus, quality, stars, moves, null);
         }
 
         /**
@@ -57,6 +58,24 @@ public record PartyMon(int species, String name, String nickname, int level, int
          * with its PP Ups; description as the game's Pokédex-style text, its two lines joined.
          */
         public record MoveInfo(String category, Integer power, int accuracy, int pp, int maxPp, String description) {}
+
+        /** This one with its Hidden Power, for its owner's eyes. */
+        public Detail withHiddenPower() {
+            return new Detail(stats, statExp, dvs, happiness, pokerus, quality, stars, moves,
+                    HiddenPower.of(dvs.get(1), dvs.get(2), dvs.get(3), dvs.get(4)));
+        }
+
+        /** Hidden Power's type (lower case) and power 31-70, from the DVs (engine/battle/hidden_power.asm). */
+        public record HiddenPower(String type, int power) {
+            static final String[] TYPES = {"fighting", "flying", "poison", "ground", "rock", "bug", "ghost", "steel",
+                    "fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark"};
+
+            /** Type by (Atk DV & 3) << 2 | (Def DV & 3); power from each DV's top bit and the Special DV's low two. */
+            public static HiddenPower of(int atk, int def, int spd, int spc) {
+                int power = (5 * ((spc >> 3) + 2 * (spd >> 3) + 4 * (def >> 3) + 8 * (atk >> 3)) + (spc & 3)) / 2 + 31;
+                return new HiddenPower(TYPES[(atk & 3) << 2 | def & 3], power);
+            }
+        }
 
         /** The Pokérus byte: strain in the high nybble, days left in the low one (0 with a strain: cured). */
         public static String pokerus(int b) {
