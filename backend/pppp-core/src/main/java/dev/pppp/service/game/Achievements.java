@@ -65,6 +65,16 @@ public final class Achievements {
         return s -> s.flags().contains(event);
     }
 
+    /**
+     * The puzzles solved, as wUnlockedUnowns bits: a bit, or the puzzle's EVENT_SOLVED_*_PUZZLE flag (the chamber's
+     * script sets both; an edited save once kept the flag and lost the bit).
+     */
+    static int puzzles(Gen2Save s) {
+        int solved = s.unownPuzzles() & ALL_UNOWN_PUZZLES;
+        for (int i = 0; i < SOLVED_PUZZLES.length; i++) if (s.flags().contains(SOLVED_PUZZLES[i])) solved |= 1 << i;
+        return solved;
+    }
+
     private static java.util.stream.Stream<Slot> hatchedSlots(Gen2Save s) {
         return s.slots().stream().filter(x -> !x.egg());
     }
@@ -299,9 +309,9 @@ public final class Achievements {
         when("first-hatch", "Side", "First Hatch", "Hatch an egg", 2,
                 "a party egg seen hatching (same check as Breeder)", m -> m.log().hatched() > 0);
         add("ruins-explorer", "Side", "Ruins Explorer", "Solve a puzzle at the Ruins of Alph", 3,
-                "any bit of wUnlockedUnowns", s -> (s.unownPuzzles() & ALL_UNOWN_PUZZLES) != 0);
+                "any bit of wUnlockedUnowns or EVENT_SOLVED_*_PUZZLE flag", s -> puzzles(s) != 0);
         add("puzzle-master", "Side", "Puzzle Master", "Solve all four Ruins of Alph puzzles", 5,
-                "all four wUnlockedUnowns bits", s -> (s.unownPuzzles() & ALL_UNOWN_PUZZLES) == ALL_UNOWN_PUZZLES);
+                "all four puzzles (wUnlockedUnowns bit or EVENT_SOLVED_*_PUZZLE flag)", s -> puzzles(s) == ALL_UNOWN_PUZZLES);
         add("friday-lapras", "Side", "Friday Lapras", "Catch Lapras", 5, "Pokédex caught flag #131", ownsAll(131));
         add("karate-king", "Side", "Karate King", "Beat Kiyo in Mt. Mortar and receive Tyrogue", 5,
                 "event flag EVENT_GOT_TYROGUE_FROM_KIYO", flag(EVENT_GOT_TYROGUE_FROM_KIYO));
@@ -387,7 +397,7 @@ public final class Achievements {
         count("millionaire", MAX_MONEY, Gen2Save::money);
         count("unown-scholar", 26, Gen2Save::unownForms);
         count("high-roller", 9999, Gen2Save::coins);
-        count("puzzle-master", 4, s -> Integer.bitCount(s.unownPuzzles() & ALL_UNOWN_PUZZLES));
+        count("puzzle-master", 4, s -> Integer.bitCount(puzzles(s)));
         count("week-of-siblings", SIBLING_GIFTS.length, s -> (int) Arrays.stream(SIBLING_GIFTS).filter(s.flags()::contains).count());
         COUNTS.put("card-collector", new Count(PHONE_NUMBERS.size(), m -> {
             Set<Integer> all = phoneNumbers(m.now().crystal());

@@ -140,12 +140,15 @@ public record Gen2Save(int playerId, int johtoBadges, int kantoBadges, int hallO
     static final int EVENT_GOT_TOGEPI_EGG_FROM_ELMS_AIDE = 45, EVENT_FOUGHT_SUDOWOODO = 42,
             EVENT_FOUGHT_SNORLAX = 1872, EVENT_RESTORED_POWER_TO_KANTO = 205, EVENT_GOT_TYROGUE_FROM_KIYO = 97,
             EVENT_GOT_MYSTERY_EGG_FROM_MR_POKEMON = 30, EVENT_GAVE_MYSTERY_EGG_TO_ELM = 31;
+    /** EVENT_SOLVED_{KABUTO,OMANYTE,AERODACTYL,HO_OH}_PUZZLE, in wUnlockedUnowns' bit order (672-675 in both games). */
+    static final int[] SOLVED_PUZZLES = {673, 674, 675, 672};
     static final int[] SIBLING_GIFTS = {111, 107, 101, 103, 99, 109, 105}; // Monica, Wesley, Tuscany, Arthur, Frieda, Santos, Sunny
     static final Set<Integer> WATCHED_EVENTS = java.util.stream.IntStream.concat(
             java.util.stream.IntStream.of(EVENT_GOT_TOGEPI_EGG_FROM_ELMS_AIDE, EVENT_FOUGHT_SUDOWOODO,
                     EVENT_FOUGHT_SNORLAX, EVENT_RESTORED_POWER_TO_KANTO, EVENT_GOT_TYROGUE_FROM_KIYO,
                     EVENT_GOT_MYSTERY_EGG_FROM_MR_POKEMON, EVENT_GAVE_MYSTERY_EGG_TO_ELM),
-            java.util.Arrays.stream(SIBLING_GIFTS)).boxed().collect(java.util.stream.Collectors.toUnmodifiableSet());
+            java.util.stream.IntStream.concat(java.util.Arrays.stream(SIBLING_GIFTS),
+                    java.util.Arrays.stream(SOLVED_PUZZLES))).boxed().collect(java.util.stream.Collectors.toUnmodifiableSet());
     static final int[] STONES = {FIRE_STONE, WATER_STONE, THUNDERSTONE, LEAF_STONE, MOON_STONE, SUN_STONE};
 
     /** Pokédex numbers (pret constants/pokemon_constants.asm; Gen 2 species ids are dex numbers). */
