@@ -66,6 +66,9 @@ class Gen2AchievementsTest {
             g.set(crystal ? 0xDEF3 : 0xDC3E, 0b0100);
             assertThat(Achievements.earned(null, g.profile().read(g.ram()))).contains("ruins-explorer")
                     .doesNotContain("pokerus", "tm-hoarder", "puzzle-master");
+            g.set(crystal ? 0xDEF3 : 0xDC3E, 0b1110); // Kabuto's bit lost, its EVENT_SOLVED_KABUTO_PUZZLE kept
+            g.event(673, true);
+            assertThat(Achievements.earned(null, g.profile().read(g.ram()))).contains("puzzle-master");
         }
     }
 
