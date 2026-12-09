@@ -1,0 +1,3 @@
+# Everything made from prod data: players' emails, chat, saves. Never commit it.
+out/
+.venv/
