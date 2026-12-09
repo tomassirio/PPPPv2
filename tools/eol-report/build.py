@@ -556,9 +556,10 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 .cover .stat {{ display:flex; align-items:center; gap: 3mm; text-align:left; padding: 3.5mm 4mm }}
 .cover .stat img {{ width: 12mm; height: 12mm; image-rendering: pixelated; flex: none; object-fit: contain }}
 .cover .stat b {{ font-size: 12pt; margin-bottom: 1.5mm }}
-.p3 {{ display:flex; align-items:center; justify-content:center; gap: 2.5mm; margin-top: 12mm }}
+.p3 {{ display:flex; align-items:center; justify-content:center; margin-top: 12mm }}
 .p3 span {{ font: 11pt "Press Start 2P", monospace; color: var(--ink); margin-right: 2mm }}
-.p3 img {{ width: 19mm; height: 21mm; object-fit: cover; border-radius: 3mm }}
+.p3 img {{ height: 20mm; width: auto }}
+.p3 img + img {{ margin-left: -2mm }}
 </style></head><body>
 
 <section class="page cover">
