@@ -189,9 +189,29 @@ def podium():
           <div class="ptrainer">{E(p["display"])} {gm(p["game"])}</div>
           <div class="ptitle">{ttl(p, own=True)}</div>
           <div class="party">{party}</div>
-          <div class="step"><span class="place">{i+1}</span><b>{fmt(points(p))}</b><small>points · Trainer Score {p["score"]}</small></div>
+          <div class="step">{place_medal(i+1)}<b>{fmt(points(p))}</b><small>points · Trainer Score {p["score"]}</small></div>
         </div>''')
     return "".join(out)
+
+
+# The scoreboard's podium medals (RankNumber + Crown): a coin of the metal on its ribbon, the crown over #1. SVG with
+# no filters or shadows (Preview draws those as grey boxes).
+METAL = {1: ("#fff6c9", "#f7d774", "#d9a520", "#b8860b", "#c6303a", "rgb(40,28,6)"),
+         2: ("#ffffff", "#e1e6eb", "#b3bcc4", "#7d8790", "#2f6fbf", "rgb(30,36,42)"),
+         3: ("#f6c79a", "#dc9a62", "#b06a35", "#8a4b22", "#2f8f4e", "rgb(46,23,8)")}
+
+
+def place_medal(n):
+    a, b, c, d, rib, ink = METAL[n]
+    crown = ('<path d="M10 11 L11 4 L15 7.5 L20 1.5 L25 7.5 L29 4 L30 11 Z" fill="url(#cr)" stroke="#8a6508" stroke-width=".8" stroke-linejoin="round"/>'
+             '<circle cx="20" cy="1.8" r="1.1" fill="#e8434f"/><circle cx="11" cy="4.2" r=".8" fill="#4aa3df"/><circle cx="29" cy="4.2" r=".8" fill="#4aa3df"/>'
+             '<defs><linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2b0"/><stop offset="1" stop-color="#d9a522"/></linearGradient></defs>') if n == 1 else ""
+    return f'''<svg class="pm" viewBox="0 0 40 60" aria-hidden="true"><defs><radialGradient id="m{n}" cx=".35" cy=".3" r=".75">
+      <stop offset="0" stop-color="{a}"/><stop offset=".35" stop-color="{b}"/><stop offset=".7" stop-color="{c}"/><stop offset="1" stop-color="{d}"/></radialGradient></defs>
+      {crown}<path d="M12.5 11 H27.5 V30 L20 25 L12.5 30 Z" fill="{rib}"/><rect x="19" y="11" width="2" height="16" fill="rgba(255,255,255,.35)"/>
+      <circle cx="20" cy="41" r="17" fill="url(#m{n})"/><circle cx="20" cy="41" r="15.6" fill="none" stroke="rgba(0,0,0,.14)" stroke-width="1.4"/>
+      <path d="M6.5 48 A17 17 0 0 0 33.5 48" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="1.2"/>
+      <text x="20" y="47.5" text-anchor="middle" font-family="'Press Start 2P'" font-size="14" fill="{ink}" fill-opacity=".85">{n}</text></svg>'''
 
 
 def badge_row(p):
@@ -560,6 +580,9 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 .p3 span {{ font: 11pt "Press Start 2P", monospace; color: var(--ink); margin-right: 2mm }}
 .p3 img {{ height: 20mm; width: auto }}
 .p3 img + img {{ margin-left: -2mm }}
+.step .pm {{ width: 11mm; height: 16.5mm; margin: -11.5mm 0 .5mm }}
+.pod .party {{ margin-bottom: 9.5mm }}
+.pod1 .step {{ height: 27mm }} .pod2 .step {{ height: 22mm }} .pod3 .step {{ height: 19.5mm }}
 </style></head><body>
 
 <section class="page cover">
