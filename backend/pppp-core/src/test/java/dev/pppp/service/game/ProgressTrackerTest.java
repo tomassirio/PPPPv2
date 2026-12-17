@@ -1,5 +1,7 @@
 package dev.pppp.service.game;
 
+import java.util.function.BiConsumer;
+import org.mockito.ArgumentCaptor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -444,11 +446,11 @@ class ProgressTrackerTest {
         gold.event(1890, true);
         twice(tracker);
         verify(repo, never()).saveRedWin(any(), anyLong(), any());
-        gold.event(1890, false);
-        twice(tracker);
-        gold.map(3, 68); // SILVER_CAVE_ROOM_3
-        gold.event(1890, true);
-        twice(tracker);
+        var battle = ArgumentCaptor.<BiConsumer<String, String>>captor();
+        verify(consoles).onBattle(battle.capture());
+        battle.getValue().accept(ASH, "lost");
+        verify(repo, never()).saveRedWin(any(), anyLong(), any());
+        battle.getValue().accept(ASH, "beaten"); // the battle hook: Red's class, WIN
         verify(repo).saveRedWin(eq(ASH), anyLong(), argThat(team -> team.size() == 1 // the party as he fell: Raticate Lv 60
                 && team.getFirst().species() == 20 && team.getFirst().level() == 60));
     }

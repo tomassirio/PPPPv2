@@ -589,9 +589,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Elite Four teams come from each champion's battery save (`PokemonGen2.hallOfFame`: sHallOfFame, Crystal $1:B2C0,
   Gold/Silver $1:B21A, 30 entries of 98 bytes, newest first, keyed by the entry's win number), dated by Redis hash
   `pibs:halloffame:{userId}` "e4:{n}" (seen happen on the HALL_OF_FAME map; #1 falls back to champion-of-johto's unlock).
-  The game keeps nothing of a win over Red, so `ProgressTracker.hallOfFameMoment` stores the party as he falls
-  ("red:{epoch ms}" -> JSON `HallOfFameEntry.Mon` list; only on SILVER_CAVE_ROOM_3, as a Reset onto an older save can
-  flip the flag elsewhere); every win is its own entry (Camilo beat him twice). Wins before this were seeded by hand
+  The game keeps nothing of a win over Red, so `ProgressTracker` stores the party as he falls
+  ("red:{epoch ms}" -> JSON `HallOfFameEntry.Mon` list) when `AaaaCalls.battles` reports "beaten" (needs feature aaaa;
+  the save's flag flips just before the credits swap WRAM out, so a reading in his room rarely saw it); every win is its own entry (Camilo beat him twice). Wins before this were seeded by hand
   from the save history copies. Spoiler: `rival` is "Red" unless the viewer holds the-silent-summit, then
   `pppp.rom.aaaa.name`. A player reset removes the hash.
 - Done: end of service (`EndOfService`, core `service/game`, brain only, every 10 s `pppp.jobs.end-of-service`): at `AT`,
