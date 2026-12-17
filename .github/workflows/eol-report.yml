@@ -84,9 +84,13 @@ jobs:
             for i in $(seq 1 60); do on_pod test -s /data/eol/snapshot.json && break; echo "no snapshot yet"; sleep 60; done
             on_pod cat /data/eol/snapshot.json > tools/eol-report/out/snapshot.json
             echo "SNAPSHOT=$PWD/tools/eol-report/out/snapshot.json" >> "$GITHUB_ENV"
-          else
+          else # today's Redis, copied now: a port-forward does not outlive the backend's build
             kubectl -n "$NAMESPACE" port-forward pod/ppppv2-backend-redis-0 16379:6379 >/dev/null 2>&1 &
             sleep 5
+            pip install -q redis
+            OUT="$RUNNER_TEMP/live" python tools/eol-report/dump.py
+            kill %1
+            echo "SNAPSHOT=$RUNNER_TEMP/live/dump.json" >> "$GITHUB_ENV"
           fi
           for rom in $(on_pod ls /data/roms); do on_pod cat "/data/roms/$rom" > "data/roms/$rom"; done
           if [ "$MODE" = everyone ] && on_pod test -f /data/eol/mailed.txt; then
