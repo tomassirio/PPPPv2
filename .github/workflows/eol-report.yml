@@ -84,9 +84,13 @@ jobs:
             for i in $(seq 1 60); do on_pod test -s /data/eol/snapshot.json && break; echo "no snapshot yet"; sleep 60; done
             on_pod cat /data/eol/snapshot.json > tools/eol-report/out/snapshot.json
             echo "SNAPSHOT=$PWD/tools/eol-report/out/snapshot.json" >> "$GITHUB_ENV"
-          else
+          else # today's Redis, copied now: a port-forward does not outlive the backend's build
             kubectl -n "$NAMESPACE" port-forward pod/ppppv2-backend-redis-0 16379:6379 >/dev/null 2>&1 &
             sleep 5
+            pip install -q redis
+            OUT="$RUNNER_TEMP/live" python tools/eol-report/dump.py
+            kill %1
+            echo "SNAPSHOT=$RUNNER_TEMP/live/dump.json" >> "$GITHUB_ENV"
           fi
           for rom in $(on_pod ls /data/roms); do on_pod cat "/data/roms/$rom" > "data/roms/$rom"; done
           if [ "$MODE" = everyone ] && on_pod test -f /data/eol/mailed.txt; then
@@ -95,13 +99,13 @@ jobs:
           ls -l data/roms
 
       - name: Build the backend
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # Ubuntu 24.04 has no rgbds: take the fast CGB boot ROM prod's jar was built with.
-          kubectl -n "$NAMESPACE" exec "$POD" -- cat /app/app.jar > app.jar
-          unzip -p app.jar 'BOOT-INF/lib/pppp-emulator-*.jar' > emulator.jar
-          unzip -p emulator.jar native/cgb_boot.bin > cgb_boot.bin
-          rm app.jar emulator.jar
-          BOOT_ROM="$PWD/cgb_boot.bin" backend/pppp-emulator/native/build.sh
+          # Ubuntu 24.04 has no rgbds package: the project's own Linux build.
+          mkdir -p "$RUNNER_TEMP/rgbds"
+          gh release download -R gbdev/rgbds -p rgbds-linux-x86_64.tar.xz -O - | tar -xJ -C "$RUNNER_TEMP/rgbds"
+          PATH="$RUNNER_TEMP/rgbds:$PATH" backend/pppp-emulator/native/build.sh
           cd backend && mvn -q -B package -DskipTests
 
       - name: Start the backend (art only)
