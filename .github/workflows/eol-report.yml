@@ -5,7 +5,8 @@
 # on the runner with the ROMs from the volume) and mails it to every Pib on the final scoreboard. Who got it is kept
 # in /data/eol/mailed.txt, so a rerun only retries the failures; the PDF is kept as /data/eol/report.pdf.
 #
-# Run it by hand to rehearse: mode "test" mails only EOL_TEST_TO, source "live" builds from today's Redis.
+# Run it by hand to rehearse (the defaults): mode "test" mails only EOL_TEST_TO, source "live" builds from today's
+# Redis. A snapshot run before the end stops at once.
 # The log is public (public repo): nothing here prints players' addresses, and no artifact is uploaded.
 # Environment "eol" (no reviewer, so the scheduled run needs no approval): KUBECONFIG_CONTENT,
 # TWINGATE_SERVICE_KEY, PPPP_MAIL_PASSWORD, EOL_TEST_TO, from turing-pi-server's config/github/PPPPv2.yaml.
@@ -22,10 +23,10 @@ on:
         options: [test, everyone]
         default: test
       source:
-        description: "snapshot: the end-of-service copy (waits for it). live: today's Redis."
+        description: "live: today's Redis (rehearsals). snapshot: the end-of-service copy, only there from 31 Dec 20:00 UTC."
         type: choice
-        options: [snapshot, live]
-        default: snapshot
+        options: [live, snapshot]
+        default: live
 
 concurrency: eol-report
 
@@ -76,6 +77,10 @@ jobs:
           mkdir -p tools/eol-report/out data/roms
           on_pod() { kubectl -n "$NAMESPACE" exec "$POD" -- "$@"; }
           if [ "$SOURCE" = snapshot ]; then
+            if [ "$(date -u +%s)" -lt "$(date -u -d '2026-12-31T20:00:00Z' +%s)" ]; then
+              echo "::error::No snapshot before 31 Dec 2026 20:00 UTC (EndOfService.AT). To rehearse, run with source live."
+              exit 1
+            fi
             for i in $(seq 1 60); do on_pod test -s /data/eol/snapshot.json && break; echo "no snapshot yet"; sleep 60; done
             on_pod cat /data/eol/snapshot.json > tools/eol-report/out/snapshot.json
             echo "SNAPSHOT=$PWD/tools/eol-report/out/snapshot.json" >> "$GITHUB_ENV"
