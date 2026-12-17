@@ -6,7 +6,8 @@ out_dir = os.environ.get("OUT", os.path.join(os.path.dirname(os.path.abspath(__f
 os.makedirs(out_dir, exist_ok=True)
 if os.environ.get("SNAPSHOT"):
     shutil.copyfile(os.environ["SNAPSHOT"], os.path.join(out_dir, "dump.json"))
-    raise SystemExit("copied " + os.environ["SNAPSHOT"])
+    print("copied", os.environ["SNAPSHOT"])
+    raise SystemExit
 import redis
 r = redis.Redis(port=int(os.environ.get("REDIS_PORT", 16379)), decode_responses=True)
 out = {}
