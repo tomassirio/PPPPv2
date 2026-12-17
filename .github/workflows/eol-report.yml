@@ -96,8 +96,12 @@ jobs:
 
       - name: Build the backend
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends rgbds
-          backend/pppp-emulator/native/build.sh
+          # Ubuntu 24.04 has no rgbds: take the fast CGB boot ROM prod's jar was built with.
+          kubectl -n "$NAMESPACE" exec "$POD" -- cat /app/app.jar > app.jar
+          unzip -p app.jar 'BOOT-INF/lib/pppp-emulator-*.jar' > emulator.jar
+          unzip -p emulator.jar native/cgb_boot.bin > cgb_boot.bin
+          rm app.jar emulator.jar
+          BOOT_ROM="$PWD/cgb_boot.bin" backend/pppp-emulator/native/build.sh
           cd backend && mvn -q -B package -DskipTests
 
       - name: Start the backend (art only)
