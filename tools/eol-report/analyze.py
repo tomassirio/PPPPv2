@@ -2,6 +2,7 @@
 import json, collections, os, datetime as dt
 from zoneinfo import ZoneInfo
 BA=ZoneInfo("UTC")
+EOL=1798747200000  # 31 Dec 2026 17:00 Argentina (EndOfService.AT): nothing after it counts
 os.chdir(os.environ.get("OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")))
 d=json.load(open("dump.json"))
 def v(k,default=None): return d.get(k,{}).get("value",default)
@@ -44,7 +45,7 @@ S["players"]=players
 reigns=[]
 for m,_ in v("pibs:reigns"):
     u,a,b=m.split("|"); reigns.append(dict(user=nm(u),id=u,start=int(a),end=int(b)))
-cur=v("pibs:reign"); now=int(dt.datetime.now().timestamp()*1000)
+cur=v("pibs:reign"); now=min(int(dt.datetime.now().timestamp()*1000),EOL)
 reigns.append(dict(user=nm(cur["user"]),id=cur["user"],start=int(cur["since"]),end=now,live=True))
 S["reigns"]=reigns
 tot=collections.Counter()

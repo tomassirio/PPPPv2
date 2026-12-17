@@ -14,6 +14,7 @@
 	import Coach from '#lib/components/Coach.svelte';
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import DailyRewards from '#lib/components/DailyRewards.svelte';
+	import EndOfService from '#lib/components/EndOfService.svelte';
 	import Printout from '#lib/components/Printout.svelte';
 	import MoveLearning from '#lib/components/MoveLearning.svelte';
 	import BattleFoe from '#lib/components/BattleFoe.svelte';
@@ -557,6 +558,7 @@
 	{#if feature('konami')}<KonamiOpera />{/if}
 	<Coach />
 	{#if feature('notes')}<NoteComposer />{/if}
+	<EndOfService />
 	{#if feature('daily-rewards')}<DailyRewards />{/if}
 	<Printout />
 	<BattleFoe mode="window" />

@@ -16,11 +16,21 @@ os.chdir(OUT)
 for d in ("img/mon", "img/sil", "img/grey", "img/badge", "img/kb", "img/bb", "img/pic", "img/ow", "img/cls", "img/foe"):
     os.makedirs(d, exist_ok=True)
 
-web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+jar = CookieJar()
+web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 try:
     web.open(BACKEND + "/dev/login")  # sets the session cookie, then redirects to a frontend that may not run
 except urllib.error.HTTPError:
     pass
+# Badge art comes from the signed-in player's own cartridge: a fresh backend's player gets the Crystal ROM first.
+xsrf = next((c.value for c in jar if c.name == "XSRF-TOKEN"), "")
+try:
+    web.open(urllib.request.Request(BACKEND + "/api/v1/me/game", method="PUT", headers={
+        "Content-Type": "application/json", "X-XSRF-TOKEN": xsrf},
+        data=json.dumps({"cartridgeId": os.path.basename(ROM).rsplit(".", 1)[0]}).encode()))
+except urllib.error.HTTPError as e:
+    if e.code != 409:  # 409: this player already picked a game
+        raise
 
 
 def get(path):
@@ -71,7 +81,7 @@ for user, url in (dump.get("users:pictures", {}).get("value") or {}).items():
     try:
         save(f"img/pic/{user.split('@')[0]}.jpg", urllib.request.urlopen(re.sub(r"=s\d+-c$", "=s192-c", url)).read())
     except OSError as e:
-        print("no picture for", user.split("@")[0], e)  # the report draws their initial instead
+        print("no picture for one Pib:", e)  # the report draws their initial instead
 
 rom = open(ROM, "rb").read()
 
