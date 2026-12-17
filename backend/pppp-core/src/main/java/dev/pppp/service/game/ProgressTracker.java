@@ -122,6 +122,15 @@ public class ProgressTracker {
         this.cartridges = cartridges;
         this.repo = repo;
         this.events = events;
+        // Red's win is told by the battle hook as the battle ends: the save's flag flips only seconds before the credits
+        // (which swap the WRAM bank out), so a once-a-second reading rarely saw it in his room.
+        consoles.onBattle((userId, outcome) -> {
+            Gen2Save save = saves.get(userId);
+            if ("beaten".equals(outcome) && save != null) {
+                repo.saveRedWin(userId, System.currentTimeMillis(),
+                        save.members().stream().filter(m -> !m.egg()).map(HallOfFameEntry.Mon::of).toList());
+            }
+        });
     }
 
     /** Runs at #1 (the longest-reign medal, profiles). */
@@ -201,18 +210,14 @@ public class ProgressTracker {
     }
 
     /**
-     * Dates a new Hall of Fame entry (its team is in the battery save) and keeps the party as Red falls (nothing in the
-     * game keeps that). Only where it happens (the HALL_OF_FAME map, Red's room SILVER_CAVE_ROOM_3): a Reset onto an older
-     * save can flip the same values elsewhere.
+     * Dates a new Hall of Fame entry (its team is in the battery save). Only where it happens (the HALL_OF_FAME map): a
+     * Reset onto an older save can flip the same value elsewhere. Wins over Red: the battle hook, in the constructor.
      */
     private void hallOfFameMoment(String userId, Gen2Save before, Gen2Save save) {
         if (before == null) return;
         long at = System.currentTimeMillis();
         if (save.hallOfFame() > before.hallOfFame() && "HALL_OF_FAME".equals(save.map())) {
             repo.saveChampion(userId, save.hallOfFame(), at);
-        }
-        if (!before.redBeaten() && save.redBeaten() && "SILVER_CAVE_ROOM_3".equals(save.map())) {
-            repo.saveRedWin(userId, at, save.members().stream().filter(m -> !m.egg()).map(HallOfFameEntry.Mon::of).toList());
         }
     }
 

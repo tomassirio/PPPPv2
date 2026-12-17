@@ -32,7 +32,7 @@ concurrency: eol-report
 
 jobs:
   report:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright has no Chromium for 26.04 yet
     environment: eol
     timeout-minutes: 120
     env:
