@@ -139,7 +139,7 @@ gifts = int(S["stats"]["giftsSent"])
 calls = sum(S["calls"].values())
 prayers = sum(S["prayers"].values())
 start = START.date()
-end = dt.datetime.now(BA).date()
+end = min(dt.datetime.now(BA).date(), dt.date(2026, 12, 31))  # the end of service
 ndays = (end - start).days + 1
 firsts = dict(S["firstCatchers"])
 chats = dict(chat["by"])
@@ -365,7 +365,7 @@ big = [
 lone_box = f'''<div class="callout" style="margin-bottom:4mm"><img src="img/red.png" alt=""><div><div class="pix" style="font-size:12pt">Lone Wolf</div><b>{", ".join(un(n) for n in lone)} {medal("red", 16)}</b><small>beat Red on Mt. Silver with one Pokémon in the party.{" Only one Pib ever unlocked it." if len(lone) == 1 else ""}</small></div></div>''' if lone else ""
 
 html_out = f'''<!doctype html><html><head><meta charset="utf-8"><title>PPPPv2 · End of Life Report</title>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 @page {{ size: A4; margin: 0 }}
 :root {{ --bg:#11161a; --panel:#1a2228; --sunk:#141b20; --line:#2c3840; --line2:#3a4851; --ink:#edebe3; --mute:#a3ada8;
@@ -547,7 +547,9 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 .closing .trio {{ display:flex; gap: 4mm }}
 .closing .trio img.mon {{ width: 110px; height: 110px }}
 .closing h1 {{ font-size: 20pt; line-height: 1.5; color: var(--gold); margin: 8mm 0 }}
-.closing p {{ color: var(--mute); max-width: 135mm; margin: 0 auto 4mm; font-size: 11pt; line-height: 1.6 }}
+.closing .tally {{ display:flex; gap: 10mm; margin: 2mm 0 0 }}
+.closing .tally b {{ display:block; font: 16pt "Press Start 2P", monospace; color: var(--ink); margin-bottom: 2.5mm }}
+.closing .tally span {{ font-size: 9pt; color: var(--mute) }}
 .closing .sig {{ margin-top: 12mm; font: 9pt "Press Start 2P", monospace; color: var(--ink) }}
 
 .un {{ font-weight: 700 }}
@@ -576,10 +578,11 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 .cover .stat {{ display:flex; align-items:center; gap: 3mm; text-align:left; padding: 3.5mm 4mm }}
 .cover .stat img {{ width: 12mm; height: 12mm; image-rendering: pixelated; flex: none; object-fit: contain }}
 .cover .stat b {{ font-size: 12pt; margin-bottom: 1.5mm }}
-.p3 {{ display:flex; align-items:center; justify-content:center; margin-top: 12mm }}
-.p3 span {{ font: 11pt "Press Start 2P", monospace; color: var(--ink); margin-right: 2mm }}
-.p3 img {{ height: 20mm; width: auto }}
-.p3 img + img {{ margin-left: -2mm }}
+.p3 {{ display:flex; flex-direction:column; align-items:center; gap: 4mm; margin-top: 14mm }}
+.p3 > span {{ font: 9pt "Press Start 2P", monospace; color: var(--mute) }}
+.p3 .wordmark {{ font: 400 26pt "Silkscreen", monospace; letter-spacing: -.02em; color: var(--ink) }}
+.p3 .v {{ color: #e85d3f }}
+.p3 .three {{ color: #38b6ff }}  /* PPPPv3's wordmark: --magma, --aqua */
 .step .pm {{ width: 11mm; height: 16.5mm; margin: -11.5mm 0 .5mm }}
 .pod .party {{ margin-bottom: 9.5mm }}
 .pod1 .step {{ height: 27mm }} .pod2 .step {{ height: 22mm }} .pod3 .step {{ height: 19.5mm }}
@@ -707,10 +710,9 @@ for pi, chunk in enumerate(pages_cards):
 html_out += f'''<section class="page closing">
   <div class="trio">{mon(250)}{mon(249)}{mon(245)}</div>
   <h1>Thanks for<br>playing</h1>
-  <p>{len(played)} Pibs, {ndays} days, {fmt(round(hours))} hours, {len(caught)} species and {"one Miltank who never lost her edge" if foe0 == "Whitney's Miltank" else f"one {foe0} nobody forgot"}.</p>
-  <p>The Game Boys are going quiet, but the saves are kept.</p>
+  <div class="tally">{"".join(f'<div><b>{v}</b><span>{l}</span></div>' for v, l in ((len(played), "Pibs"), (ndays, "days"), (len(caught), "species caught"), (len(champions), "Champions")))}</div>
   <div class="sig">— TOM, the EGG</div>
-  <div class="p3"><span>See you in</span><img src="{HERE}/assets/p3-p.png" alt="P"><img src="{HERE}/assets/p3-3.png" alt="3"></div>
+  <div class="p3"><span>See you in</span><b class="wordmark">PPPP<span class="v">v</span><span class="three">3</span></b></div>
 </section></body></html>'''
 
 open("report.html", "w").write(html_out)

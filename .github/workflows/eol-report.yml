@@ -1,0 +1,129 @@
+# The End of Life Report (tools/eol-report), made and mailed by itself after the end of service.
+#
+# At 31 Dec 2026 17:00 Argentina (20:00 UTC) the backend copies Redis to /data/eol/snapshot.json (EndOfService). This
+# runs a quarter of an hour later: it waits for that copy, builds the report from it with the game's art (a backend
+# on the runner with the ROMs from the volume) and mails it to every Pib on the final scoreboard. Who got it is kept
+# in /data/eol/mailed.txt, so a rerun only retries the failures; the PDF is kept as /data/eol/report.pdf.
+#
+# Run it by hand to rehearse: mode "test" mails only EOL_TEST_TO, source "live" builds from today's Redis.
+# The log is public (public repo): nothing here prints players' addresses, and no artifact is uploaded.
+# Environment "eol" (no reviewer, so the scheduled run needs no approval): KUBECONFIG_CONTENT,
+# TWINGATE_SERVICE_KEY, PPPP_MAIL_PASSWORD, EOL_TEST_TO, from turing-pi-server's config/github/PPPPv2.yaml.
+name: End of Life Report
+
+on:
+  schedule:
+    - cron: "15 20 31 12 *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test: mail only EOL_TEST_TO. everyone: every Pib on the scoreboard (once each)."
+        type: choice
+        options: [test, everyone]
+        default: test
+      source:
+        description: "snapshot: the end-of-service copy (waits for it). live: today's Redis."
+        type: choice
+        options: [snapshot, live]
+        default: snapshot
+
+concurrency: eol-report
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    environment: eol
+    timeout-minutes: 120
+    env:
+      MODE: ${{ inputs.mode || 'everyone' }}
+      SOURCE: ${{ inputs.source || 'snapshot' }}
+      NAMESPACE: ppppv2
+      POD: ppppv2-backend-0
+    services:
+      redis: # the runner's backend only serves art; its own Redis
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Connect to Twingate
+        uses: twingate/github-action@v1
+        with:
+          service-key: ${{ secrets.TWINGATE_SERVICE_KEY }}
+
+      - name: Setup Kubernetes
+        env:
+          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG_CONTENT }}
+        run: |
+          [ -n "$KUBECONFIG_CONTENT" ] || { echo "::error::KUBECONFIG_CONTENT is empty"; exit 1; }
+          mkdir -p ~/.kube
+          echo "$KUBECONFIG_CONTENT" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+          kubectl -n "$NAMESPACE" get pod "$POD"
+
+      - name: Get the data
+        run: |
+          mkdir -p tools/eol-report/out data/roms
+          on_pod() { kubectl -n "$NAMESPACE" exec "$POD" -- "$@"; }
+          if [ "$SOURCE" = snapshot ]; then
+            for i in $(seq 1 60); do on_pod test -s /data/eol/snapshot.json && break; echo "no snapshot yet"; sleep 60; done
+            on_pod cat /data/eol/snapshot.json > tools/eol-report/out/snapshot.json
+            echo "SNAPSHOT=$PWD/tools/eol-report/out/snapshot.json" >> "$GITHUB_ENV"
+          else
+            kubectl -n "$NAMESPACE" port-forward pod/ppppv2-backend-redis-0 16379:6379 >/dev/null 2>&1 &
+            sleep 5
+          fi
+          for rom in $(on_pod ls /data/roms); do on_pod cat "/data/roms/$rom" > "data/roms/$rom"; done
+          if [ "$MODE" = everyone ] && on_pod test -f /data/eol/mailed.txt; then
+            on_pod cat /data/eol/mailed.txt > tools/eol-report/out/mailed.txt
+          fi
+          ls -l data/roms
+
+      - name: Build the backend
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends rgbds
+          backend/pppp-emulator/native/build.sh
+          cd backend && mvn -q -B package -DskipTests
+
+      - name: Start the backend (art only)
+        run: |
+          SERVER_PORT=8082 PPPP_DATA_DIR="$PWD/data" PPPP_DEV_LOGIN=true PPPP_ADMINS=report@example.com \
+            nohup java -jar backend/pppp-app/target/pppp-app-*.jar > backend.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8082/api/v1/public/config && exit 0; sleep 2; done
+          tail -50 backend.log; exit 1
+
+      - name: Build the report
+        run: |
+          cd tools/eol-report
+          python -m venv .venv
+          .venv/bin/pip install -q -r requirements.txt
+          .venv/bin/playwright install --with-deps chromium
+          ./report.sh
+
+      - name: Mail it
+        env:
+          PPPP_MAIL_PASSWORD: ${{ secrets.PPPP_MAIL_PASSWORD }}
+          TEST_TO: ${{ secrets.EOL_TEST_TO }}
+        run: |
+          cd tools/eol-report
+          if [ "$MODE" = test ]; then
+            [ -n "$TEST_TO" ] || { echo "::error::EOL_TEST_TO is empty"; exit 1; }
+            TO="$TEST_TO" SUBJECT="[Test] PPPPv2: End of Life Report" .venv/bin/python -I mail.py
+          else
+            .venv/bin/python -I mail.py || failed=1
+            # Kept on the volume even when some failed: a rerun mails only those not in it.
+            on_pod() { kubectl -n "$NAMESPACE" exec -i "$POD" -- "$@"; }
+            [ -f out/mailed.txt ] && on_pod sh -c 'mkdir -p /data/eol && cat > /data/eol/mailed.txt' < out/mailed.txt
+            on_pod sh -c 'cat > /data/eol/report.pdf' < out/report.pdf
+            [ -z "${failed:-}" ]
+          fi

@@ -5,6 +5,20 @@ blackouts, achievements, link play, chat and a card per Pib. Made from prod's Re
 
 Everything it writes goes to `out/` (gitignored: it holds players' emails, chat and pictures). Never commit it.
 
+## At the end of service, by itself
+
+At 31 Dec 2026 17:00 Argentina (20:00 UTC) the brain copies all of Redis once to `/data/eol/snapshot.json`
+(`EndOfService`); play goes on, but only that copy counts. At 20:15 UTC the workflow `.github/workflows/eol-report.yml`
+waits for it, builds this report from it and mails it to every Pib on the final scoreboard (`mail.py`: each page as a
+picture in the email, the PDF attached; who got it in `/data/eol/mailed.txt`, the PDF kept as `/data/eol/report.pdf`).
+Rehearse it from the Actions tab: mode `test` mails only `EOL_TEST_TO`, source `live` uses today's Redis.
+
+By hand, from the copy:
+
+    kubectl --context turing -n ppppv2 exec ppppv2-backend-0 -- cat /data/eol/snapshot.json > out/snapshot.json
+    SNAPSHOT=$PWD/out/snapshot.json tools/eol-report/report.sh
+    TO=you@example.com PPPP_MAIL_PASSWORD=... .venv/bin/python -I mail.py   # without TO: everyone, once each
+
 ## Before running
 
 1. Prod's Redis on port 16379 (read only; the default kube context is not the cluster, so name it):
@@ -26,9 +40,10 @@ It makes `.venv` (redis, pillow, playwright + its Chromium) the first time, then
 | `art.py` | the backend, Google, the ROM | `out/img/`, `words.json`, `ach.json`, `tiers.json` |
 | `analyze.py` | `dump.json` | `out/stats.json` |
 | `build.py` | `stats.json`, `img/`, `frontend/src/lib/assets` | `out/report.html` |
-| `render.py` | `report.html` | `out/report.pdf` |
+| `render.py` | `report.html` | `out/report.pdf`, `out/pages/*.jpg` |
+| `mail.py` | `report.pdf`, `pages/`, `dump.json` | the emails, `out/mailed.txt` |
 
 Each step can run again on its own; tweak `build.py` and rerun the last two to iterate on the layout. Times are UTC;
-play counts from 27 Nov 2026 (`START` in `build.py`) to the day it runs. Use Playwright's Chromium: a managed Chrome
+play counts from 27 Nov 2026 (`START` in `build.py`) to the day it runs, 31 Dec 2026 at the latest. Use Playwright's Chromium: a managed Chrome
 can hang printing, and Preview draws CSS shadows and filters as grey boxes, so the report uses none (blurred badges
 and silhouettes are baked into the images by `art.py`).
