@@ -594,6 +594,15 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   flip the flag elsewhere); every win is its own entry (Camilo beat him twice). Wins before this were seeded by hand
   from the save history copies. Spoiler: `rival` is "Red" unless the viewer holds the-silent-summit, then
   `pppp.rom.aaaa.name`. A player reset removes the hash.
+- Done: end of service (`EndOfService`, core `service/game`, brain only, every 10 s `pppp.jobs.end-of-service`): at `AT`,
+  31 Dec 2026 17:00 Argentina (20:00 UTC), Redis is copied once to `{data}/eol/snapshot.json` (`SnapshotRepository.dump`,
+  tools/eol-report/dump.py's shape; written to a .tmp and moved); play goes on, but the End of Life Report
+  and PPPPv3's rewards come from that copy: `.github/workflows/eol-report.yml` (31 Dec 20:15 UTC, or by hand: mode
+  test/everyone, source snapshot/live; environment `eol`, no reviewer) waits for it, builds the report with a backend on
+  the runner (ROMs read off the volume) and mails it (`tools/eol-report/mail.py`, pages as inline pictures + the PDF;
+  `/data/eol/mailed.txt` so a rerun only retries failures). Public log: no addresses printed, no artifacts. /play shows `EndOfService.svelte` once
+  per player per browser (`lib/eol.svelte.ts`, localStorage `pppp.eol:{user}`, `EOL_AT`), before the daily reward
+  (`maybeShow` waits while it is open; closing it calls it) and the weekly report.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

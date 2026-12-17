@@ -6,6 +6,13 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.2.57',
+		date: '2026-12-17',
+		items: [
+			'PPPPv2 ends on 31 December at 17:00 Argentina time. You can keep playing after that, but the final standings, the End of Life Report and the rewards in PPPPv3 come from a snapshot taken at that moment.'
+		]
+	},
+	{
 		version: '2.2.56',
 		date: '2026-12-08',
 		items: ["Your own Pokémon's stats sheet now shows its Hidden Power: type and power. Only you can see it, nobody else's profile view shows it."]
