@@ -16,6 +16,7 @@
 	import DailyRewards from '#lib/components/DailyRewards.svelte';
 	import AaaaPlusWin from '#lib/components/AaaaPlusWin.svelte';
 	import EndOfService from '#lib/components/EndOfService.svelte';
+	import StirsNotice from '#lib/components/StirsNotice.svelte';
 	import Printout from '#lib/components/Printout.svelte';
 	import MoveLearning from '#lib/components/MoveLearning.svelte';
 	import BattleFoe from '#lib/components/BattleFoe.svelte';
@@ -560,6 +561,7 @@
 	<Coach />
 	{#if feature('notes')}<NoteComposer />{/if}
 	<EndOfService />
+	<StirsNotice />
 	{#if feature('daily-rewards')}<DailyRewards />{/if}
 	{#if feature('aaaa')}<AaaaPlusWin />{/if}
 	<Printout />

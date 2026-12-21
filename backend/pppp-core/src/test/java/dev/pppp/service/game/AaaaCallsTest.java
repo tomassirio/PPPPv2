@@ -99,6 +99,21 @@ class AaaaCallsTest {
         assertThat(out).containsExactly("beaten", "lost", "blackout", "blackout");
     }
 
+    @Test
+    void aConsoleResumedMidBattleStillTellsTheWin() {
+        // Power-on's RAM is noise until the parked state loads: a "battle" with the Tower bit set, then Red's.
+        List<String> out = new ArrayList<>();
+        var watcher = AaaaCalls.battles(out::add);
+        Ram ram = new Ram();
+        ram.mem[0xD22D] = ram.mem[0xD22F] = 0xFF;
+        ram.mem[0xCFC0] = 0xFF;
+        ram.mem[0xC2DC] = 0xFF;
+        watcher.accept(ram);
+        ram.mem[0xCFC0] = 0;
+        ram.fight(watcher, 0x3F, 0, 0, false);
+        assertThat(out).containsExactly("beaten");
+    }
+
     static Stream<Path> states() throws Exception {
         return PokecenterDigTest.states();
     }

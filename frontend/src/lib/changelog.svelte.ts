@@ -9,8 +9,8 @@ export const CHANGELOG: Release[] = [
 		version: '2.3.0',
 		date: '2026-12-21',
 		items: [
-			'Something stirs on Mt. Silver. If you have beaten AAAA once, climb back up: AAAA+ is waiting, and he stays there after you win. Every win over him pays out one of the 11 Pokémon no Pib has ever caught, in order.',
-			'New AAAA+ tab in the Hall of Fame: every win over him and what it paid out.',
+			'Something stirs on Mt. Silver. Those who have stood at the summit before may want to climb it again.',
+			'The Hall of Fame has room for one more story.',
 			'Three new secret achievements. You will know them when you see them.'
 		]
 	},
