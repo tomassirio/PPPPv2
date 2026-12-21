@@ -156,7 +156,9 @@ public class MysteryGifts {
             if (game == null) continue;
             for (String next : gifts.all(id)) {
                 String[] parts = next.split(":");
-                Gift gift = CATALOG.stream().filter(g -> g.id().equals(parts[0])).findFirst().orElse(null);
+                GiftMon.Spec plus = AaaaPlus.spec(parts[0]);
+                Gift gift = plus != null ? new Gift(parts[0], plus.species() + " (Lv " + plus.level() + ")", 1, true)
+                        : CATALOG.stream().filter(g -> g.id().equals(parts[0])).findFirst().orElse(null);
                 int quantity = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
                 if (gift == null) { // retired from the catalog: dropped
                     gifts.drop(id, next);
@@ -164,7 +166,7 @@ public class MysteryGifts {
                 }
                 String result;
                 if (gift.pokemon()) { // into the party once it has room
-                    GiftMon.Spec spec = EVENTS.get(gift.id()).apply(random);
+                    GiftMon.Spec spec = plus != null ? plus : EVENTS.get(gift.id()).apply(random);
                     result = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) != null ? "busy"
                             : GiftMon.partyFull(bus, game.maps()) ? "full"
                             : GiftMon.add(bus, game.maps(), spec, random) ? "done" : "busy");

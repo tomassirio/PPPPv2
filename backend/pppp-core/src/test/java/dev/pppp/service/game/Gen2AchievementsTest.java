@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class Gen2AchievementsTest {
     /** 85 achievements after the review: the design's, less six Gen 1-only ones, plus 36. */
-    static final int TOTAL_POINTS = 1254;
+    static final int TOTAL_POINTS = 1404;
 
     @Test
     void pokedexEntriesComeFromTheRom() {
@@ -279,7 +279,7 @@ class Gen2AchievementsTest {
     @Test
     void theCatalogueIsTheDesigns() {
         List<Achievement> all = Achievements.catalogue();
-        assertThat(all).hasSize(87);
+        assertThat(all).hasSize(90);
         assertThat(all).extracting(Achievement::id).doesNotHaveDuplicates()
                 .doesNotContain("johto-complete", "bug-champion", "no-shopping") // not told by the RAM: removed
                 .doesNotContain("250-club", "living-history", "the-time-traveller", "kantos-strongest", "fossil-hunter",
@@ -292,6 +292,7 @@ class Gen2AchievementsTest {
         assertThat(all.stream().mapToInt(Achievement::points).sum()).isEqualTo(TOTAL_POINTS);
         assertThat(all).filteredOn(a -> a.rarity().equals("legendary")).extracting(Achievement::id)
                 .containsExactlyInAnyOrder("the-silent-summit", "full-house", "low-level", "perfect-specimen", "pokerus",
-                        "shining-legend", "lone-wolf", "grand-collector", "millionaire");
+                        "shining-legend", "lone-wolf", "grand-collector", "millionaire", "aaaa-plus", "aaaa-plus-all",
+                        "gotta-catch-em-all");
     }
 }

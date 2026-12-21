@@ -5,7 +5,7 @@
 	import { config } from '#lib/config.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { maybeShow } from '#lib/daily.svelte.ts';
-	import { EOL_AT, eol, maybeShowEol } from '#lib/eol.svelte.ts';
+	import { EOL_AT, eol, maybeShowEol, maybeShowStirs } from '#lib/eol.svelte.ts';
 	// The Konami prima donna. The server draws only normal colours, so this one is Crystal's shiny palette baked in.
 	import shinyJigglypuff from '#lib/assets/shiny-jigglypuff.png';
 
@@ -44,7 +44,9 @@
 	]);
 
 	$effect(() => {
-		if (me) maybeShowEol(me);
+		if (!me) return;
+		maybeShowEol(me);
+		if (!eol.open) maybeShowStirs(me); // seen before: the last patch's notice at once
 	});
 	$effect(() => {
 		if (eol.open && !dialog?.open) {
@@ -56,7 +58,7 @@
 
 	function closed() {
 		eol.open = false;
-		if (me) maybeShow(me); // today's daily reward, held back while this was open
+		if (me && !maybeShowStirs(me)) maybeShow(me); // the last patch's notice, then today's daily reward
 	}
 </script>
 

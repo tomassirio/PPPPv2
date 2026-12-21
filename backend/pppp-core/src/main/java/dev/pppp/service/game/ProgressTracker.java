@@ -6,6 +6,7 @@ import dev.pppp.exception.NotFoundException;
 import dev.pppp.model.Achievement;
 import dev.pppp.model.GameSummary;
 import dev.pppp.model.LiveEvent;
+import dev.pppp.repository.GiftRepository;
 import dev.pppp.repository.LinkHistoryRepository;
 import org.springframework.context.event.EventListener;
 import java.util.HashSet;
@@ -107,10 +108,14 @@ public class ProgressTracker {
     private Set<String> online = Set.of(); // poll thread only
 
     private final LinkHistoryRepository history;
+    /** AAAA+ rewards go out as Mystery Gifts. */
+    private final GiftRepository gifts;
 
     public ProgressTracker(PlayerConsoles consoles, CartridgeService cartridges, ProgressRepository repo,
                            ApplicationEventPublisher events, dev.pppp.repository.PlayerRepository players,
-                           LinkHistoryRepository history, ReignRepository reigns, PpppProperties props) {
+                           LinkHistoryRepository history, ReignRepository reigns, GiftRepository gifts,
+                           PpppProperties props) {
+        this.gifts = gifts;
         this.reigns = reigns;
         this.sramEvery = props.progress().batteryEvery().toMillis();
         this.sramEveryInTower = props.progress().batteryEveryInTower().toMillis();
@@ -126,9 +131,21 @@ public class ProgressTracker {
         // (which swap the WRAM bank out), so a once-a-second reading rarely saw it in his room.
         consoles.onBattle((userId, outcome) -> {
             Gen2Save save = saves.get(userId);
-            if ("beaten".equals(outcome) && save != null) {
-                repo.saveRedWin(userId, System.currentTimeMillis(),
-                        save.members().stream().filter(m -> !m.egg()).map(HallOfFameEntry.Mon::of).toList());
+            List<HallOfFameEntry.Mon> team = save == null ? List.of()
+                    : save.members().stream().filter(m -> !m.egg()).map(HallOfFameEntry.Mon::of).toList();
+            if ("beaten".equals(outcome) && save != null) repo.saveRedWin(userId, System.currentTimeMillis(), team);
+            if ("beaten-plus".equals(outcome)) { // AAAA+: every win counts, the nth pays out the nth reward
+                int n = repo.savePlusWin(userId, System.currentTimeMillis(), team);
+                unlockNow(userId, "aaaa-plus");
+                if (n >= AaaaPlus.REWARDS.size()) unlockNow(userId, "aaaa-plus-all");
+                String reward = AaaaPlus.reward(n);
+                if (reward != null) gifts.add(userId, AaaaPlus.GIFT + n, 1);
+                Map<String, Object> win = new HashMap<>(Map.of("user", userId, "number", n, "total", AaaaPlus.REWARDS.size()));
+                if (reward != null) {
+                    win.put("reward", reward);
+                    win.put("dex", AaaaPlus.DEX.get(n - 1));
+                }
+                events.publishEvent(new LiveEvent("AAAA_PLUS_WIN", win));
             }
         });
     }
@@ -239,6 +256,12 @@ public class ProgressTracker {
             int n = 0;
             for (var win : repo.redWins(user).entrySet()) {
                 out.add(new HallOfFameEntry(user, HallOfFameEntry.RED, ++n, win.getKey(), win.getValue()));
+            }
+            n = 0;
+            for (var win : repo.plusWins(user).entrySet()) {
+                n++;
+                out.add(new HallOfFameEntry(user, HallOfFameEntry.AAAA_PLUS, n, win.getKey(), win.getValue(),
+                        AaaaPlus.reward(n), AaaaPlus.reward(n) == null ? null : AaaaPlus.DEX.get(n - 1)));
             }
         }
         out.sort(Comparator.comparingLong(HallOfFameEntry::at).reversed()

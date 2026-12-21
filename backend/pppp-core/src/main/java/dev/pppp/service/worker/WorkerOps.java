@@ -199,6 +199,10 @@ public class WorkerOps {
             case "dev.oneHp" -> {
                 return dig.oneHp(user);
             }
+            case "dev.aaaaPlus" -> { // AAAA+ on, Red back on the summit, the player on the tile below him
+                if (!consoles.aaaaPlus(user)) return "no console running";
+                return dig.toRed(user);
+            }
             case "dev.call" -> {
                 return calls.redo(user, (String) a.get("call"));
             }

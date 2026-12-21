@@ -18,3 +18,20 @@ export function maybeShowEol(user: string) {
 	}
 	eol.open = true;
 }
+
+// The last patch's notice (StirsNotice.svelte): once per browser per player, right after the end of service notice
+// (or at once when that was seen), before the daily reward.
+export const stirs = $state({ open: false });
+
+/** Opens it unless this browser showed it to this player already; false when it did not open. */
+export function maybeShowStirs(user: string): boolean {
+	const k = `pppp.stirs:${user}`;
+	try {
+		if (localStorage.getItem(k)) return false;
+		localStorage.setItem(k, '1');
+	} catch {
+		// no storage: show it anyway
+	}
+	stirs.open = true;
+	return true;
+}

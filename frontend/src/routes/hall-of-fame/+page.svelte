@@ -1,10 +1,12 @@
-<!-- /hall-of-fame: two tabs, each a scene with its trainer's picture from the viewer's ROM
+<!-- /hall-of-fame: three tabs, each a scene with its trainer's picture from the viewer's ROM
      (GET /hall-of-fame/{lance|red}.png) and its own palette for the light and dark themes.
      Hall of Fame: the Indigo Plateau's hall in gold light, every Pib who entered the game's Hall of Fame (from their
      battery save) in the order they got there, their latest team up front and every other entry under a fold.
      Mt. Silver: the summit in the snow, every team that beat its trainer (kept as he fell), newest first. He is "Red"
      to anyone who has not beaten him: the server sends the name the viewer may see (rival); the tab only ever says
-     Mt. Silver. Sprites framed by their Power Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED)
+     Mt. Silver. AAAA+: Mt. Silver's AAAA+ (PPPPv2's last patch) on a blood-red summit, his picture inverted as he fights
+     (/hall-of-fame/aaaa-plus.png), every win newest first with what it paid out, and each Pib's count of the 11
+     rewards. Counted apart from Mt. Silver. Sprites framed by their Power Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED)
      or progress fetches it again. -->
 <script lang="ts">
 	import { config, title } from '#lib/config.svelte.ts';
@@ -16,14 +18,23 @@
 	import { session } from '#lib/session.svelte.ts';
 
 	type Mon = { species: number; name: string; nickname: string | null; level: number; shiny: boolean };
-	type Entry = { user: string; kind: 'ELITE_FOUR' | 'RED'; number: number; at: number; team: Mon[] };
-	type Tab = 'fame' | 'silver';
+	type Entry = {
+		user: string;
+		kind: 'ELITE_FOUR' | 'RED' | 'AAAA_PLUS';
+		number: number;
+		at: number;
+		team: Mon[];
+		reward?: string | null;
+		rewardDex?: number | null;
+	};
+	type Tab = 'fame' | 'silver' | 'plus';
+	const REWARDS = 11;
 
 	let rival = $state('Red');
 	let entries = $state<Entry[] | null>(null);
 	let tab = $state<Tab>('fame');
 	let tiers = $state<(string | null)[]>([]);
-	let pics = $state({ lance: true, red: true });
+	let pics = $state({ lance: true, red: true, 'aaaa-plus': true });
 
 	const load = () =>
 		api<{ rival: string; entries: Entry[] }>('GET', '/hall-of-fame').then(
@@ -38,7 +49,7 @@
 			clearTimeout(t);
 			t = setTimeout(load, 1500);
 		};
-		const offs = [on('ACHIEVEMENT_UNLOCKED', soon), on('PROGRESS', soon)];
+		const offs = [on('ACHIEVEMENT_UNLOCKED', soon), on('PROGRESS', soon), on('AAAA_PLUS_WIN', soon)];
 		return () => {
 			clearTimeout(t);
 			offs.forEach((off) => off());
@@ -46,6 +57,13 @@
 	});
 
 	const summit = $derived((entries ?? []).filter((e) => e.kind === 'RED'));
+	const plus = $derived((entries ?? []).filter((e) => e.kind === 'AAAA_PLUS'));
+	// Each Pib's wins over AAAA+ (their most is their number: wins count up from 1).
+	const plusWins = $derived.by(() => {
+		const by = new Map<string, number>();
+		for (const e of plus) by.set(e.user, Math.max(by.get(e.user) ?? 0, e.number));
+		return by;
+	});
 	const fameCount = $derived((entries ?? []).filter((e) => e.kind === 'ELITE_FOUR').length);
 	// One group per Pib, in the order they first entered (their entry #1's date; undated last), newest entry first.
 	const inducted = $derived.by(() => {
@@ -77,7 +95,7 @@
 	</ul>
 {/snippet}
 
-{#snippet scene(who: 'lance' | 'red', heading: string, lines: string[])}
+{#snippet scene(who: 'lance' | 'red' | 'aaaa-plus', heading: string, lines: string[])}
 	<header class="stage">
 		<div class="specks" aria-hidden="true">
 			{#each SPECKS as f, i (i)}
@@ -101,6 +119,9 @@
 		</button>
 		<button type="button" role="tab" id="tab-silver" aria-controls="panel-silver" aria-selected={tab === 'silver'} class="silver" onclick={() => (tab = 'silver')}>
 			Mt. Silver <span class="n">{summit.length}</span>
+		</button>
+		<button type="button" role="tab" id="tab-plus" aria-controls="panel-plus" aria-selected={tab === 'plus'} class="plus" onclick={() => (tab = 'plus')}>
+			AAAA+ <span class="n">{plus.length}</span>
 		</button>
 	</div>
 
@@ -146,6 +167,37 @@
 										</ol>
 									</details>
 								{/if}
+							</div>
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</div>
+	{:else if tab === 'plus'}
+		<div id="panel-plus" role="tabpanel" aria-labelledby="tab-plus" class="panel silver plus">
+			{@render scene('aaaa-plus', 'AAAA+', ['Hesitation is Defeat...', plus.length === 0 ? 'He has never lost.' : `He has lost ${times(plus.length)}.`])}
+			{#if !plus.length}
+				<p class="empty">No {config.brand.player} has beaten AAAA+. Beat AAAA once, then climb back up.</p>
+			{:else}
+				<ol>
+					{#each plus as e (`${e.user}|${e.number}`)}
+						<li class="row" class:me={e.user === session.me?.id}>
+							<div class="who">
+								<Avatar user={e.user} size={40} />
+								<div class="col">
+									<b><Name user={e.user} link /></b>
+									<span class="title pixel">Beat AAAA+{e.number > 1 ? ` x${e.number}` : ''}</span>
+									<span class="xs dim">{when(e.at)} · rewards {Math.min(plusWins.get(e.user) ?? 0, REWARDS)} / {REWARDS}</span>
+								</div>
+							</div>
+							<div class="teams">
+								{#if e.reward && e.rewardDex}
+									<span class="reward" title="Win #{e.number}'s reward">
+										<img src="/api/v1/game/icons/{e.rewardDex}.png" alt="" loading="lazy" />
+										<span>Won <b>{e.reward}</b></span>
+									</span>
+								{/if}
+								{@render team(e.team, true)}
 							</div>
 						</li>
 					{/each}
@@ -225,6 +277,56 @@
 	}
 	.tabs .silver[aria-selected='true'] {
 		border-color: var(--link);
+	}
+	.tabs .plus[aria-selected='true'] {
+		color: #ff2a4a;
+		border-color: #ff2a4a;
+	}
+	/* AAAA+: Mt. Silver in blood red, the same in both themes. */
+	.panel.silver.plus,
+	:global(:root[data-theme='light']) .panel.silver.plus {
+		--bg: #1d0a10;
+		--fg: #fbe9ec;
+		--dim: #c99aa3;
+		--line: #3d1620;
+		--me: #3a121c;
+		--tile: #140509;
+		--head: #ff4a63;
+		--title: #ffd24a;
+		--speck: #ff6b80;
+		--sky: radial-gradient(ellipse at 70% 0%, #6b1022, transparent 60%), linear-gradient(180deg, #0f0306, #1d0a10);
+		--floor: linear-gradient(160deg, transparent 50%, #5a1424 50.5%, #2a0810 80%);
+	}
+	@media (prefers-color-scheme: light) {
+		:global(:root:not([data-theme='dark'])) .panel.silver.plus {
+			--bg: #1d0a10;
+			--fg: #fbe9ec;
+			--dim: #c99aa3;
+			--line: #3d1620;
+			--me: #3a121c;
+			--tile: #140509;
+			--head: #ff4a63;
+			--title: #ffd24a;
+			--speck: #ff6b80;
+			--sky: radial-gradient(ellipse at 70% 0%, #6b1022, transparent 60%), linear-gradient(180deg, #0f0306, #1d0a10);
+			--floor: linear-gradient(160deg, transparent 50%, #5a1424 50.5%, #2a0810 80%);
+		}
+	}
+	.reward {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-bottom: 6px;
+		padding: 2px 10px 2px 2px;
+		border-radius: 999px;
+		border: 1px solid #ffd24a;
+		background: rgb(255 210 74 / 0.12);
+		font-size: 13px;
+	}
+	.reward img {
+		width: 28px;
+		height: 28px;
+		image-rendering: pixelated;
 	}
 	.tabs .n {
 		margin-left: 4px;

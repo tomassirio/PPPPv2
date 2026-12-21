@@ -6,6 +6,15 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.3.0',
+		date: '2026-12-21',
+		items: [
+			'Something stirs on Mt. Silver. Those who have stood at the summit before may want to climb it again.',
+			'The Hall of Fame has room for one more story.',
+			'Three new secret achievements. You will know them when you see them.'
+		]
+	},
+	{
 		version: '2.2.57',
 		date: '2026-12-17',
 		items: [

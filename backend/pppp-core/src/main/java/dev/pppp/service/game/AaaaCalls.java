@@ -438,7 +438,9 @@ public class AaaaCalls {
                     inBattle = true;
                     trainerClass = u8(bus, at.battleMode() + 2);
                     type = u8(bus, at.battleMode() + 3);
-                    noBlackout |= u8(bus, at.linkMode()) != 0 || at.towerBattle() >= 0 && (u8(bus, at.towerBattle()) & 1) != 0;
+                    // from the battle's last frame, as the class: a console resumed mid-battle runs a few frames of
+                    // power-on noise first, which once read as a Tower battle and lost a win over AAAA+
+                    noBlackout = u8(bus, at.linkMode()) != 0 || at.towerBattle() >= 0 && (u8(bus, at.towerBattle()) & 1) != 0;
                     return;
                 }
                 if (!inBattle) return;

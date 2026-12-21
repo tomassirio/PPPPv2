@@ -56,6 +56,18 @@ class DevLoginController {
         return why == null ? "ok" : why;
     }
 
+    /**
+     * AAAA+ locally: marks the player as having beaten AAAA (pibs:player call:beaten), turns AAAA+ on in their running
+     * console and sends them to the tile below Red on Mt. Silver. Pair with /dev/mon for a Lv 100 party.
+     */
+    @GetMapping("/dev/aaaa")
+    String aaaa(@RequestParam String user) {
+        String id = user.toLowerCase(Locale.ROOT);
+        redis.opsForHash().putIfAbsent("pibs:player:" + id, "call:beaten", Long.toString(System.currentTimeMillis()));
+        String why = (String) consoles.call(id, "dev.aaaaPlus", null);
+        return why == null ? "ok: walk up and press A" : why;
+    }
+
     /** Drops a running console's party to 1 HP: walk into tall grass, lose, black out, and a bloodstain is left. */
     @GetMapping("/dev/faint")
     String faint(@RequestParam String user) {
