@@ -18,6 +18,7 @@ import dev.pppp.service.game.Ghosts;
 import dev.pppp.service.game.PlayerPic;
 import dev.pppp.service.game.PlayerSprites;
 import dev.pppp.service.game.PokecenterDig;
+import dev.pppp.service.game.AaaaPlus;
 import dev.pppp.service.game.V1Red;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -33,7 +34,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -73,6 +76,8 @@ public class PlayerConsoles {
     private final List<Consumer<String>> activeListeners = new CopyOnWriteArrayList<>();
     /** Told how each battle ends on a Gold/Silver/Crystal console: "beaten", "lost" or "blackout" (AaaaCalls.battles). */
     private final List<BiConsumer<String, String>> battleListeners = new CopyOnWriteArrayList<>();
+    /** Per running console without AAAA+ yet: turns it on in the running cartridge (AaaaPlus; a first win, dev). */
+    private final Map<String, Runnable> aaaaPlusOn = new ConcurrentHashMap<>();
     private final List<BiConsumer<String, MoveLearning.Moment>> learnListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, BattleFoe.Reading>> foeListeners = new CopyOnWriteArrayList<>();
     /** When each player last did something (a button, or the browser's activity ping): userId -> epoch ms. */
@@ -422,6 +427,7 @@ public class PlayerConsoles {
     public void discard(String userId) {
         idle(userId);
         Console c = consoles.remove(userId);
+        aaaaPlusOn.remove(userId);
         idleSince.remove(userId);
         lastActive.remove(userId);
         if (c == null) return;
@@ -493,6 +499,18 @@ public class PlayerConsoles {
     }
 
     /** Runs on the emulator thread: hand off and return. */
+    /** Dev only: AAAA+ on in this running console now, as a first win over AAAA would. False when not running. */
+    public boolean aaaaPlus(String userId) {
+        Console c = consoles.get(userId);
+        if (c == null) return false;
+        Runnable on = aaaaPlusOn.get(userId);
+        if (on != null) c.host().withBus(bus -> {
+            on.run();
+            return null;
+        });
+        return true;
+    }
+
     public void onBattle(BiConsumer<String, String> listener) {
         battleListeners.add(listener);
     }
@@ -653,6 +671,7 @@ public class PlayerConsoles {
         players.saveSprite(userId, key);
         players.saveSpriteColor(userId, color);
         Console c = consoles.remove(userId);
+        aaaaPlusOn.remove(userId);
         idleSince.remove(userId);
         lastActive.remove(userId); // open() below sets it again for a running one
         if (c == null) return;
@@ -880,6 +899,10 @@ public class PlayerConsoles {
         V1Red red = new V1Red(words.aaaa().name());
         boolean aaaa = features.on(Feature.AAAA), helicopter = features.on(Feature.HELICOPTER);
         boolean intro = features.on(Feature.INTRO) || features.on(Feature.OAK_FACE) || features.on(Feature.NAMES) || helicopter;
+        // AAAA+ (AaaaPlus) for a player who beat AAAA once: at boot, or from their first win on (the bytes kept here).
+        AtomicBoolean plus = new AtomicBoolean(aaaa && players.aaaaCalls(userId).containsKey("beaten"));
+        AtomicReference<Map<Integer, Integer>> upgrade = new AtomicReference<>(Map.of());
+        AtomicReference<byte[]> redGfx = new AtomicReference<>();
         host.insert(game, cartridges.require(game), files.playerBatterySave(userId, game), rom -> {
             if (aaaa) rom = red.patch(AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId)), brand, words.aaaa()));
             if (features.on(Feature.CREDITS)) rom = Credits.patch(rom, words.credits());
@@ -887,11 +910,30 @@ public class PlayerConsoles {
             rom = PlayerPic.patch(PlayerSprites.patch(rom, players.sprite(userId), players.spriteColor(userId)), players.sprite(userId));
             if (intro) rom = Intro.patch(rom, brand, words, features, face);
             rom = MoveLearning.forgetHms(MoveLearning.patch(rom));
-            return CableClubRooms.patch(rom); // last: it takes zeros the others left
+            rom = CableClubRooms.patch(rom); // last of the chain: it takes zeros the others left
+            if (!aaaa) return rom;
+            byte[] reloaded = red.plus(rom); // its own bank tails, after everything else
+            redGfx.set(AaaaPlus.gfx(rom));
+            if (plus.get()) return reloaded;
+            upgrade.set(AaaaPlus.diff(rom, reloaded));
+            return rom;
         });
         if (aaaa) {
             host.afterFrame(red::nicknames);
-            host.afterFrame(AaaaCalls.battles(outcome -> battleListeners.forEach(l -> l.accept(userId, outcome))));
+            Runnable turnOn = () -> {
+                if (plus.get() || upgrade.get().isEmpty()) return;
+                host.patchRom(upgrade.get());
+                plus.set(true);
+                aaaaPlusOn.remove(userId);
+            };
+            if (!plus.get()) aaaaPlusOn.put(userId, turnOn);
+            // A win over AAAA+ is "beaten-plus"; the first win over AAAA turns AAAA+ on in the running cartridge.
+            host.afterFrame(AaaaCalls.battles(outcome -> {
+                String told = plus.get() && "beaten".equals(outcome) ? "beaten-plus" : outcome;
+                battleListeners.forEach(l -> l.accept(userId, told));
+                if ("beaten".equals(outcome)) turnOn.run();
+            }));
+            if (redGfx.get() != null) host.afterFrame(AaaaPlus.hook(plus::get, redGfx.get()));
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
         host.afterFrame(BattleFoe.hook(reading -> foeListeners.forEach(l -> l.accept(userId, reading))));

@@ -257,6 +257,22 @@ public class PokecenterDig {
         return consoles.withBus(userId, bus -> teleport(game, bus, to, x, y));
     }
 
+    /**
+     * Dev only: Red back in Silver Cave Room 3 (EVENT_RED_IN_MT_SILVER, 1890, cleared) and the player on the tile below
+     * him (9, 11), to walk up and press A. Returns the blocker, null when sent.
+     */
+    public String toRed(String userId) {
+        Game game = game(userId);
+        if (game == null) return "not Gold, Silver or Crystal";
+        int events = game.at == CRYSTAL ? 0xDA72 : 0xD7B7, flag = 1890; // wEventFlags (pokecrystal11.sym, pokegold.sym)
+        return consoles.withBus(userId, bus -> {
+            String why = busy(game, bus);
+            if (why != null) return why;
+            bus.setByte(events + flag / 8, bus.getByte(events + flag / 8) & ~(1 << flag % 8));
+            return teleport(game, bus, game.maps.map("SILVER_CAVE_ROOM_3"), 9, 11);
+        });
+    }
+
     /** Dev only: the player's party at 1 HP (PokemonGen2.oneHp), to lose the next battle and black out. */
     public String oneHp(String userId) {
         Game game = game(userId);

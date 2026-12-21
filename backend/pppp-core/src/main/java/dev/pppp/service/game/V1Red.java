@@ -23,18 +23,28 @@ public final class V1Red {
     /** RECORD with pppp.rom.aaaa.name in place of "AAAA". */
     private final byte[] record;
 
+    /** PLUS_RECORD with pppp.rom.aaaa.name in place of "AAAA" (AaaaPlus). */
+    private final byte[] plusRecord;
+    /** Where patch wrote the record (ROM offset), 0 before. */
+    private int slot;
+
     public V1Red() {
         this("AAAA");
     }
 
     /** name: his trainer name (letters, digits and spaces, at most 7; RomText). */
     public V1Red(String name) {
+        this.record = named(name, RECORD);
+        this.plusRecord = named(name, PLUS_RECORD);
+    }
+
+    private static byte[] named(String name, byte[] record) {
         byte[] n = PokecenterDig.text(RomText.word(name, 7, "AAAA"));
-        byte[] r = new byte[n.length + RECORD.length - 5];
+        byte[] r = new byte[n.length + record.length - 5];
         System.arraycopy(n, 1, r, 0, n.length - 1); // without TX_START
         r[n.length - 1] = 0x50;
-        System.arraycopy(RECORD, 5, r, n.length, RECORD.length - 5);
-        this.record = r;
+        System.arraycopy(record, 5, r, n.length, record.length - 5);
+        return r;
     }
 
     /** "RED@", TRAINERTYPE_MOVES, then Lv 81 Pikachu: the start of Red's record in all three games. */
@@ -51,6 +61,20 @@ public final class V1Red {
             77, 145, 84, 65, 87, 0,     // Zapdos (52): ThunderShock, Drill Peck, Thunder
             75, 97, 29, 149, 94, 93,    // Hypno (44): Headbutt, Psywave, Psychic, Confusion
             77, 75, 70, 89, 153, 91,    // Graveler (47): Strength, Earthquake, Explosion, Dig
+            0xFF);
+
+    /**
+     * AAAA+ (AaaaPlus): the same six fully evolved, at Lv 100, with competitive moves (Gen 2 has no abilities). Move ids
+     * from pret constants/move_constants.asm (checked against each ROM's MoveNames by V1RedTest).
+     */
+    static final byte[] PLUS_RECORD = bytes(
+            0x80, 0x80, 0x80, 0x80, 0x50, 1,
+            100, 144, 58, 92, 115, 156,  // Articuno: Ice Beam, Toxic, Reflect, Rest
+            100, 149, 86, 89, 85, 58,    // Dragonite: Thunder Wave, Earthquake, Thunderbolt, Ice Beam
+            100, 6, 126, 89, 157, 225,   // Charizard: Fire Blast, Earthquake, Rock Slide, DragonBreath
+            100, 145, 87, 65, 86, 156,   // Zapdos: Thunder, Drill Peck, Thunder Wave, Rest
+            100, 97, 95, 138, 94, 7,     // Hypno: Hypnosis, Dream Eater, Psychic, Fire Punch
+            100, 76, 89, 157, 153, 174,  // Golem: Earthquake, Rock Slide, Explosion, Curse
             0xFF);
 
     /** The Hall of Fame's nicknames in the shared Gen 1/2 charmap, "@"-padded to MON_NAME_LENGTH (11), its order. */
@@ -85,6 +109,7 @@ public final class V1Red {
         if (groupPointer < 0) return rom;
         byte[] out = rom.clone();
         System.arraycopy(record, 0, out, slot, record.length);
+        this.slot = slot;
         out[groupPointer] = (byte) (BANK + slot % BANK);
         out[groupPointer + 1] = (byte) ((BANK + slot % BANK) >> 8);
         battleMode = crystal ? 0xD22D : 0xD116;
@@ -92,6 +117,17 @@ public final class V1Red {
         curOTMon = crystal ? 0xC663 : 0xCB41;
         enemyNickname = crystal ? 0xC616 : 0xCAF6;
         return out;
+    }
+
+    /**
+     * AAAA+ on a ROM this one patched: the AAAA+ team over AAAA's record, then AaaaPlus.patch (Red's DVs, palette,
+     * words, staying). The same array when patch did not change the ROM it came from.
+     */
+    public byte[] plus(byte[] rom) {
+        if (slot == 0) return rom;
+        byte[] out = rom.clone();
+        System.arraycopy(plusRecord, 0, out, slot, plusRecord.length);
+        return AaaaPlus.patch(out);
     }
 
     /** Frame hook: AAAA's nicknames while Red's battle runs. No-op unless {@link #patch} changed the ROM. */

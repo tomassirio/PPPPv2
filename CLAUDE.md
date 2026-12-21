@@ -603,6 +603,20 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `/data/eol/mailed.txt` so a rerun only retries failures). Public log: no addresses printed, no artifacts. /play shows `EndOfService.svelte` once
   per player per browser (`lib/eol.svelte.ts`, localStorage `pppp.eol:{user}`, `EOL_AT`), before the daily reward
   (`maybeShow` waits while it is open; closing it calls it) and the weekly report.
+- Done: AAAA+ (spec docs/superpowers/specs/2026-12-21-aaaa-plus-design.md). For a player whose `pibs:player` has
+  `call:beaten` (beat AAAA once), `PlayerConsoles.start` applies `V1Red.plus` last in the insert chain: the AAAA+ team
+  (`V1Red.PLUS_RECORD`: Lv 100 Articuno, Dragonite, Charizard, Zapdos, Hypno, Golem, competitive moves; Gen 2 has no
+  abilities) and `AaaaPlus.patch` (Red's TrainerClassDVs $FA $AA: all shiny; his TrainerPalettes entry inverted;
+  "Hesitation is" / "Defeat..." in the script bank's tail, writetext repointed; the script's `disappear` -> `pause 1`
+  (he stays); his object on PAL_NPC_ROCK). Others get it at their first win (`AaaaPlus.diff` -> `EmulatorHost.patchRom`).
+  `AaaaPlus.hook` (Silver Cave Room 3 only): OBJ palette 7 = inverted palette 0 (wOBPals1/2 + hardware); while a
+  script runs outside battle his eye pixels in VRAM take colour 2 and colour 2 is pure red. A win over AAAA+ is outcome
+  "beaten-plus": `ProgressTracker` stores `plus:{ms}` in `pibs:halloffame:{userId}` (apart from `red:`), queues Mystery
+  Gift `aaaa-plus-{n}` (`AaaaPlus.REWARDS`: the 11 first forms no Pib had caught on 2026-12-21, Lv 10, random DVs) and
+  sends `AAAA_PLUS_WIN` {user, number, total, reward, dex} (`AaaaPlusWin.svelte` on /play: full-screen card, fanfare).
+  Hall of Fame tab "AAAA+" (entries kind AAAA_PLUS with reward/rewardDex; `/hall-of-fame/aaaa-plus.png` = Red's pic,
+  middle colours inverted). Dev only: `GET /dev/aaaa?user=` (call:beaten, AAAA+ on now, warp below Red).
+  `AaaaPlusTest` on data/'s ROMs.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

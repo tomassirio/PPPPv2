@@ -196,7 +196,7 @@ public class ProgressRepository {
     /**
      * pibs:halloffame:{userId}: the moments the game itself does not date or keep. "e4:{n}" -> epoch ms of Hall of Fame
      * entry n (the team is in the battery save); "red:{epoch ms}" -> the party (JSON list of HallOfFameEntry.Mon) as Red
-     * fell on Mt. Silver.
+     * fell on Mt. Silver; "plus:{epoch ms}" -> the same for a win over AAAA+ (AaaaPlus), counted apart.
      */
     private static final String HALL_OF_FAME = "pibs:halloffame:";
 
@@ -205,8 +205,18 @@ public class ProgressRepository {
     }
 
     public void saveRedWin(String userId, long at, List<HallOfFameEntry.Mon> team) {
+        saveWin(userId, "red:", at, team);
+    }
+
+    /** Stores a win over AAAA+; returns how many the player has now (this one included). */
+    public int savePlusWin(String userId, long at, List<HallOfFameEntry.Mon> team) {
+        saveWin(userId, "plus:", at, team);
+        return plusWins(userId).size();
+    }
+
+    private void saveWin(String userId, String kind, long at, List<HallOfFameEntry.Mon> team) {
         try {
-            redis.opsForHash().put(HALL_OF_FAME + userId, "red:" + at, json.writeValueAsString(team));
+            redis.opsForHash().put(HALL_OF_FAME + userId, kind + at, json.writeValueAsString(team));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
@@ -223,11 +233,20 @@ public class ProgressRepository {
 
     /** The player's wins over Red: epoch ms -> team, oldest first; an unreadable one is skipped. */
     public SortedMap<Long, List<HallOfFameEntry.Mon>> redWins(String userId) {
+        return wins(userId, "red:");
+    }
+
+    /** The player's wins over AAAA+: epoch ms -> team, oldest first. */
+    public SortedMap<Long, List<HallOfFameEntry.Mon>> plusWins(String userId) {
+        return wins(userId, "plus:");
+    }
+
+    private SortedMap<Long, List<HallOfFameEntry.Mon>> wins(String userId, String kind) {
         SortedMap<Long, List<HallOfFameEntry.Mon>> out = new TreeMap<>();
         redis.<String, String>opsForHash().entries(HALL_OF_FAME + userId).forEach((k, v) -> {
-            if (!k.startsWith("red:")) return;
+            if (!k.startsWith(kind)) return;
             try {
-                out.put(Long.parseLong(k.substring(4)), List.of(json.readValue(v, HallOfFameEntry.Mon[].class)));
+                out.put(Long.parseLong(k.substring(kind.length())), List.of(json.readValue(v, HallOfFameEntry.Mon[].class)));
             } catch (JsonProcessingException | NumberFormatException ignored) {
                 // skipped
             }

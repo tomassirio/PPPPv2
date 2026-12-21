@@ -7,6 +7,7 @@ import dev.pppp.model.PlayerProfile;
 import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.security.CurrentUser;
+import dev.pppp.service.game.AaaaPlus;
 import dev.pppp.service.game.ProgressTracker;
 import java.time.Duration;
 import java.util.List;
@@ -74,11 +75,13 @@ class ScoreboardController {
     /** The Hall of Fame tabs' trainers: Lance (CHAMPION, $10) and Red ($3F), as PlayerPic names their classes. */
     private static final Map<String, Integer> HALL_PICS = Map.of("lance", 0x10, "red", 0x3F);
 
-    /** Lance's or Red's trainer picture from the viewer's own cartridge, for the Hall of Fame's two tabs. */
+    /** Lance's, Red's or AAAA+'s trainer picture from the viewer's own cartridge, for the Hall of Fame's two tabs. */
     @GetMapping("/hall-of-fame/{who}.png")
     ResponseEntity<byte[]> hallPic(@PathVariable String who, Authentication auth) {
-        Integer trainerClass = HALL_PICS.get(who);
+        boolean plus = "aaaa-plus".equals(who); // AAAA+: Red with his colours inverted, as he fights
+        Integer trainerClass = HALL_PICS.get(plus ? "red" : who);
         byte[] png = trainerClass == null ? null : tracker.trainerPic(CurrentUser.id(auth), trainerClass);
+        if (plus && png != null) png = AaaaPlus.inverted(png);
         if (png == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate()).body(png);
