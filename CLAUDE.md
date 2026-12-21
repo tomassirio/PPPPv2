@@ -616,7 +616,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   sends `AAAA_PLUS_WIN` {user, number, total, reward, dex} (`AaaaPlusWin.svelte` on /play: full-screen card, fanfare).
   Hall of Fame tab "AAAA+" (entries kind AAAA_PLUS with reward/rewardDex; `/hall-of-fame/aaaa-plus.png` = Red's pic,
   middle colours inverted). Dev only: `GET /dev/aaaa?user=` (call:beaten, AAAA+ on now, warp below Red).
-  `AaaaPlusTest` on data/'s ROMs.
+  `AaaaPlusTest` on data/'s ROMs. His name is "AAAA+": the font's Ö ($C1, European mail only) drawn as + in every copy
+  (`AaaaPlus.plusGlyph`). Secret (legendary, hidden until earned) achievements: `aaaa-plus` (first win) and
+  `aaaa-plus-all` (11th), both `unlockNow` on "beaten-plus"; `gotta-catch-em-all` (all 251 caught, progress counted).
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

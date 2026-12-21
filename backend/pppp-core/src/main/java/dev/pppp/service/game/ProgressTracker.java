@@ -136,6 +136,8 @@ public class ProgressTracker {
             if ("beaten".equals(outcome) && save != null) repo.saveRedWin(userId, System.currentTimeMillis(), team);
             if ("beaten-plus".equals(outcome)) { // AAAA+: every win counts, the nth pays out the nth reward
                 int n = repo.savePlusWin(userId, System.currentTimeMillis(), team);
+                unlockNow(userId, "aaaa-plus");
+                if (n >= AaaaPlus.REWARDS.size()) unlockNow(userId, "aaaa-plus-all");
                 String reward = AaaaPlus.reward(n);
                 if (reward != null) gifts.add(userId, AaaaPlus.GIFT + n, 1);
                 Map<String, Object> win = new HashMap<>(Map.of("user", userId, "number", n, "total", AaaaPlus.REWARDS.size()));

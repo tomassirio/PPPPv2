@@ -104,6 +104,7 @@ public final class Achievements {
      * What Gold, Silver and Crystal can give between them: all 251 but the Kanto starters (#1-#9), the fossils
      * (#138-#142), the three birds (#144-#146), Mewtwo, Mew and Celebi, which need a Gen 1 game or an event. 231.
      */
+    static final int[] ALL_251 = IntStream.rangeClosed(1, 251).toArray();
     static final int[] GSC_OBTAINABLE = IntStream.rangeClosed(1, 251).filter(d -> d > 9 && (d < 138 || d > 142)
             && (d < 144 || d > 146) && d != 150 && d != 151 && d != 251).toArray();
     static final int DRATINI = 147, DRAGONITE = 149;
@@ -242,6 +243,13 @@ public final class Achievements {
         when("wonder-received", "Link", "Wonder Struck", "Receive a Pokémon from a Wonder Trade", 5,
                 "another Pib's Pokémon reached their party through Wonder Trade", m -> false);
 
+        // AAAA+ (AaaaPlus), PPPPv2's last patch: unlocked as it happens (ProgressTracker on "beaten-plus"). Legendary,
+        // so hidden until earned (Achievement.seenBy).
+        when("aaaa-plus", "Legends", "Hesitation Is Defeat", "Beat AAAA+ on Mt. Silver", 50,
+                "a win over AAAA+, told by the battle hook", m -> false);
+        when("aaaa-plus-all", "Legends", "Nothing Left to Take", "Beat AAAA+ " + AaaaPlus.REWARDS.size()
+                + " times and claim every reward", 50, "the " + AaaaPlus.REWARDS.size() + "th win over AAAA+", m -> false);
+
         // Added in the achievement review (2026-11). Story.
         add("mystery-egg", "Story", "Mystery Egg", "Receive the egg from Elm's aide", 2,
                 "event flag EVENT_GOT_TOGEPI_EGG_FROM_ELMS_AIDE", flag(EVENT_GOT_TOGEPI_EGG_FROM_ELMS_AIDE));
@@ -267,6 +275,8 @@ public final class Achievements {
                 "Catch every species Gold, Silver and Crystal can give between them (231)", 50,
                 "Pokédex caught flags for all 251 but #1-#9, #138-#142, #144-#146, #150, #151 and #251",
                 ownsAll(GSC_OBTAINABLE));
+        add("gotta-catch-em-all", "Pokédex", "Gotta Catch 'Em All", "Catch all 251 species", 50,
+                "Pokédex caught flags #1-#251", ownsAll(ALL_251));
 
         // Legends.
         add("three-beasts", "Legends", "Three Beasts", "Own Raikou, Entei and Suicune", 25,
@@ -377,6 +387,7 @@ public final class Achievements {
         count("field-researcher", 50, s -> s.caught().cardinality());
         count("dex-holder", 100, s -> s.caught().cardinality());
         count("grand-collector", GSC_OBTAINABLE.length, s -> owned(s, GSC_OBTAINABLE));
+        count("gotta-catch-em-all", ALL_251.length, s -> owned(s, ALL_251));
         count("eevee-family", 5, s -> owned(s, 134, 135, 136, 196, 197));
         count("baby-boom", 8, s -> owned(s, 172, 173, 174, 175, 236, 238, 239, 240));
         count("tyrogue-trio", 3, s -> owned(s, 106, 107, 237));
