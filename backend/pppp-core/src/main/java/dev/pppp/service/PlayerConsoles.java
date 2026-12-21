@@ -903,6 +903,8 @@ public class PlayerConsoles {
         AtomicBoolean plus = new AtomicBoolean(aaaa && players.aaaaCalls(userId).containsKey("beaten"));
         AtomicReference<Map<Integer, Integer>> upgrade = new AtomicReference<>(Map.of());
         AtomicReference<byte[]> redGfx = new AtomicReference<>();
+        AtomicReference<Map<Integer, Integer>> creditsOn = new AtomicReference<>(Map.of()), creditsOff = new AtomicReference<>(Map.of());
+        AtomicBoolean creditsLive = new AtomicBoolean();
         host.insert(game, cartridges.require(game), files.playerBatterySave(userId, game), rom -> {
             if (aaaa) rom = red.patch(AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId)), brand, words.aaaa()));
             if (features.on(Feature.CREDITS)) rom = Credits.patch(rom, words.credits());
@@ -914,9 +916,12 @@ public class PlayerConsoles {
             if (!aaaa) return rom;
             byte[] reloaded = red.plus(rom); // its own bank tails, after everything else
             redGfx.set(AaaaPlus.gfx(rom));
-            if (plus.get()) return reloaded;
-            upgrade.set(AaaaPlus.diff(rom, reloaded));
-            return rom;
+            byte[] out = plus.get() ? reloaded : rom;
+            if (!plus.get()) upgrade.set(AaaaPlus.diff(rom, reloaded));
+            byte[] withCredits = AaaaPlus.credits(out, features.on(Feature.CREDITS) ? words.credits() : null);
+            creditsOn.set(AaaaPlus.diff(out, withCredits));
+            creditsOff.set(AaaaPlus.diff(withCredits, out));
+            return out;
         });
         if (aaaa) {
             host.afterFrame(red::nicknames);
@@ -932,6 +937,12 @@ public class PlayerConsoles {
                 String told = plus.get() && "beaten".equals(outcome) ? "beaten-plus" : outcome;
                 battleListeners.forEach(l -> l.accept(userId, told));
                 if ("beaten".equals(outcome)) turnOn.run();
+                // the credits that roll after a win over AAAA+: inverted, naming CREDITS_NAME, until the next battle
+                if ("beaten-plus".equals(told) && !creditsOn.get().isEmpty() && !creditsLive.getAndSet(true))
+                    host.patchRom(creditsOn.get());
+            }));
+            host.afterFrame(AaaaPlus.untilNextBattle(creditsLive::get, () -> {
+                if (creditsLive.getAndSet(false)) host.patchRom(creditsOff.get());
             }));
             if (redGfx.get() != null) host.afterFrame(AaaaPlus.hook(plus::get, redGfx.get()));
         }

@@ -619,6 +619,12 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `AaaaPlusTest` on data/'s ROMs. His name is "AAAA+": the font's Ö ($C1, European mail only) drawn as + in every copy
   (`AaaaPlus.plusGlyph`). Secret (legendary, hidden until earned) achievements: `aaaa-plus` (first win) and
   `aaaa-plus-all` (11th), both `unlockNow` on "beaten-plus"; `gotta-catch-em-all` (all 251 caught, progress counted).
+  After a win over AAAA+ the credits roll inverted and name "OIRIS SAMOT" (`AaaaPlus.credits`: CreditsPalettes ^ 0x7FFF,
+  Crystal 4x3 palettes / Gold-Silver 4x1, and the credits line; patched into the running ROM on "beaten-plus", put back
+  when the next battle starts, `AaaaPlus.untilNextBattle`). `AaaaCalls.battles` takes the link/Tower flag from a battle's
+  last frame (ORed over all of them, power-on noise in a console resumed mid-battle once dropped a win). /play shows
+  `StirsNotice` once per player per browser (`stirs` in eol.svelte.ts, localStorage `pppp.stirs:{user}`) after the end
+  of service notice, before the daily reward; it and the changelog never name AAAA+.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

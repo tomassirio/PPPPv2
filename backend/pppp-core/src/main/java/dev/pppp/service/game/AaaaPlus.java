@@ -154,6 +154,58 @@ public final class AaaaPlus {
     }
 
     /** The bytes patch changes: ROM offset -> new value (EmulatorHost.patchRom), from the ROM before and after. */
+    /** Who the credits name after a win over AAAA+, in place of pppp.rom.credits. */
+    public static final String CREDITS_NAME = "OIRIS SAMOT";
+    /**
+     * CreditsPalettes (gfx/credits/credits.pal), found by the first scene's first colours: Crystal's 4 scenes of 3
+     * palettes, Gold and Silver's 4 scenes of 1.
+     */
+    private static final int[][][] CREDITS_PAL_START = {{{31, 0, 31}, {31, 25, 0}, {11, 14, 31}, {7, 7, 7}},
+            {{31, 31, 31}, {29, 8, 27}, {15, 24, 12}, {7, 7, 7}}};
+    private static final int[] CREDITS_PALS = {4 * 3 * 4 * 2, 4 * 4 * 2};
+
+    /**
+     * The credits that roll after a win over AAAA+: CreditsPalettes inverted (each colour ^ 0x7FFF) and the name
+     * Credits wrote ({@code named}, pppp.rom.credits) turned into {@link #CREDITS_NAME}. Either is left alone when it is
+     * not found (another build, credits feature off).
+     */
+    public static byte[] credits(byte[] rom, String named) {
+        byte[] out = rom.clone();
+        for (int k = 0; k < CREDITS_PAL_START.length; k++) {
+            byte[] start = new byte[8];
+            for (int i = 0; i < 4; i++) {
+                int[] c = CREDITS_PAL_START[k][i];
+                int v = c[0] | c[1] << 5 | c[2] << 10;
+                start[i * 2] = (byte) v;
+                start[i * 2 + 1] = (byte) (v >> 8);
+            }
+            int pals = indexOf(out, start);
+            if (pals < 0 || pals + CREDITS_PALS[k] > out.length) continue;
+            for (int i = pals; i < pals + CREDITS_PALS[k]; i += 2) {
+                int v = (out[i] & 0xFF | (out[i + 1] & 0xFF) << 8) ^ 0x7FFF;
+                out[i] = (byte) v;
+                out[i + 1] = (byte) (v >> 8);
+            }
+            break;
+        }
+        String was = named == null ? null : Credits.line(named), now = Credits.line(CREDITS_NAME);
+        int at = was == null ? -1 : indexOf(out, Credits.encode(was));
+        if (at >= 0 && now != null) {
+            byte[] name = Credits.encode(now);
+            if (name.length <= was.length()) System.arraycopy(name, 0, out, at, name.length);
+        }
+        return out;
+    }
+
+    private static int indexOf(byte[] hay, byte[] needle) {
+        outer:
+        for (int i = 0; i + needle.length <= hay.length; i++) {
+            for (int j = 0; j < needle.length; j++) if (hay[i + j] != needle[j]) continue outer;
+            return i;
+        }
+        return -1;
+    }
+
     public static Map<Integer, Integer> diff(byte[] before, byte[] after) {
         Map<Integer, Integer> out = new java.util.HashMap<>();
         if (before.length != after.length) return out;
@@ -177,6 +229,25 @@ public final class AaaaPlus {
      * outside battle (he speaks, the challenge, the credits' lead-in) his eye pixels in VRAM take colour 2 and that
      * colour is pure red; when it ends the pixels go back. gfx: the ROM's 12 tiles of RedSpriteGFX (192 bytes).
      */
+    /** Runs off once the next battle starts while live says the AAAA+ credits are in: they are for that win only. */
+    public static Consumer<Bus> untilNextBattle(BooleanSupplier live, Runnable off) {
+        return new Consumer<>() {
+            Layout at;
+            boolean known;
+
+            @Override
+            public void accept(Bus bus) {
+                if (!live.getAsBoolean()) return;
+                if (!known) {
+                    known = true;
+                    Boolean crystal = PokecenterDig.crystal(bus);
+                    at = crystal == null ? null : crystal ? CRYSTAL : GOLD_SILVER;
+                }
+                if (at != null && bus.wramBank() == 1 && (bus.getByte(at.battleMode()) & 0xFF) != 0) off.run();
+            }
+        };
+    }
+
     public static Consumer<Bus> hook(BooleanSupplier on, byte[] gfx) {
         return new Consumer<>() {
             Layout at;

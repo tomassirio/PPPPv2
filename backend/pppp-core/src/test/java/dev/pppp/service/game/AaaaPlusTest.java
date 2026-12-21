@@ -103,6 +103,23 @@ class AaaaPlusTest {
     }
 
     /** One parked game per cartridge (the newest-looking: not from history). */
+    @ParameterizedTest(allowZeroInvocations = true)
+    @MethodSource("roms")
+    void creditsAfterAWinAreInvertedAndNameOirisSamot(Path rom) throws Exception {
+        byte[] original = Files.readAllBytes(rom);
+        assumeTrue(AaaaPlus.layout(original) != null, "not Gold, Silver or Crystal");
+        byte[] credited = Credits.patch(original, "TOMÁS SIRIO");
+        byte[] out = AaaaPlus.credits(credited, "TOMÁS SIRIO");
+        byte[] crystal = {0x1F, 0x7C, 0x3F, 0x03, (byte) 0xCB, 0x7D, (byte) 0xE7, 0x1C}; // RGB 31,00,31, 31,25,00, 11,14,31, 07,07,07
+        byte[] gold = {(byte) 0xFF, 0x7F, 0x1D, 0x6D, 0x0F, 0x33, (byte) 0xE7, 0x1C}; // RGB 31,31,31, 29,08,27, 15,24,12, 07,07,07
+        int pals = Math.max(PokecenterDig.indexOf(credited, crystal, 0), PokecenterDig.indexOf(credited, gold, 0));
+        assertThat(pals).as("CreditsPalettes").isGreaterThanOrEqualTo(0);
+        for (int i = 0; i < 8; i++) assertThat((out[pals + i] ^ credited[pals + i]) & 0xFF).isEqualTo(i % 2 == 0 ? 0xFF : 0x7F);
+        assertThat(PokecenterDig.indexOf(out, Credits.encode(Credits.line("OIRIS SAMOT")), 0)).as("the new name").isGreaterThanOrEqualTo(0);
+        assertThat(PokecenterDig.indexOf(out, Credits.encode(Credits.line("TOMÁS SIRIO")), 0)).as("the old one").isNegative();
+        assertThat(AaaaPlus.diff(out, AaaaPlus.credits(credited, null))).as("without the credits flag: palettes only").isNotEmpty();
+    }
+
     static Stream<Path> states() throws Exception {
         Map<String, Path> one = new LinkedHashMap<>();
         PokecenterDigTest.states().filter(p -> !p.toString().contains("/history/"))
