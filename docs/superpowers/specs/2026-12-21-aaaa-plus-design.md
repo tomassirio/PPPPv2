@@ -5,11 +5,10 @@ one of the Pokémon no Pib has caught yet. Gold, Silver and Crystal; behind the 
 
 ## 1. The reward list (frozen 2026-12-21)
 
-The 19 species missing from prod's `pibs:dex:caught` on 2026-12-21 (232/251 caught), in Pokédex order, as a constant
-(`AaaaPlus.REWARDS`), never recomputed:
+The 19 species missing from prod's `pibs:dex:caught` on 2026-12-21 (232/251 caught), reduced to the first form of
+each line: 11, in Pokédex order, as a constant (`AaaaPlus.REWARDS`), never recomputed:
 
-Bulbasaur, Ivysaur, Venusaur, Charmander, Charmeleon, Charizard, Squirtle, Wartortle, Blastoise, Omanyte, Omastar,
-Kabuto, Kabutops, Articuno, Zapdos, Moltres, Mewtwo, Mew, Celebi.
+Bulbasaur, Charmander, Squirtle, Omanyte, Kabuto, Articuno, Zapdos, Moltres, Mewtwo, Mew, Celebi.
 
 ## 2. The team (ROM, `V1Red.RECORD`)
 
@@ -53,7 +52,7 @@ flag and unlocks from `AaaaCalls.battles` "beaten".
   `pibs:halloffame:{userId}`: JSON {team (the player's party at the win), reward (species name or null)}.
   These are AAAA+ wins, counted apart from the old Mt. Silver wins (`red:{ms}`); from this patch on a win writes only
   `plus:`. A player reset removes the hash as today.
-- Reward: a player's Nth AAAA+ win queues `REWARDS[N-1]` (N ≤ 19; after 19 nothing). Every Pib can earn all 19.
+- Reward: a player's Nth AAAA+ win queues `REWARDS[N-1]` (N ≤ 11; after 11 nothing). Every Pib can earn all 11.
   Lv 10, ordinary wild-style DVs with Gen 2's natural shiny odds (1 in 8192: shiny DVs drawn at that rate, else random
   non-shiny DVs). Delivered through the Mystery Gift queue (`GiftMon`: into the party once it has room, Pokédex
   marked, the "Mystery Gift waiting" reminder when full), with a `MYSTERY_GIFT` card.
@@ -62,13 +61,13 @@ flag and unlocks from `AaaaCalls.battles` "beaten".
 
 `GET /api/v1/hall-of-fame` gains `plus`: entries {user, at, team, reward}, newest first. `/hall-of-fame` gets a third
 tab, "AAAA+", after Hall of Fame and Mt. Silver: the Mt. Silver scene re-tinted red with the inverted Red picture,
-each win with the Pib, date, the beaten-with team and the reward; a per-Pib count "n / 19".
+each win with the Pib, date, the beaten-with team and the reward; a per-Pib count "n / 11".
 
 ## 7. Testing
 
 - Real-ROM tests (data/'s Gold, Silver, Crystal; skipped without them): team record, shiny DVs in battle, the new
   text, Red still present after a win, inverted palette bytes, eye pixels red while the text shows.
-- Unit: reward N for win N, nothing past 19, shiny odds function.
+- Unit: reward N for win N, nothing past 11, shiny odds function.
 - Local: dev endpoint `GET /dev/aaaa?user=` puts a free console in front of Red (warp to Silver Cave Room 3, Red
   visible) with a strong Lv 100 party, so the challenge can be played in the browser.
 
