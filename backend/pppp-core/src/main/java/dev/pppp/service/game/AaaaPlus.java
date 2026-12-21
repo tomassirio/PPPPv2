@@ -5,6 +5,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -122,6 +123,33 @@ public final class AaaaPlus {
         out[s + DISAPPEAR] = (byte) at.pause();
         out[s + DISAPPEAR + 1] = 1;
         out[ev] = (byte) (0x80 | SLOT << 4);
+        plusGlyph(out);
+        return out;
+    }
+
+    /** pret charmap's Ö ($C1, only in European mail): drawn as "+" by plusGlyph, for the name AAAA+. */
+    public static final int PLUS_CHAR = 0xC1;
+    /** 1bpp rows (gfx/font/font.png) of A, Ä (to find each copy of the font), Ö and the + drawn over it. */
+    private static final byte[] FONT_A = bytes(0x10, 0x28, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00),
+            FONT_UMLAUT_A = bytes(0x28, 0x10, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00),
+            FONT_UMLAUT_O = bytes(0x28, 0x38, 0x44, 0x82, 0x82, 0x44, 0x38, 0x00),
+            FONT_PLUS = bytes(0x00, 0x10, 0x10, 0x7C, 0x10, 0x10, 0x00, 0x00);
+
+    /** Ö as + in every copy of the font (A at tile $80, Ä at $C0, Ö at $C1: 4 in Crystal, 1 in Gold and Silver). */
+    static void plusGlyph(byte[] rom) {
+        int umlautA = (0xC0 - 0x80) * 8, o = (PLUS_CHAR - 0x80) * 8;
+        for (int at = PokecenterDig.indexOf(rom, FONT_A, 0); at >= 0; at = PokecenterDig.indexOf(rom, FONT_A, at + 1)) {
+            if (at + o + 8 > rom.length) break;
+            if (Arrays.equals(rom, at + umlautA, at + umlautA + 8, FONT_UMLAUT_A, 0, 8)
+                    && Arrays.equals(rom, at + o, at + o + 8, FONT_UMLAUT_O, 0, 8)) {
+                System.arraycopy(FONT_PLUS, 0, rom, at + o, 8);
+            }
+        }
+    }
+
+    private static byte[] bytes(int... values) {
+        byte[] out = new byte[values.length];
+        for (int i = 0; i < values.length; i++) out[i] = (byte) values[i];
         return out;
     }
 

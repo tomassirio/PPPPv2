@@ -70,6 +70,11 @@ class AaaaPlusTest {
         assertThat(out[at.events() + 0x12] & 0xFF).isEqualTo(0xF0);
         int text = (out[at.script() + 6] & 0xFF | (out[at.script() + 7] & 0xFF) << 8) - 0x4000 + at.script() / 0x4000 * 0x4000;
         assertThat(Arrays.copyOfRange(out, text, text + AaaaPlus.SEEN.length)).isEqualTo(AaaaPlus.SEEN);
+        byte[] plusTile = {0x00, 0x10, 0x10, 0x7C, 0x10, 0x10, 0x00, 0x00};
+        assertThat(PokecenterDig.indexOf(out, plusTile, 0)).as("the font's + (Ö redrawn)").isGreaterThanOrEqualTo(0);
+        byte[] name = Arrays.copyOfRange(PokecenterDig.text("AAAA"), 1, 5);
+        byte[] plusName = {name[0], name[1], name[2], name[3], (byte) AaaaPlus.PLUS_CHAR, 0x50};
+        assertThat(PokecenterDig.indexOf(out, plusName, 0)).as("AAAA+ in his record").isGreaterThanOrEqualTo(0);
 
         // The team: Lv 100, the moves the spec names, as this ROM spells them.
         PokemonGen2 game = PokecenterDig.game(original).orElseThrow().maps();

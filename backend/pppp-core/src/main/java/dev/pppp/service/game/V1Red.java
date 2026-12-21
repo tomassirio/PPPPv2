@@ -23,7 +23,7 @@ public final class V1Red {
     /** RECORD with pppp.rom.aaaa.name in place of "AAAA". */
     private final byte[] record;
 
-    /** PLUS_RECORD with pppp.rom.aaaa.name in place of "AAAA" (AaaaPlus). */
+    /** PLUS_RECORD with pppp.rom.aaaa.name + "+" in place of "AAAA" (AaaaPlus: the font's Ö drawn as +). */
     private final byte[] plusRecord;
     /** Where patch wrote the record (ROM offset), 0 before. */
     private int slot;
@@ -34,12 +34,16 @@ public final class V1Red {
 
     /** name: his trainer name (letters, digits and spaces, at most 7; RomText). */
     public V1Red(String name) {
-        this.record = named(name, RECORD);
-        this.plusRecord = named(name, PLUS_RECORD);
+        this.record = named(name, RECORD, false);
+        this.plusRecord = named(name, PLUS_RECORD, true);
     }
 
-    private static byte[] named(String name, byte[] record) {
+    private static byte[] named(String name, byte[] record, boolean plus) {
         byte[] n = PokecenterDig.text(RomText.word(name, 7, "AAAA"));
+        if (plus) { // the name and AaaaPlus.PLUS_CHAR, before the terminator
+            n = Arrays.copyOf(n, n.length + 1);
+            n[n.length - 1] = (byte) AaaaPlus.PLUS_CHAR;
+        }
         byte[] r = new byte[n.length + record.length - 5];
         System.arraycopy(n, 1, r, 0, n.length - 1); // without TX_START
         r[n.length - 1] = 0x50;
