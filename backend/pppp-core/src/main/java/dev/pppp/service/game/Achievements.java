@@ -245,7 +245,7 @@ public final class Achievements {
 
         // AAAA+ (AaaaPlus), PPPPv2's last patch: unlocked as it happens (ProgressTracker on "beaten-plus"). Legendary,
         // so hidden until earned (Achievement.seenBy).
-        when("aaaa-plus", "Legends", "Hesitation Is Defeat", "Beat AAAA+ on Mt. Silver", 50,
+        when("aaaa-plus", "Legends", "The Pibgrimage", "Beat AAAA+ on Mt. Silver", 50,
                 "a win over AAAA+, told by the battle hook", m -> false);
         when("aaaa-plus-all", "Legends", "Nothing Left to Take", "Beat AAAA+ " + AaaaPlus.REWARDS.size()
                 + " times and claim every reward", 50, "the " + AaaaPlus.REWARDS.size() + "th win over AAAA+", m -> false);

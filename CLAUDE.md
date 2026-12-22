@@ -624,7 +624,11 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   when the next battle starts, `AaaaPlus.untilNextBattle`). `AaaaCalls.battles` takes the link/Tower flag from a battle's
   last frame (ORed over all of them, power-on noise in a console resumed mid-battle once dropped a win). /play shows
   `StirsNotice` once per player per browser (`stirs` in eol.svelte.ts, localStorage `pppp.stirs:{user}`) after the end
-  of service notice, before the daily reward; it and the changelog never name AAAA+.
+  of service notice, before the daily reward (`/play?stirs` opens it any time); it and the changelog never name AAAA+:
+  two red eyes and "The pibgrimage is not over............". No spoilers: the Hall of Fame's AAAA+ tab, his wins and
+  /hall-of-fame/aaaa-plus.png (404) only for a viewer who has seen him (`pibs:player` field `aaaaPlusSeen`, set the first
+  frame their console is in his room with AAAA+ on, `AaaaPlus.hook`'s seen; or holding `aaaa-plus`), response field
+  `plus`. Achievement `aaaa-plus` is named "The Pibgrimage" (the feed shows unlock names to everyone).
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

@@ -8,7 +8,7 @@ export const CHANGELOG: Release[] = [
 	{
 		version: '2.3.1',
 		date: '2026-12-22',
-		items: ['The notice about Mt. Silver fits phone screens and keeps its secret better.']
+		items: ['The notice about Mt. Silver fits phone screens and keeps its secret better.', 'The pibgrimage is not over............']
 	},
 	{
 		version: '2.3.0',

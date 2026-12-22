@@ -1,12 +1,15 @@
 <!-- The last patch's notice (stirs in lib/eol.svelte.ts): once per player per browser on /play, after the end of service
-     notice and before the daily reward. Says nothing plainly on purpose: only two red eyes in the dark, nobody's picture. -->
+     notice and before the daily reward; /play?stirs opens it any time. Says nothing plainly on purpose: only two red eyes in the dark, nobody's picture. -->
 <script lang="ts">
 	import { session } from '#lib/session.svelte.ts';
 	import { maybeShow } from '#lib/daily.svelte.ts';
 	import { stirs } from '#lib/eol.svelte.ts';
+	import { page } from '$app/state';
 
 	let dialog = $state<HTMLDialogElement>();
 	const me = $derived(session.me?.id);
+	// /play?stirs opens it again, seen or not
+	if (page.url.searchParams.has('stirs')) stirs.open = true;
 
 	$effect(() => {
 		if (stirs.open && !dialog?.open) {
@@ -28,7 +31,7 @@
 	<h2 id="stirs-h" class="pixel">Something stirs on Mt. Silver</h2>
 	<p>The summit is not as quiet as it was.</p>
 	<p>Those who have stood there before may want to climb it again.</p>
-	<p class="hint pixel">Hesitation is…</p>
+	<p class="hint pixel">The pibgrimage is not over............</p>
 	<button type="button" class="ok pixel" onclick={() => dialog?.close()}>…</button>
 </dialog>
 

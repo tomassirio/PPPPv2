@@ -310,4 +310,20 @@ class ScoreboardApiTest {
         reigns.forget("gold@x.y");
         assertThat(reigns.holder(System.currentTimeMillis())).isEqualTo("misty@x.y");
     }
+
+    @Test
+    @Order(6)
+    void aaaaPlusStaysHiddenUntilTheViewerHasSeenHim() throws Exception {
+        progressRepo.savePlusWin("gold@x.y", 1000, List.of());
+        var misty = user("misty@x.y").roles("PLAYER");
+        mvc.perform(get("/api/v1/hall-of-fame").with(misty))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plus").value(false))
+                .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS')]").isEmpty());
+        mvc.perform(get("/api/v1/hall-of-fame/aaaa-plus.png").with(misty)).andExpect(status().isNotFound());
+        redis.opsForHash().put("pibs:player:misty@x.y", "aaaaPlusSeen", "1");
+        mvc.perform(get("/api/v1/hall-of-fame").with(misty))
+                .andExpect(jsonPath("$.plus").value(true))
+                .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS')].user").value(org.hamcrest.Matchers.contains("gold@x.y")));
+    }
 }

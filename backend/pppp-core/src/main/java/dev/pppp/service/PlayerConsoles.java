@@ -944,7 +944,8 @@ public class PlayerConsoles {
             host.afterFrame(AaaaPlus.untilNextBattle(creditsLive::get, () -> {
                 if (creditsLive.getAndSet(false)) host.patchRom(creditsOff.get());
             }));
-            if (redGfx.get() != null) host.afterFrame(AaaaPlus.hook(plus::get, redGfx.get()));
+            if (redGfx.get() != null) host.afterFrame(AaaaPlus.hook(plus::get, redGfx.get(),
+                    () -> Thread.ofVirtual().start(() -> players.markAaaaPlusSeen(userId))));
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
         host.afterFrame(BattleFoe.hook(reading -> foeListeners.forEach(l -> l.accept(userId, reading))));
