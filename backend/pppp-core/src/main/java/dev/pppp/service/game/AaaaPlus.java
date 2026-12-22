@@ -132,6 +132,7 @@ public final class AaaaPlus {
     /** 1bpp rows (gfx/font/font.png) of A, Ä (to find each copy of the font), Ö and the + drawn over it. */
     private static final byte[] FONT_A = bytes(0x10, 0x28, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00),
             FONT_UMLAUT_A = bytes(0x28, 0x10, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00),
+            FONT_ACUTE_A = bytes(0x08, 0x10, 0x28, 0x44, 0x7C, 0x82, 0x82, 0x00),
             FONT_UMLAUT_O = bytes(0x28, 0x38, 0x44, 0x82, 0x82, 0x44, 0x38, 0x00),
             FONT_PLUS = bytes(0x00, 0x10, 0x10, 0x7C, 0x10, 0x10, 0x00, 0x00);
 
@@ -140,7 +141,9 @@ public final class AaaaPlus {
         int umlautA = (0xC0 - 0x80) * 8, o = (PLUS_CHAR - 0x80) * 8;
         for (int at = PokecenterDig.indexOf(rom, FONT_A, 0); at >= 0; at = PokecenterDig.indexOf(rom, FONT_A, at + 1)) {
             if (at + o + 8 > rom.length) break;
-            if (Arrays.equals(rom, at + umlautA, at + umlautA + 8, FONT_UMLAUT_A, 0, 8)
+            // Ä, or the Á Credits draws over it first (the font found by its A, Ä/Á, Ö)
+            if ((Arrays.equals(rom, at + umlautA, at + umlautA + 8, FONT_UMLAUT_A, 0, 8)
+                    || Arrays.equals(rom, at + umlautA, at + umlautA + 8, FONT_ACUTE_A, 0, 8))
                     && Arrays.equals(rom, at + o, at + o + 8, FONT_UMLAUT_O, 0, 8)) {
                 System.arraycopy(FONT_PLUS, 0, rom, at + o, 8);
             }
