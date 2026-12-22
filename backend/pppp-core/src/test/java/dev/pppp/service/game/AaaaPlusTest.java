@@ -21,7 +21,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * AAAA+: the reward list, and on data/'s Gold, Silver and Crystal (not in git; skipped without them) the patch's bytes,
- * the team's moves by the ROM's own names, and a parked game sent in front of Red: "Hesitation is Defeat..." with his
+ * the team's moves by the ROM's own names, and a parked game sent in front of Red: "The pibgrimage is not over..." with his
  * eyes red, his inverted palette, then a battle against a shiny Lv 100 Articuno. Screenshots go to a temp folder.
  */
 class AaaaPlusTest {
@@ -168,13 +168,13 @@ class AaaaPlusTest {
             assertThat(obPalette(host, AaaaPlus.SLOT, 2)).as("inverted").isNotEqualTo(AaaaPlus.RED_COLOUR);
 
             host.press(Button.A, 6, 10);
-            byte[] want = Arrays.copyOfRange(PokecenterDig.text("Hesitation is"), 1, 14);
+            byte[] want = Arrays.copyOfRange(PokecenterDig.text("The pibgrimage"), 1, 15);
             boolean said = false;
             for (int i = 0; i < 200 && !said; i++) {
                 Thread.sleep(50);
                 said = indexOf(host.readBytes(tilemap, 360), want) >= 0;
             }
-            assertThat(said).as("Hesitation is Defeat...").isTrue();
+            assertThat(said).as("The pibgrimage is not over...").isTrue();
             Thread.sleep(500);
             png(frame.get(), shots.resolve("2-speaking.png"));
             assertThat(obPalette(host, AaaaPlus.SLOT, 2)).as("red eyes' colour").isEqualTo(AaaaPlus.RED_COLOUR);

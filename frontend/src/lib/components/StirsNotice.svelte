@@ -31,7 +31,6 @@
 	<h2 id="stirs-h" class="pixel">Something stirs on Mt. Silver</h2>
 	<p>The summit is not as quiet as it was.</p>
 	<p>Those who have stood there before may want to climb it again.</p>
-	<p class="hint pixel">The pibgrimage is not over............</p>
 	<button type="button" class="ok pixel" onclick={() => dialog?.close()}>…</button>
 </dialog>
 
@@ -90,12 +89,6 @@
 		margin: 6px 0;
 		font-size: 14px;
 		color: #d8c6c6;
-	}
-	.hint {
-		margin-top: 16px;
-		font-size: 12px;
-		color: #ff4a52;
-		opacity: 0.8;
 	}
 	.ok {
 		position: relative;

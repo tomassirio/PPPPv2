@@ -14,7 +14,7 @@ import javax.imageio.ImageIO;
 
 /**
  * AAAA+: PPPPv2's last patch. For a player who already beat AAAA on Mt. Silver (V1Red), he comes back with the AAAA+
- * team (V1Red.PLUS_RECORD, all shiny), his colours inverted, "Hesitation is Defeat..." in place of his dots, his eyes
+ * team (V1Red.PLUS_RECORD, all shiny), his colours inverted, "The pibgrimage is not over..." in place of his dots, his eyes
  * going red while he says it, and he stays on the summit after a win. Each win pays out the next of REWARDS.
  * Gold, Silver and Crystal; every address from pret's pokecrystal11.sym / pokegold.sym (2026-12-21), checked against
  * the ROMs in data/ by AaaaPlusTest.
@@ -81,8 +81,8 @@ public final class AaaaPlus {
     private static final int OBJECT_PALETTE = 0x12, PAL_NPC_RED = 0x80;
     /** Byte offsets in the Red script: writetext RedSeenText's operand, disappear SILVERCAVEROOM3_RED. */
     private static final int SEEN_TEXT = 6, DISAPPEAR = 0x24;
-    /** "Hesitation is" / "Defeat..." in a zero tail of the script's bank. */
-    static final byte[] SEEN = PokecenterDig.text("Hesitation is", 0x4F, "Defeat...", 0x57);
+    /** "The pibgrimage" / "is not over......" in a zero tail of the script's bank. */
+    static final byte[] SEEN = PokecenterDig.text("The pibgrimage", 0x4F, "is not over......", 0x57);
 
     private static int rom(int bank, int address) {
         return bank * 0x4000 + address - 0x4000;
