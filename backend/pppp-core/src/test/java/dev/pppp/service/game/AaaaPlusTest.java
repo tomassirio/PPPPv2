@@ -105,6 +105,19 @@ class AaaaPlusTest {
     /** One parked game per cartridge (the newest-looking: not from history). */
     @ParameterizedTest(allowZeroInvocations = true)
     @MethodSource("roms")
+    void thePlusIsDrawnAfterTheCreditsRedrewAe(Path rom) throws Exception {
+        byte[] original = Files.readAllBytes(rom);
+        assumeTrue(AaaaPlus.layout(original) != null, "not Gold, Silver or Crystal");
+        byte[] out = AaaaPlus.patch(Credits.patch(original, "TOMÁS SIRIO")); // the boot chain's order
+        byte[] umlautO = {0x28, 0x38, 0x44, (byte) 0x82, (byte) 0x82, 0x44, 0x38, 0x00};
+        byte[] font = {0x10, 0x28, 0x28, 0x44, 0x7C, (byte) 0x82, (byte) 0x82, 0x00};
+        int standard = PokecenterDig.indexOf(out, font, 0); // the first font copy: bank $3E's Font
+        assertThat(Arrays.copyOfRange(out, standard + 0x41 * 8, standard + 0x42 * 8)).as("Ö is +").isNotEqualTo(umlautO)
+                .containsExactly(0x00, 0x10, 0x10, 0x7C, 0x10, 0x10, 0x00, 0x00);
+    }
+
+    @ParameterizedTest(allowZeroInvocations = true)
+    @MethodSource("roms")
     void creditsAfterAWinAreInvertedAndNameOirisSamot(Path rom) throws Exception {
         byte[] original = Files.readAllBytes(rom);
         assumeTrue(AaaaPlus.layout(original) != null, "not Gold, Silver or Crystal");
