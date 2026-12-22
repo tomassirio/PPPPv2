@@ -607,7 +607,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `call:beaten` (beat AAAA once), `PlayerConsoles.start` applies `V1Red.plus` last in the insert chain: the AAAA+ team
   (`V1Red.PLUS_RECORD`: Lv 100 Articuno, Dragonite, Charizard, Zapdos, Hypno, Golem, competitive moves; Gen 2 has no
   abilities) and `AaaaPlus.patch` (Red's TrainerClassDVs $FA $AA: all shiny; his TrainerPalettes entry inverted;
-  "Hesitation is" / "Defeat..." in the script bank's tail, writetext repointed; the script's `disappear` -> `pause 1`
+  "The pibgrimage" / "is not over......" in the script bank's tail, writetext repointed; the script's `disappear` -> `pause 1`
   (he stays); his object on PAL_NPC_ROCK). Others get it at their first win (`AaaaPlus.diff` -> `EmulatorHost.patchRom`).
   `AaaaPlus.hook` (Silver Cave Room 3 only): OBJ palette 7 = inverted palette 0 (wOBPals1/2 + hardware); while a
   script runs outside battle his eye pixels in VRAM take colour 2 and colour 2 is pure red. A win over AAAA+ is outcome
