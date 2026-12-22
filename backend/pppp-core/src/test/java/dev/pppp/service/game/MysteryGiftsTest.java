@@ -4,8 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import dev.pppp.emulator.Bus;
+import dev.pppp.emulator.Button;
+import dev.pppp.emulator.EmulatorHost;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.Random;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -123,6 +128,102 @@ class MysteryGiftsTest {
         } finally {
             host.shutdown();
         }
+    }
+
+    /** One battery save per cartridge that has been saved in the game. */
+    static Stream<Path> saves() throws Exception {
+        Path dir = Path.of("../../data/saves");
+        if (!Files.isDirectory(dir)) return Stream.empty();
+        Map<String, Path> byCart = new TreeMap<>();
+        try (Stream<Path> files = Files.walk(dir, 2)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".sav")).sorted().toList()) {
+                byte[] sav = Files.readAllBytes(p);
+                Path rom = Path.of("../../data/roms").resolve(p.getFileName().toString().replace(".sav", ".gbc"));
+                if (sav.length > 0x2008 && sav[0x2008] == 99 && Files.exists(rom)) byCart.putIfAbsent(p.getFileName().toString(), p);
+            }
+        }
+        return byCart.values().stream();
+    }
+
+    /** With six in the party a gift goes to a box, and a Reset right after (nothing saved) keeps it, once. */
+    @ParameterizedTest(allowZeroInvocations = true) // no saves in data/ (CI): nothing to run
+    @MethodSource("saves")
+    void aFullPartySendsItToABoxAndResetKeepsIt(Path original) throws Exception {
+        String cart = original.getFileName().toString().replace(".sav", "");
+        Path rom = Path.of("../../data/roms").resolve(cart + ".gbc");
+        var found = PokecenterDig.game(Files.readAllBytes(rom));
+        assumeTrue(found.isPresent(), "not Gold, Silver or Crystal");
+        PokecenterDig.Game dig = found.get();
+        PokemonGen2 game = dig.maps();
+        Path sav = Files.createTempDirectory("giftbox").resolve("game.sav");
+        Files.copy(original, sav);
+        EmulatorHost host = new EmulatorHost();
+        host.insert("game", rom, sav);
+        host.powerOn();
+        try {
+            assertThat(continued(host, dig)).as("in the game").isTrue();
+            GiftMon.Spec bulbasaur = AaaaPlus.spec("aaaa-plus-1");
+            int current = host.withBus(game::currentBox);
+            int[] before = host.withBus(bus -> counts(bus, game));
+            assumeTrue(before[0] < 20, "box 1 is full");
+            int fits = 20 - before[0]; // box 1 to the brim, then one more for box 2
+            for (int i = 0; i < fits; i++) {
+                assertThat(host.<Integer>withBus(bus -> GiftMon.box(bus, game, bulbasaur, new Random(1)))).isEqualTo(1);
+            }
+            assertThat(host.<Integer>withBus(bus -> GiftMon.box(bus, game, bulbasaur, new Random(1)))).as("the next box").isGreaterThan(1);
+            int[] boxed = host.withBus(bus -> counts(bus, game));
+            assertThat(boxed[0]).isEqualTo(20);
+
+            host.reset();
+            assertThat(continued(host, dig)).as("back in the game").isTrue();
+            assertThat(host.<int[]>withBus(bus -> counts(bus, game))).as("every box after Reset").containsExactly(boxed);
+            int species = game.speciesId("Bulbasaur");
+            int[] mon = host.withBus(bus -> {
+                bus.setByte(0x0000, 0x0A);
+                try {
+                    bus.setByte(0x4000, current == 0 ? 1 : 2);
+                    int box = current == 0 ? game.activeBox() : 0xA000, dex = game.dexCaught() + (species - 1) / 8;
+                    return new int[] {bus.getByte(box + 20), bus.getByte(box + 21), bus.getByte(box + 22 + 19 * 32),
+                            bus.getByte(box + 22 + 19 * 32 + 31), bus.getByte(dex) >> (species - 1) % 8 & 1};
+                } finally {
+                    bus.setByte(0x0000, 0x00);
+                }
+            });
+            assertThat(mon).as("species list, its end, struct, level, caught").containsExactly(species, 0xFF, species, 10, 1);
+            System.out.println(cart + ": " + fits + " gifts in box 1, one in the next, kept by a Reset");
+        } finally {
+            host.shutdown();
+        }
+    }
+
+    /** How many each box holds: the box in use from sBox. */
+    private static int[] counts(Bus bus, PokemonGen2 game) {
+        int[] counts = new int[14];
+        int current = game.currentBox(bus);
+        bus.setByte(0x0000, 0x0A);
+        try {
+            for (int n = 0; n < 14; n++) {
+                bus.setByte(0x4000, n == current ? 1 : 2 + n / 7);
+                counts[n] = bus.getByte(n == current ? game.activeBox() : 0xA000 + n % 7 * 0x450);
+            }
+        } finally {
+            bus.setByte(0x0000, 0x00);
+        }
+        return counts;
+    }
+
+    /** Boots, then presses through the title screen and Continue until the player is free, and still is a second later. */
+    private static boolean continued(EmulatorHost host, PokecenterDig.Game dig) throws Exception {
+        Thread.sleep(3000);
+        for (int i = 0; i < 60; i++) {
+            if (host.withBus(bus -> PokecenterDig.busy(dig, bus)) == null) {
+                Thread.sleep(1000);
+                if (host.withBus(bus -> PokecenterDig.busy(dig, bus)) == null) return true;
+            }
+            host.press(i % 4 == 0 ? Button.START : i % 4 == 2 ? Button.B : Button.A, 6, 40);
+            Thread.sleep(250);
+        }
+        return false;
     }
 
     @ParameterizedTest(allowZeroInvocations = true)

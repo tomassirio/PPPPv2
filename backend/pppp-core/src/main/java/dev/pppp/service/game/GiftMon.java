@@ -1,6 +1,7 @@
 package dev.pppp.service.game;
 
 import dev.pppp.emulator.Bus;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -9,7 +10,8 @@ import java.util.Random;
  * party member (pret macros/ram.asm party_struct, 48 bytes) and added to the end of the party in WRAM: species list,
  * struct, OT name ("AAAA", ID 1: like any traded Pokémon it obeys up to the level the player's badges allow) and
  * nickname (the species' name), and marked seen and caught in the Pokédex. Stats by Gen 2's formula with no stat exp;
- * exp from the species' growth rate; happiness 70 (an egg: the species' step cycles). Only into a party with room.
+ * exp from the species' growth rate; happiness 70 (an egg: the species' step cycles). Into a party with room, or
+ * straight into a PC box (box: MysteryGifts, when the party is full).
  */
 final class GiftMon {
     private GiftMon() {}
@@ -42,28 +44,35 @@ final class GiftMon {
     }
 
     private static final int PARTY_LENGTH = 6, MON = 48, NAME = 11, EGG = 0xFD, END = 0xFF, NAME_END = 0x50,
-            BASE_HAPPINESS = 70, BASE_EGG_STEPS = 15, BASE_GROWTH_RATE = 22, DEX_BYTES = 32, AAAA_ID = 1;
+            BASE_HAPPINESS = 70, BASE_EGG_STEPS = 15, BASE_GROWTH_RATE = 22, DEX_BYTES = 32, AAAA_ID = 1,
+            BOXES = 14, BOX_LENGTH = 20, BOX_MON = 32, BOX_SIZE = 0x450, // the box macro (PokemonGen2.sram)
+            RAMG = 0x0000, RAMB = 0x4000, SRAM_ENABLE = 0x0A, SRAM_DISABLE = 0x00,
+            S_PLAYER_ID = 0xA009; // sPlayerData, a copy of wPlayerData, which starts with wPlayerID
     private static final int[] SHINY_ATTACK = {2, 3, 6, 7, 10, 11, 14, 15};
     private static final byte[] AAAA = {(byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, NAME_END},
             EGG_NAME = {(byte) 0x84, (byte) 0x86, (byte) 0x86, NAME_END};
+
+    /** Six in the party: an event Pokémon goes to a PC box. */
+    static boolean partyFull(Bus bus, PokemonGen2 game) {
+        return bus.getByte(game.partyCount()) >= PARTY_LENGTH;
+    }
 
     /**
      * Adds the Pokémon to the party; false (nothing written) when the party is full, the list does not look like one,
      * or this ROM lacks the species or a move.
      */
-    /** Six in the party: an event Pokémon has to wait. */
-    static boolean partyFull(Bus bus, PokemonGen2 game) {
-        return bus.getByte(game.partyCount()) >= PARTY_LENGTH;
+    static boolean add(Bus bus, PokemonGen2 game, Spec spec, Random random) {
+        Raw raw = build(game, spec, random);
+        return raw != null && put(bus, game, raw, spec.egg());
     }
 
-    static boolean add(Bus bus, PokemonGen2 game, Spec spec, Random random) {
+    /** The Pokémon's bytes, its DVs rolled; null when this ROM lacks the species or a move. */
+    private static Raw build(PokemonGen2 game, Spec spec, Random random) {
         int species = game.speciesId(spec.species());
         int[] moves = spec.moves().stream().mapToInt(game::moveId).toArray();
-        if (species == 0 || moves.length > 4 || java.util.Arrays.stream(moves).anyMatch(m -> m == 0)) return false;
-        int p = game.partyCount(), count = bus.getByte(p);
-        if (count >= PARTY_LENGTH || bus.getByte(p + 1 + count) != END) return false;
+        if (species == 0 || moves.length > 4 || Arrays.stream(moves).anyMatch(m -> m == 0)) return null;
         byte[] base = game.baseData(species);
-        if ((base[0] & 0xFF) != species) return false;
+        if ((base[0] & 0xFF) != species) return null;
 
         int atk, def, spd, spc;
         if (spec.shiny()) {
@@ -82,43 +91,92 @@ final class GiftMon {
             stats[i] = ((base[1 + i] & 0xFF) + dvs[i]) * 2 * level / 100 + (i == 0 ? level + 10 : 5); // BASE_STATS order
         }
 
-        int at = p + 1 + PARTY_LENGTH + 1 + count * MON;
-        for (int i = 0; i < MON; i++) bus.setByte(at + i, 0);
-        bus.setByte(at, species);
+        byte[] mon = new byte[MON];
+        mon[0] = (byte) species;
         for (int i = 0; i < moves.length; i++) {
-            bus.setByte(at + 2 + i, moves[i]);
-            bus.setByte(at + 23 + i, game.movePp(moves[i]));
+            mon[2 + i] = (byte) moves[i];
+            mon[23 + i] = (byte) game.movePp(moves[i]);
         }
-        bus.setByte(at + 6, AAAA_ID >> 8);
-        bus.setByte(at + 7, AAAA_ID);
+        mon[6] = (byte) (AAAA_ID >> 8);
+        mon[7] = (byte) AAAA_ID;
         int exp = exp(base[BASE_GROWTH_RATE] & 0xFF, level);
-        bus.setByte(at + 8, exp >> 16);
-        bus.setByte(at + 9, exp >> 8);
-        bus.setByte(at + 10, exp);
-        bus.setByte(at + 21, atk << 4 | def);
-        bus.setByte(at + 22, spd << 4 | spc);
-        bus.setByte(at + 27, spec.egg() ? base[BASE_EGG_STEPS] & 0xFF : BASE_HAPPINESS);
-        bus.setByte(at + 31, level);
-        bus.setByte(at + 34, stats[0] >> 8); // HP = max HP
-        bus.setByte(at + 35, stats[0]);
+        mon[8] = (byte) (exp >> 16);
+        mon[9] = (byte) (exp >> 8);
+        mon[10] = (byte) exp;
+        mon[21] = (byte) (atk << 4 | def);
+        mon[22] = (byte) (spd << 4 | spc);
+        mon[27] = spec.egg() ? base[BASE_EGG_STEPS] : (byte) BASE_HAPPINESS;
+        mon[31] = (byte) level;
+        mon[34] = (byte) (stats[0] >> 8); // HP = max HP
+        mon[35] = (byte) stats[0];
         for (int i = 0; i < 6; i++) {
-            bus.setByte(at + 36 + i * 2, stats[i] >> 8);
-            bus.setByte(at + 37 + i * 2, stats[i]);
+            mon[36 + i * 2] = (byte) (stats[i] >> 8);
+            mon[37 + i * 2] = (byte) stats[i];
         }
+        return new Raw(mon, AAAA, spec.egg() ? EGG_NAME : named(game.rawName(species)));
+    }
 
-        int ot = p + 1 + PARTY_LENGTH + 1 + PARTY_LENGTH * MON, nick = ot + PARTY_LENGTH * NAME;
-        write(bus, ot + count * NAME, AAAA);
-        write(bus, nick + count * NAME, spec.egg() ? EGG_NAME : named(game.rawName(species)));
-        bus.setByte(p + 1 + count, spec.egg() ? EGG : species);
-        bus.setByte(p + 2 + count, END);
-        bus.setByte(p, count + 1);
-        if (!spec.egg()) {
-            int bit = species - 1, caught = game.dexCaught();
-            for (int flags : new int[] {caught, caught + DEX_BYTES}) {
-                bus.setByte(flags + bit / 8, bus.getByte(flags + bit / 8) | 1 << bit % 8);
+    /**
+     * Puts the Pokémon at the end of the first PC box with room; the box's number (1-14), or 0 (nothing written) when
+     * every box is full, the game was never saved (its first save empties the boxes) or the ROM lacks it. Boxes live in
+     * save RAM only, so call it as TradeSave: while the player is free in the overworld. The box in use is worked on as
+     * sBox, which the game copies over its sBoxN when it saves and reads back from it on Continue: it goes into both,
+     * so neither saving nor a Reset loses it. Caught in the Pokédex, in WRAM and in the save. No checksum covers boxes.
+     */
+    static int box(Bus bus, PokemonGen2 game, Spec spec, Random random) {
+        Raw raw = build(game, spec, random);
+        if (raw == null || !TradeSave.saved(bus, game)) return 0;
+        int current = game.currentBox(bus), into = 0;
+        bus.setByte(RAMG, SRAM_ENABLE);
+        try {
+            bus.setByte(RAMB, 1);
+            for (int i = 0; i < 2; i++) { // another player's save: a new game not saved over it yet
+                if (bus.getByte(S_PLAYER_ID + i) != bus.getByte(game.ramStart() + i)) return 0;
             }
+            for (int n = 0; n < BOXES && into == 0; n++) {
+                int bank = 2 + n / 7, stored = 0xA000 + n % 7 * BOX_SIZE;
+                if (!room(bus, bank, stored) || n == current && !room(bus, 1, game.activeBox())) continue;
+                box(bus, bank, stored, raw, spec.egg());
+                if (n == current) box(bus, 1, game.activeBox(), raw, spec.egg());
+                into = n + 1;
+            }
+        } finally {
+            bus.setByte(RAMG, SRAM_DISABLE);
         }
-        return true;
+        if (into > 0 && !spec.egg()) {
+            int species = raw.mon()[0] & 0xFF;
+            caught(bus, game, species);
+            TradeSave.save(bus, game, saved -> {
+                caught(saved, game, species);
+                return true;
+            });
+        }
+        return into;
+    }
+
+    /** Whether the box (a count, its species ending in -1) is well-formed and not full. */
+    private static boolean room(Bus bus, int bank, int box) {
+        bus.setByte(RAMB, bank);
+        int count = bus.getByte(box);
+        return count < BOX_LENGTH && bus.getByte(box + 1 + count) == END;
+    }
+
+    /** Appends to a box: species list, box_struct (a party_struct's first 32 bytes), OT name, nickname. */
+    private static void box(Bus bus, int bank, int box, Raw raw, boolean egg) {
+        bus.setByte(RAMB, bank);
+        int count = bus.getByte(box), mons = box + 1 + BOX_LENGTH + 1, ot = mons + BOX_LENGTH * BOX_MON, nick = ot + BOX_LENGTH * NAME;
+        for (int i = 0; i < BOX_MON; i++) bus.setByte(mons + count * BOX_MON + i, raw.mon()[i] & 0xFF);
+        write(bus, ot + count * NAME, raw.ot());
+        write(bus, nick + count * NAME, raw.nick());
+        bus.setByte(box + 1 + count, egg ? EGG : raw.mon()[0] & 0xFF);
+        bus.setByte(box + 2 + count, END);
+        bus.setByte(box, count + 1);
+    }
+
+    /** Marks a species seen and caught. */
+    private static void caught(Bus bus, PokemonGen2 game, int species) {
+        int bit = species - 1, caught = game.dexCaught();
+        for (int flags : new int[] {caught, caught + DEX_BYTES}) bus.setByte(flags + bit / 8, bus.getByte(flags + bit / 8) | 1 << bit % 8);
     }
 
     /** A party member's bytes as the game keeps them: party_struct (48), OT name and nickname (11 each). */
@@ -153,6 +211,10 @@ final class GiftMon {
 
     /** Adds a traded Pokémon's bytes to the end of the party, marked seen and caught; false when the party is full. */
     static boolean put(Bus bus, PokemonGen2 game, Raw raw) {
+        return put(bus, game, raw, false);
+    }
+
+    private static boolean put(Bus bus, PokemonGen2 game, Raw raw, boolean egg) {
         int p = game.partyCount(), count = bus.getByte(p);
         if (count >= PARTY_LENGTH || bus.getByte(p + 1 + count) != END) return false;
         int species = raw.mon()[0] & 0xFF;
@@ -160,11 +222,10 @@ final class GiftMon {
         for (int i = 0; i < MON; i++) bus.setByte(mons + count * MON + i, raw.mon()[i] & 0xFF);
         write(bus, ot + count * NAME, raw.ot());
         write(bus, nick + count * NAME, raw.nick());
-        bus.setByte(p + 1 + count, species);
+        bus.setByte(p + 1 + count, egg ? EGG : species);
         bus.setByte(p + 2 + count, END);
         bus.setByte(p, count + 1);
-        int bit = species - 1, caught = game.dexCaught();
-        for (int flags : new int[] {caught, caught + DEX_BYTES}) bus.setByte(flags + bit / 8, bus.getByte(flags + bit / 8) | 1 << bit % 8);
+        if (!egg) caught(bus, game, species);
         return true;
     }
 
@@ -246,7 +307,7 @@ final class GiftMon {
     }
 
     private static byte[] named(byte[] raw) {
-        byte[] out = java.util.Arrays.copyOf(raw, NAME);
+        byte[] out = Arrays.copyOf(raw, NAME);
         out[NAME - 1] = NAME_END;
         return out;
     }

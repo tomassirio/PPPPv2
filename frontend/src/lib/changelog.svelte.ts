@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.3.6',
+		date: '2026-12-22',
+		items: ['Gift Pokémon no longer wait for a free party slot: with a full party they go to the first PC box with room, and the card tells you which one. Any still waiting for you arrive on their own while you walk around.']
+	},
+	{
 		version: '2.3.1',
 		date: '2026-12-22',
 		items: ['The notice about Mt. Silver fits phone screens and keeps its secret better.', 'The pibgrimage is not over............']

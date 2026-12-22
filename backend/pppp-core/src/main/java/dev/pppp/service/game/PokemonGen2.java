@@ -1,5 +1,6 @@
 package dev.pppp.service.game;
 
+import dev.pppp.emulator.Bus;
 import dev.pppp.model.GameSummary;
 import dev.pppp.model.HallOfFameEntry;
 import dev.pppp.model.PartyMon;
@@ -306,13 +307,23 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
         return java.util.Arrays.copyOfRange(rom, at0, at0 + 10);
     }
 
+    /** wCurBox: the box in use, from 0. */
+    int currentBox(Bus bus) {
+        return bus.getByte(at.curBox) & 0x0F;
+    }
+
+    /** sBox, the box in use, in SRAM bank 1. */
+    int activeBox() {
+        return at.sBox - sram(1, 0);
+    }
+
     /** wPartyCount (wPartySpecies, wPartyMons, wPartyMonOT, wPartyMonNicknames follow); wPokedexCaught (wPokedexSeen +32). */
     int partyCount() {
         return at.partyCount;
     }
 
     /** Dev only: every party member still standing drops to 1 HP (eggs left alone), so the next battle is lost. */
-    void oneHp(dev.pppp.emulator.Bus bus) {
+    void oneHp(Bus bus) {
         int count = bus.getByte(at.partyCount);
         for (int i = 0; i < count && i < 6; i++) {
             int hp = at.partyCount + 8 + i * MON_SIZE + MON_HP;
@@ -326,7 +337,7 @@ final class PokemonGen2 implements GameProfile<Gen2Save> {
      * Writes party slot's Pokérus byte (dev only): strain 1 with 4 days left ("infected"), the strain with none left
      * ("cured"), or 0. False when there is no such member or it is an egg.
      */
-    boolean pokerus(dev.pppp.emulator.Bus bus, int slot, String state) {
+    boolean pokerus(Bus bus, int slot, String state) {
         if (slot < 0 || slot >= Math.min(6, bus.getByte(at.partyCount)) || bus.getByte(at.partyCount + 1 + slot) == EGG) return false;
         bus.setByte(at.partyCount + 8 + slot * MON_SIZE + MON_POKERUS, switch (state) {
             case "infected" -> 0x14;

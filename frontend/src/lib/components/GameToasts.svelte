@@ -39,20 +39,21 @@
 	);
 	// A Mystery Gift an admin sent just landed in their PC (backend MysteryGifts).
 	$effect(() =>
-		on('MYSTERY_GIFT', (g: { user: string; name: string; quantity: number; pokemon?: boolean }) => {
+		on('MYSTERY_GIFT', (g: { user: string; name: string; quantity: number; pokemon?: boolean; box?: number }) => {
 			if (g.user !== whose) return;
 			const name = g.name.replace(/\s*\(.*\)$/, ''); // "Celebi (GS Ball, Lv 30)" -> "Celebi"
-			const detail = g.pokemon ? `${name === 'Odd Egg' ? 'An Odd Egg' : name} joined your party` : `${g.quantity}× ${name} in your PC`;
+			const who = name === 'Odd Egg' ? 'An Odd Egg' : name;
+			const detail = g.box ? `${who} is in your PC, Box ${g.box}: your party was full` : g.pokemon ? `${who} joined your party` : `${g.quantity}× ${name} in your PC`;
 			queue = [...queue, { user: g.user, type: 'GIFT', detail, points: 0, at: Date.now(), src: giftArt(g.name)?.src }].slice(-5);
 			if (mine) buzz([20, 30, 20, 30, 60]);
 		})
 	);
-	// An event Pokémon that can't join a party of six yet (the server says so every 30 minutes until it fits).
+	// An event Pokémon with no room in the party or any PC box yet (the server says so every 30 minutes until it fits).
 	$effect(() =>
 		on('MYSTERY_GIFT_WAITING', (g: { user: string; name: string }) => {
 			if (g.user !== whose) return;
 			const name = g.name.replace(/\s*\(.*\)$/, '');
-			const detail = `${name} is waiting for you! Your party is full: leave a Pokémon in a PC box to make room.`;
+			const detail = `${name} is waiting for you! Your party and PC boxes are full: make room, then save.`;
 			queue = [...queue, { user: g.user, type: 'GIFT_WAIT', detail, points: 0, at: Date.now(), src: giftArt(g.name)?.src }].slice(-5);
 			if (mine) buzz([20, 30, 20]);
 		})
