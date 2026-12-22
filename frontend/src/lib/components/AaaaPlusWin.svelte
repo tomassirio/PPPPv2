@@ -1,6 +1,6 @@
 <!-- A win over AAAA+ on Mt. Silver (backend AAAA_PLUS_WIN, the player's own): a full-screen celebration. Light rays
      turn behind the reward's picture, which bursts in with sparkles; the win number, the 11 rewards as balls (this
-     one lit last), what joins the party, a fanfare (unless their sound is off) and a buzz. Past the 11th: AAAA+ bows.
+     one lit last), where it arrives, a fanfare (unless their sound is off) and a buzz. Past the 11th: AAAA+ bows.
      Closes on Claim, Escape or a click outside the card. Reduced motion: no movement. -->
 <script lang="ts">
 	import { on } from '#lib/events.ts';
@@ -51,8 +51,8 @@
 				{/if}
 			</div>
 			{#if win.reward}
-				<p class="got"><strong>{win.reward}</strong> joins your party!</p>
-				<p class="fine">Lv 10 · a Mystery Gift, arriving in a moment · 1 in 8192 it's shiny</p>
+				<p class="got"><strong>{win.reward}</strong> is yours!</p>
+				<p class="fine">Lv 10 · arriving in a moment in your party, or in a PC box if it's full · 1 in 8192 it's shiny</p>
 			{:else}
 				<p class="got">Every reward is yours. <strong>AAAA+ bows to you.</strong></p>
 			{/if}

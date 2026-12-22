@@ -23,8 +23,9 @@ import org.springframework.stereotype.Service;
  * Mystery Gifts: an admin sends one of CATALOG (fair items, each with a quantity cap) to a player or to everyone. It
  * waits in Redis (GiftRepository) until that player's Gold, Silver or Crystal console runs with them free in the
  * overworld, then lands in the PC's item storage (wNumPCItems: added to a stack of the same item, up to 99, or a new
- * entry while there is room) or, for an event Pokémon (EVENTS), the party once it has room; MYSTERY_GIFT {user, name,
- * quantity, pokemon} tells their browser. Both live in WRAM: the player saves the game to keep them.
+ * entry while there is room) or, for an event Pokémon (EVENTS), the party, or the first PC box with room when
+ * that is full; MYSTERY_GIFT {user, name, quantity, pokemon, box (1-14, 0: none)} tells their browser. Items and the
+ * party live in WRAM: the player saves the game to keep them. A box is already in the save (GiftMon.box).
  */
 @Service
 public class MysteryGifts {
@@ -140,13 +141,13 @@ public class MysteryGifts {
         return true;
     }
 
-    /** Players told their party is full, by "user|gift entry": when (epoch ms), so it is said once every 30 minutes. */
+    /** Players told their party and boxes are full, by "user|gift entry": when (epoch ms), so it is said once every 30 minutes. */
     private final Map<String, Long> toldFull = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Every 10 s: each running console whose player has a gift waiting and stands free gets the oldest one it can take.
-     * An event Pokémon waits while the party has six (MYSTERY_GIFT_WAITING tells them, every 30 minutes) and the gifts
-     * behind it go on arriving.
+     * An event Pokémon goes to a PC box while the party has six; with no box to take it either it waits
+     * (MYSTERY_GIFT_WAITING tells them, every 30 minutes) and the gifts behind it go on arriving.
      */
     @Scheduled(fixedDelayString = "${pppp.jobs.gifts:10s}")
     public void deliver() {
@@ -165,10 +166,11 @@ public class MysteryGifts {
                     continue;
                 }
                 String result;
-                if (gift.pokemon()) { // into the party once it has room
+                int[] box = {0};
+                if (gift.pokemon()) { // into the party, else a PC box
                     GiftMon.Spec spec = plus != null ? plus : EVENTS.get(gift.id()).apply(random);
                     result = consoles.withBus(id, bus -> PokecenterDig.busy(game, bus) != null ? "busy"
-                            : GiftMon.partyFull(bus, game.maps()) ? "full"
+                            : GiftMon.partyFull(bus, game.maps()) ? (box[0] = GiftMon.box(bus, game.maps(), spec, random)) > 0 ? "done" : "full"
                             : GiftMon.add(bus, game.maps(), spec, random) ? "done" : "busy");
                 } else {
                     int item = game.maps().itemId(gift.name());
@@ -190,8 +192,9 @@ public class MysteryGifts {
                 if ("done".equals(result)) {
                     gifts.delivered(id, next);
                     toldFull.remove(id + "|" + next);
-                    events.publishEvent(new LiveEvent("MYSTERY_GIFT", Map.of("user", id, "name", gift.name(), "quantity", quantity, "pokemon", gift.pokemon())));
-                    log.info("Mystery Gift {}x {} delivered to {}", quantity, gift.name(), id);
+                    events.publishEvent(new LiveEvent("MYSTERY_GIFT", Map.of("user", id, "name", gift.name(), "quantity", quantity,
+                            "pokemon", gift.pokemon(), "box", box[0])));
+                    log.info("Mystery Gift {}x {} delivered to {}{}", quantity, gift.name(), id, box[0] > 0 ? " (PC box " + box[0] + ")" : "");
                 }
                 break; // one a turn; busy (or the PC full): again in 10 s
             }
