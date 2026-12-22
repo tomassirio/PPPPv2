@@ -133,6 +133,7 @@ public class ProgressTracker {
             Gen2Save save = saves.get(userId);
             List<HallOfFameEntry.Mon> team = save == null ? List.of()
                     : save.members().stream().filter(m -> !m.egg()).map(HallOfFameEntry.Mon::of).toList();
+            if ("beaten".equals(outcome)) unlockNow(userId, "the-silent-summit");
             if ("beaten".equals(outcome) && save != null) repo.saveRedWin(userId, System.currentTimeMillis(), team);
             if ("beaten-plus".equals(outcome)) { // AAAA+: every win counts, the nth pays out the nth reward
                 int n = repo.savePlusWin(userId, System.currentTimeMillis(), team);

@@ -609,7 +609,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (`V1Red.PLUS_RECORD`: Lv 100 Articuno, Dragonite, Charizard, Zapdos, Hypno, Golem, competitive moves; Gen 2 has no
   abilities) and `AaaaPlus.patch` (Red's TrainerClassDVs $FA $AA: all shiny; his TrainerPalettes entry inverted;
   "The pibgrimage" / "is not over......" in the script bank's tail, writetext repointed; the script's `disappear` -> `pause 1`
-  (he stays); his object on PAL_NPC_ROCK). Others get it at their first win (`AaaaPlus.diff` -> `EmulatorHost.patchRom`).
+  (he stays); his object on PAL_NPC_ROCK). Others get it at their first win (`AaaaPlus.firstWin` -> `EmulatorHost.patchRom`: all but the `disappear`, whose flag
+  EVENT_RED_IN_MT_SILVER the win is also read from; the-silent-summit unlocks on "beaten" too). That flag hides him until
+  the next Hall of Fame: `AaaaPlus.hook` clears it in Silver Cave Room 2, on the way up.
   `AaaaPlus.hook` (Silver Cave Room 3 only): OBJ palette 7 = inverted palette 0 (wOBPals1/2 + hardware); while a
   script runs outside battle his eye pixels in VRAM take colour 2 and colour 2 is pure red. A win over AAAA+ is outcome
   "beaten-plus": `ProgressTracker` stores `plus:{ms}` in `pibs:halloffame:{userId}` (apart from `red:`), queues Mystery

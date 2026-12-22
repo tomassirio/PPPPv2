@@ -67,6 +67,9 @@ class AaaaPlusTest {
         int pal = at.palettes() + 0x3F * 4;
         for (int i = 0; i < 4; i++) assertThat((out[pal + i] ^ original[pal + i]) & 0xFF).isEqualTo(i % 2 == 0 ? 0xFF : 0x7F);
         assertThat(out[at.script() + 0x24] & 0xFF).isEqualTo(at.pause());
+        assertThat(AaaaPlus.diff(old, out)).containsKey(at.script() + 0x24);
+        assertThat(AaaaPlus.firstWin(old, out)).as("a first win still runs `disappear`: its flag is the win")
+                .doesNotContainKeys(at.script() + 0x24, at.script() + 0x25).containsEntry(dvs, 0xFA);
         assertThat(out[at.events() + 0x12] & 0xFF).isEqualTo(0xF0);
         int text = (out[at.script() + 6] & 0xFF | (out[at.script() + 7] & 0xFF) << 8) - 0x4000 + at.script() / 0x4000 * 0x4000;
         assertThat(Arrays.copyOfRange(out, text, text + AaaaPlus.SEEN.length)).isEqualTo(AaaaPlus.SEEN);
@@ -164,8 +167,14 @@ class AaaaPlusTest {
         try {
             host.loadState(Files.readAllBytes(state));
             assumeTrue(free(host, game), state.getParent().getFileName() + ": not free in the overworld");
+            // As a player who beat AAAA and not the Elite Four since: the game keeps him hidden (Ezequiel, 2026-12-22).
+            host.withBus(bus -> {
+                bus.setByte(events + redFlag / 8, bus.getByte(events + redFlag / 8) | 1 << redFlag % 8);
+                return PokecenterDig.teleport(game, bus, game.maps().map("SILVER_CAVE_ROOM_2"), 11, 6); // the way up
+            });
+            Thread.sleep(1500);
+            assertThat(free(host, game)).as("in Room 2").isTrue();
             String why = host.withBus(bus -> {
-                bus.setByte(events + redFlag / 8, bus.getByte(events + redFlag / 8) & ~(1 << redFlag % 8)); // Red there
                 return PokecenterDig.teleport(game, bus, game.maps().map("SILVER_CAVE_ROOM_3"), 9, 11);
             });
             assertThat(why).isNull();

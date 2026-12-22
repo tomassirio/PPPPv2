@@ -917,7 +917,7 @@ public class PlayerConsoles {
             byte[] reloaded = red.plus(rom); // its own bank tails, after everything else
             redGfx.set(AaaaPlus.gfx(rom));
             byte[] out = plus.get() ? reloaded : rom;
-            if (!plus.get()) upgrade.set(AaaaPlus.diff(rom, reloaded));
+            if (!plus.get()) upgrade.set(AaaaPlus.firstWin(rom, reloaded));
             byte[] withCredits = AaaaPlus.credits(out, features.on(Feature.CREDITS) ? words.credits() : null);
             creditsOn.set(AaaaPlus.diff(out, withCredits));
             creditsOff.set(AaaaPlus.diff(withCredits, out));
