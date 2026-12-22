@@ -126,6 +126,8 @@ e4wins = {n: max(h["e4"], 1 if n in champions else 0) for n, h in S["hof"].items
 for c in champions:
     e4wins.setdefault(c, 1)
 redwins = {n: h["red"] for n, h in S["hof"].items() if h["red"]}
+pluswins = {n: h.get("plus", 0) for n, h in S["hof"].items() if h.get("plus")}  # AAAA+ (2.3.0), counted apart from Red
+REWARDS = ["Bulbasaur", "Charmander", "Squirtle", "Omanyte", "Kabuto", "Articuno", "Zapdos", "Moltres", "Mewtwo", "Mew", "Celebi"]
 caught = {int(k): v for k, v in S["dex"]["caught"].items()}
 seen = set(S["dex"]["seen"]) | set(caught)
 battles = len(S["link"]["battles"]) // 2 + len(S["link"]["battles"]) % 2
@@ -330,7 +332,7 @@ days = [d for d in S["eventsByDay"] if d[0] >= START.strftime("%m-%d")]
 active = list(S["active"].items())
 
 champ_rows = "".join(
-    f'<tr><td>{day(at)}</td><td><div class="who">{av(n)}<b>{un(n)}</b></div></td><td class="num">{e4wins.get(n,1)}</td><td class="num">{redwins.get(n,"—")}</td></tr>'
+    f'<tr><td>{day(at)}</td><td><div class="who">{av(n)}<b>{un(n)}</b></div></td><td class="num">{e4wins.get(n,1)}</td><td class="num">{redwins.get(n,"—")}</td><td class="num">{pluswins.get(n,"—")}</td></tr>'
     for n, at, _ in S["halloffame"])
 
 DESC = {a["name"]: a["description"] for a in json.load(open("ach.json"))["achievements"] if a["name"]}
@@ -362,6 +364,7 @@ big = [
     (str(S["blackouts"]["total"]), "blackouts", "img/mon/241.png"),
 ]
 
+plus_box = f'''<div class="callout" style="margin-bottom:4mm"><img src="img/red.png" alt="" style="filter:invert(1)"><div><div class="pix" style="font-size:12pt">AAAA+</div><b>{sum(pluswins.values())} {"win" if sum(pluswins.values()) == 1 else "wins"}: {", ".join(f"{un(n)} ×{c}" for n, c in sorted(pluswins.items(), key=lambda x: -x[1]))}</b><small>the reloaded AAAA on Mt. Silver, Lv 100 and all shiny. Each win paid out a Pokémon no Pib had caught{"; " + un(max(pluswins, key=pluswins.get)) + " claimed " + str(min(max(pluswins.values()), len(REWARDS))) + " of " + str(len(REWARDS)) if pluswins else ""}.</small></div></div>''' if pluswins else ""
 lone_box = f'''<div class="callout" style="margin-bottom:4mm"><img src="img/red.png" alt=""><div><div class="pix" style="font-size:12pt">Lone Wolf</div><b>{", ".join(un(n) for n in lone)} {medal("red", 16)}</b><small>beat Red on Mt. Silver with one Pokémon in the party.{" Only one Pib ever unlocked it." if len(lone) == 1 else ""}</small></div></div>''' if lone else ""
 
 html_out = f'''<!doctype html><html><head><meta charset="utf-8"><title>PPPPv2 · End of Life Report</title>
@@ -624,8 +627,9 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
   </div>
   <h2 style="margin-top:9mm">Hall of Fame</h2>
   <div class="cols">
-    <table class="std"><thead><tr><th>First became Champion</th><th>Pib</th><th class="num">E4 wins</th><th class="num">Red</th></tr></thead><tbody>{champ_rows}</tbody></table>
+    <table class="std"><thead><tr><th>First became Champion</th><th>Pib</th><th class="num">E4 wins</th><th class="num">Red</th><th class="num">AAAA+</th></tr></thead><tbody>{champ_rows}</tbody></table>
     <div>
+      {plus_box}
       {lone_box}
       <p class="sub">{sum(e4wins.values())} Elite Four runs in total; {e4best} alone walked the Indigo Plateau {e4wins.get(e4best)} times. Red fell {sum(redwins.values())} times, to {", ".join(redwins)}.</p>
     </div>

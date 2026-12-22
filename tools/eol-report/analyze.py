@@ -111,6 +111,6 @@ S["calls"]=collections.Counter(f for k in d if k.startswith("pibs:player:") for 
 S["konami"]=sum(1 for k in d if k.startswith("pibs:player:") and "konamiGift" in v(k))
 S["sprites"]=collections.Counter((v(k) or {}).get("sprite") for k in d if k.startswith("pibs:player:"))
 S["games"]=collections.Counter(p["game"] for p in players)
-S["hof"]={nm(k.split(":",2)[2]):dict(e4=max([int(f[3:]) for f in v(k) if f.startswith("e4:")] or [0]),red=len([f for f in v(k) if f.startswith("red:")])) for k in d if k.startswith("pibs:halloffame:")}
+S["hof"]={nm(k.split(":",2)[2]):dict(e4=max([int(f[3:]) for f in v(k) if f.startswith("e4:")] or [0]),red=len([f for f in v(k) if f.startswith("red:")]),plus=len([f for f in v(k) if f.startswith("plus:")])) for k in d if k.startswith("pibs:halloffame:")}
 json.dump(S,open("stats.json","w"),ensure_ascii=False,default=str,indent=1)
 print(len(players), "players")
