@@ -249,9 +249,14 @@ public final class AaaaPlus {
     }
 
     public static Consumer<Bus> hook(BooleanSupplier on, byte[] gfx) {
+        return hook(on, gfx, () -> {});
+    }
+
+    /** As {@link #hook(BooleanSupplier, byte[])}; seen runs once, the first frame the player is in his room. */
+    public static Consumer<Bus> hook(BooleanSupplier on, byte[] gfx, Runnable seen) {
         return new Consumer<>() {
             Layout at;
-            boolean known;
+            boolean known, told;
             int vram = -1, vramBank; // where his tile 0 is, -1 unknown
             boolean red;
 
@@ -268,6 +273,10 @@ public final class AaaaPlus {
                     vram = -1;
                     red = false;
                     return;
+                }
+                if (!told) {
+                    told = true;
+                    seen.run();
                 }
                 boolean speaking = bus.getByte(at.battleMode()) == 0 && bus.getByte(at.scriptRunning()) != 0;
                 if (bus.getByte(at.battleMode()) != 0) return; // the battle has its own palettes

@@ -38,15 +38,21 @@ class ScoreboardController {
     /** The name Mt. Silver's trainer goes by (pppp.rom.aaaa.name), told only to those who beat him. */
     private final String aaaa;
 
+    private final dev.pppp.repository.PlayerRepository players;
+
     record FeedReact(String id, String reaction) {}
 
-    /** rival: "Red", or the real name for a viewer holding the-silent-summit. */
-    record HallOfFame(String rival, List<HallOfFameEntry> entries) {}
+    /**
+     * rival: "Red", or the real name for a viewer holding the-silent-summit. plus: the viewer has seen AAAA+ (stood in
+     * his room, or beat him); until then his wins are left out and his tab hidden: no spoilers.
+     */
+    record HallOfFame(String rival, List<HallOfFameEntry> entries, boolean plus) {}
 
     ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks,
                          dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions,
-                         PpppProperties props) {
+                         PpppProperties props, dev.pppp.repository.PlayerRepository players) {
         this.tracker = tracker;
+        this.players = players;
         this.aaaa = props.rom().aaaa().name();
         this.reactions = reactions;
         this.ranks = ranks;
@@ -68,8 +74,15 @@ class ScoreboardController {
     /** Every Elite Four and Mt. Silver win, newest first; Mt. Silver's trainer is Red until the viewer beat him. */
     @GetMapping("/hall-of-fame")
     HallOfFame hallOfFame(Authentication auth) {
-        boolean beat = tracker.has(CurrentUser.id(auth), "the-silent-summit");
-        return new HallOfFame(beat ? aaaa : "Red", tracker.hallOfFame());
+        String me = CurrentUser.id(auth);
+        boolean beat = tracker.has(me, "the-silent-summit"), plus = sawAaaaPlus(me);
+        List<HallOfFameEntry> entries = tracker.hallOfFame().stream()
+                .filter(e -> plus || !HallOfFameEntry.AAAA_PLUS.equals(e.kind())).toList();
+        return new HallOfFame(beat ? aaaa : "Red", entries, plus);
+    }
+
+    private boolean sawAaaaPlus(String userId) {
+        return players.sawAaaaPlus(userId) || tracker.has(userId, "aaaa-plus");
     }
 
     /** The Hall of Fame tabs' trainers: Lance (CHAMPION, $10) and Red ($3F), as PlayerPic names their classes. */
@@ -79,6 +92,7 @@ class ScoreboardController {
     @GetMapping("/hall-of-fame/{who}.png")
     ResponseEntity<byte[]> hallPic(@PathVariable String who, Authentication auth) {
         boolean plus = "aaaa-plus".equals(who); // AAAA+: Red with his colours inverted, as he fights
+        if (plus && !sawAaaaPlus(CurrentUser.id(auth))) return ResponseEntity.notFound().build();
         Integer trainerClass = HALL_PICS.get(plus ? "red" : who);
         byte[] png = trainerClass == null ? null : tracker.trainerPic(CurrentUser.id(auth), trainerClass);
         if (plus && png != null) png = AaaaPlus.inverted(png);

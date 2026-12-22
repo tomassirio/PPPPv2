@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Per-player facts in the Redis hash "pibs:player:{userId}" {game, sprite (the trainer they walk as, PlayerSprites), spriteColor (null: its own),
- * aaaaMail, cableClub, konamiGift, call:{id} (AAAA's phone calls: "pending" or when it rang)}. Picking also enters the player on the scoreboard.
+ * aaaaMail, cableClub, konamiGift, aaaaPlusSeen, call:{id} (AAAA's phone calls: "pending" or when it rang)}. Picking also enters the player on the scoreboard.
  * Key bindings live apart in "pibs:keys:{userId}" {up, down, left, right, a, b, start, select, fast, full, chat, scores, activity, chatTab ("" = none)}, so a reset keeps them.
  */
 @Repository
@@ -66,6 +66,15 @@ public class PlayerRepository {
     /** Dev only: forgets a call, so its moment rings it again. */
     public void forgetAaaaCall(String userId, String call) {
         redis.opsForHash().delete(key(userId), "call:" + call);
+    }
+
+    /** Whether the player has stood in AAAA+'s room (field aaaaPlusSeen): the Hall of Fame shows him only then. */
+    public boolean sawAaaaPlus(String userId) {
+        return redis.opsForHash().hasKey(key(userId), "aaaaPlusSeen");
+    }
+
+    public void markAaaaPlusSeen(String userId) {
+        redis.opsForHash().putIfAbsent(key(userId), "aaaaPlusSeen", String.valueOf(System.currentTimeMillis()));
     }
 
     public boolean konamiGift(String userId) {

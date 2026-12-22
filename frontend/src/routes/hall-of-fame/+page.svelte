@@ -6,7 +6,7 @@
      to anyone who has not beaten him: the server sends the name the viewer may see (rival); the tab only ever says
      Mt. Silver. AAAA+: Mt. Silver's AAAA+ (PPPPv2's last patch) on a blood-red summit, his picture inverted as he fights
      (/hall-of-fame/aaaa-plus.png), every win newest first with what it paid out, and each Pib's count of the 11
-     rewards. Counted apart from Mt. Silver. Sprites framed by their Power Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED)
+     rewards. Counted apart from Mt. Silver. Hidden (tab, wins, picture) until the viewer has seen him: the server's plus. Sprites framed by their Power Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED)
      or progress fetches it again. -->
 <script lang="ts">
 	import { config, title } from '#lib/config.svelte.ts';
@@ -31,14 +31,15 @@
 	const REWARDS = 11;
 
 	let rival = $state('Red');
+	let seen = $state(false); // the viewer has met AAAA+: only then his tab
 	let entries = $state<Entry[] | null>(null);
 	let tab = $state<Tab>('fame');
 	let tiers = $state<(string | null)[]>([]);
 	let pics = $state({ lance: true, red: true, 'aaaa-plus': true });
 
 	const load = () =>
-		api<{ rival: string; entries: Entry[] }>('GET', '/hall-of-fame').then(
-			(h) => ((rival = h.rival), (entries = h.entries)),
+		api<{ rival: string; entries: Entry[]; plus: boolean }>('GET', '/hall-of-fame').then(
+			(h) => ((rival = h.rival), (entries = h.entries), (seen = h.plus)),
 			() => (entries ??= [])
 		);
 	$effect(() => {
@@ -120,9 +121,11 @@
 		<button type="button" role="tab" id="tab-silver" aria-controls="panel-silver" aria-selected={tab === 'silver'} class="silver" onclick={() => (tab = 'silver')}>
 			Mt. Silver <span class="n">{summit.length}</span>
 		</button>
-		<button type="button" role="tab" id="tab-plus" aria-controls="panel-plus" aria-selected={tab === 'plus'} class="plus" onclick={() => (tab = 'plus')}>
-			AAAA+ <span class="n">{plus.length}</span>
-		</button>
+		{#if seen}
+			<button type="button" role="tab" id="tab-plus" aria-controls="panel-plus" aria-selected={tab === 'plus'} class="plus" onclick={() => (tab = 'plus')}>
+				AAAA+ <span class="n">{plus.length}</span>
+			</button>
+		{/if}
 	</div>
 
 	{#if entries === null}
@@ -173,9 +176,9 @@
 				</ol>
 			{/if}
 		</div>
-	{:else if tab === 'plus'}
+	{:else if tab === 'plus' && seen}
 		<div id="panel-plus" role="tabpanel" aria-labelledby="tab-plus" class="panel silver plus">
-			{@render scene('aaaa-plus', 'AAAA+', ['Hesitation is Defeat...', plus.length === 0 ? 'He has never lost.' : `He has lost ${times(plus.length)}.`])}
+			{@render scene('aaaa-plus', 'AAAA+', ['The pibgrimage is not over............', plus.length === 0 ? 'He has never lost.' : `He has lost ${times(plus.length)}.`])}
 			{#if !plus.length}
 				<p class="empty">No {config.brand.player} has beaten AAAA+. Beat AAAA once, then climb back up.</p>
 			{:else}
