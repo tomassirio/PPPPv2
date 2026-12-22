@@ -75,6 +75,8 @@ public final class AaaaPlus {
 
     /** pret constants/trainer_constants.asm RED; SILVER_CAVE_ROOM_3 is in map group 3 in all three games. */
     private static final int RED = 0x3F, GROUP = 3;
+    /** pret constants/event_flags.asm, the same in all three: set, Red's object is hidden. */
+    private static final int RED_IN_MT_SILVER = 1890;
     /** PAL_NPC_ROCK (constants/sprite_data_constants.asm): a palette nothing in Silver Cave Room 3 uses. */
     static final int SLOT = 7;
     /** Red's object: object_event's palette << 4 | type byte, 18 bytes into the events; PAL_NPC_RED. */
@@ -125,6 +127,18 @@ public final class AaaaPlus {
         out[ev] = (byte) (0x80 | SLOT << 4);
         plusGlyph(out);
         return out;
+    }
+
+    /**
+     * What a first win over AAAA changes in the running ROM (diff of rom and its patch): all but the script's
+     * `disappear`, which runs right after the battle and sets the flag that win is read from.
+     */
+    public static Map<Integer, Integer> firstWin(byte[] rom, byte[] patched) {
+        Layout at = layout(rom);
+        if (at == null) return diff(rom, patched);
+        byte[] out = patched.clone();
+        System.arraycopy(rom, at.script() + DISAPPEAR, out, at.script() + DISAPPEAR, 2);
+        return diff(rom, out);
     }
 
     /** pret charmap's Ö ($C1, only in European mail): drawn as "+" by plusGlyph, for the name AAAA+. */
@@ -272,6 +286,7 @@ public final class AaaaPlus {
                     at = crystal == null ? null : crystal ? CRYSTAL : GOLD_SILVER;
                 }
                 if (at == null || bus.wramBank() != 1) return;
+                if (bus.getByte(at.mapGroup()) == GROUP && bus.getByte(at.mapGroup() + 1) == at.map() - 1) unhide(bus);
                 if (bus.getByte(at.mapGroup()) != GROUP || bus.getByte(at.mapGroup() + 1) != at.map()) {
                     vram = -1;
                     red = false;
@@ -285,6 +300,15 @@ public final class AaaaPlus {
                 if (bus.getByte(at.battleMode()) != 0) return; // the battle has its own palettes
                 palettes(bus, speaking);
                 eyes(bus, speaking);
+            }
+
+            /**
+             * The game hides Red once beaten, until the next Hall of Fame; AAAA+ is back as soon as they climb again.
+             * Done in Room 2, on the way up, not at once: the flag is also how the win is read (Gen2Save.redBeaten).
+             */
+            private void unhide(Bus bus) {
+                int flag = (at == CRYSTAL ? 0xDA72 : 0xD7B7) + RED_IN_MT_SILVER / 8; // wEventFlags (pokecrystal11.sym, pokegold.sym)
+                bus.setByte(flag, bus.getByte(flag) & ~(1 << RED_IN_MT_SILVER % 8));
             }
 
             private void palettes(Bus bus, boolean speaking) {

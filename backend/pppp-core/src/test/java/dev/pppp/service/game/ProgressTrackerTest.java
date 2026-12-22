@@ -455,6 +455,18 @@ class ProgressTrackerTest {
                 && team.getFirst().species() == 20 && team.getFirst().level() == 60));
     }
 
+    /** The medal comes from the battle itself: the flag it is also read from is cleared for AAAA+. */
+    @Test
+    void beatingAaaaUnlocksTheSilentSummitWithoutTheFlag() throws Exception {
+        var tracker = goldTracker();
+        gold.event(1890, false);
+        twice(tracker);
+        var battle = ArgumentCaptor.<BiConsumer<String, String>>captor();
+        verify(consoles).onBattle(battle.capture());
+        battle.getValue().accept(ASH, "beaten");
+        assertThat(tracker.unlockedBy("the-silent-summit")).isEqualTo(1);
+    }
+
     /** The Cable Club steps from a reading: a starter, then Mr. Pokémon's Mystery Egg, then the egg given to Elm. */
     @Test
     void theCableClubOpensOnceElmHasTheMysteryEgg() {
