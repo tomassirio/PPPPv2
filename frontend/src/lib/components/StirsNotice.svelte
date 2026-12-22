@@ -1,5 +1,5 @@
 <!-- The last patch's notice (stirs in lib/eol.svelte.ts): once per player per browser on /play, after the end of service
-     notice and before the daily reward. Says nothing plainly on purpose: the summit's guardian, inverted, in the dark. -->
+     notice and before the daily reward. Says nothing plainly on purpose: only two red eyes in the dark, nobody's picture. -->
 <script lang="ts">
 	import { session } from '#lib/session.svelte.ts';
 	import { maybeShow } from '#lib/daily.svelte.ts';
@@ -24,7 +24,7 @@
 
 <dialog bind:this={dialog} tabindex="-1" aria-labelledby="stirs-h" onclose={closed}>
 	<div class="snow" aria-hidden="true"></div>
-	<img src="/api/v1/hall-of-fame/aaaa-plus.png" alt="" />
+	<div class="eyes" aria-hidden="true"><i></i><i></i></div>
 	<h2 id="stirs-h" class="pixel">Something stirs on Mt. Silver</h2>
 	<p>The summit is not as quiet as it was.</p>
 	<p>Those who have stood there before may want to climb it again.</p>
@@ -37,6 +37,7 @@
 		position: fixed;
 		inset: 0;
 		margin: auto;
+		box-sizing: border-box;
 		width: min(420px, calc(100vw - 32px));
 		padding: 28px 24px 20px;
 		border: 2px solid #7a0f14;
@@ -59,13 +60,20 @@
 	.pixel {
 		font-family: var(--pixel-font);
 	}
-	img {
+	.eyes {
 		position: relative;
-		width: 112px;
-		height: 112px;
-		image-rendering: pixelated;
-		filter: drop-shadow(0 0 12px rgb(255 40 50 / 0.6));
-		animation: breathe 3s ease-in-out infinite;
+		display: flex;
+		justify-content: center;
+		gap: 22px;
+		height: 60px;
+		align-items: center;
+	}
+	.eyes i {
+		width: 14px;
+		height: 6px;
+		background: #ff2a35;
+		box-shadow: 0 0 10px #ff2a35, 0 0 24px rgb(255 40 50 / 0.7);
+		animation: blink 5s steps(1) infinite, breathe 3s ease-in-out infinite;
 	}
 	h2 {
 		position: relative;
@@ -117,11 +125,16 @@
 	}
 	@keyframes breathe {
 		50% {
-			filter: drop-shadow(0 0 22px rgb(255 40 50 / 0.9));
+			box-shadow: 0 0 16px #ff2a35, 0 0 40px rgb(255 40 50 / 0.9);
+		}
+	}
+	@keyframes blink {
+		96% {
+			transform: scaleY(0.1);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		img,
+		.eyes i,
 		.snow {
 			animation: none;
 		}
