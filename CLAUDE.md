@@ -623,7 +623,7 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Crystal 4x3 palettes / Gold-Silver 4x1, and the credits line; patched into the running ROM on "beaten-plus", put back
   when the next battle starts, `AaaaPlus.untilNextBattle`). `AaaaCalls.battles` takes the link/Tower flag from a battle's
   last frame (ORed over all of them, power-on noise in a console resumed mid-battle once dropped a win). /play shows
-  `StirsNotice` once per player per browser (`stirs` in eol.svelte.ts, localStorage `pppp.stirs:{user}`) after the end
+  `StirsNotice` once per player per browser (`stirs` in eol.svelte.ts, localStorage `pppp.stirs.v2:{user}`, v2 shows the final one again) after the end
   of service notice, before the daily reward (`/play?stirs` opens it any time); it and the changelog never name AAAA+:
   two red eyes, no catchphrase (the AAAA+ tab's scene says "The pibgrimage is not over............"). No spoilers: the Hall of Fame's AAAA+ tab, his wins and
   /hall-of-fame/aaaa-plus.png (404) only for a viewer who has seen him (`pibs:player` field `aaaaPlusSeen`, set the first

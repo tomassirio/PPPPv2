@@ -25,7 +25,7 @@ export const stirs = $state({ open: false });
 
 /** Opens it unless this browser showed it to this player already; false when it did not open. */
 export function maybeShowStirs(user: string): boolean {
-	const k = `pppp.stirs:${user}`;
+	const k = `pppp.stirs.v2:${user}`; // v2: the final notice (eyes, no catchphrase) again for everyone who saw the first
 	try {
 		if (localStorage.getItem(k)) return false;
 		localStorage.setItem(k, '1');
