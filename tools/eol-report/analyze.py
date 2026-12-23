@@ -12,7 +12,6 @@ def shown(u): return (nick.get(u) or names.get(u) or u.split("@")[0]).replace("\
 words=json.load(open("words.json"))["words"]["Pokémon"]; num={n:i+1 for i,n in enumerate(words)}
 tiers=json.load(open("tiers.json"))
 cat={a["id"]:a for a in json.load(open("ach.json"))["achievements"]}
-for i,n in {"low-level":"Low Level","shining-legend":"Shining Legend","millionaire":"Millionaire","lone-wolf":"Lone Wolf"}.items(): cat[i]["name"]=n
 GAME={"pokemon-crystal":"Crystal","pokemon-gold":"Gold","pokemon-silver":"Silver"}
 def game(u):
     g=(v("pibs:player:"+u) or {}).get("game","")
@@ -34,7 +33,7 @@ for u,score in sb:
     caught=len([x for x in (prog.get("caught") or "").split("|") if x]); seen=len([x for x in (prog.get("seen") or "").split("|") if x])
     players.append(dict(id=u,name=nm(u),display=shown(u),trainer=c.get("trainerName"),game=game(u),score=int(t.get("score") or 0),title=t.get("title") or "—",grade=t.get("grade") or "—",
       johto=bits(c.get("johtoBadges")),kanto=bits(c.get("kantoBadges")),hours=round(hours,1),playTime=pt,days=days,
-      party=[dict(n=m["species"] if not m.get("egg") else 253,name=m["name"],nick=m.get("nickname"),lv=m["level"],shiny=m.get("shiny"),tier=m.get("tier")) for m in c.get("party",[])],
+      party=[dict(n=m["species"] if not m.get("egg") else 253,name=m["name"],nick=m.get("nickname"),lv=m["level"],shiny=m.get("shiny"),tier=m.get("tier"),item=m.get("item"),moves=m.get("moves") or []) for m in c.get("party",[])],
       location=c.get("location"),ach=len(ach),achPoints=sum(cat.get(a,{}).get("points",0) for a in ach),caught=caught,seen=seen,
       hatched=h.get("hatched",0),trades=h.get("trades",0),linkWins=h.get("linkWins",0),linkLosses=h.get("linkLosses",0),shinies=len(h.get("shinies",[])),points=pts[u],
       sprite=(v("pibs:player:"+u) or {}).get("sprite"),
@@ -73,9 +72,18 @@ for k in d:
     if k.startswith("pibs:achievements:"):
         for a in v(k): own[a]+=1
 nplayers=len([p for p in players if p["score"]>0])
-S["achievements"]=dict(total=sum(own.values()),catalog=len(cat),never=[cat[a]["name"] for a in cat if a not in own],
+S["achievements"]=dict(total=sum(own.values()),catalog=len(cat),never=[cat[a]["name"] for a in cat if a not in own and not cat[a].get("hidden")],
   rarest=sorted([(cat[a]["name"],cat[a]["points"],n,[nm(k.split(":",2)[2]) for k in d if k.startswith("pibs:achievements:") and a in v(k)]) for a,n in own.items() if a in cat],key=lambda x:(x[2],-x[1]))[:8],
   common=[(cat[a]["name"],n) for a,n in own.most_common(5) if a in cat])
+# each Pib's rarest achievements and the dates of their run (the best Pib's page)
+def nth(u,kind,n):
+    t=sorted(f["at"] for f in ev if f["user"]==u and f["type"]==kind); return t[n-1] if len(t)>=n else None
+for p in players:
+    u=p["id"]; ach=v("pibs:achievements:"+u) or {}
+    p["rarest"]=[(cat[a]["name"],cat[a]["points"],own[a]) for a in sorted((a for a in ach if a in cat),key=lambda a:(own[a],-cat[a]["points"]))[:5]]
+    plus=[int(f[5:]) for f in v("pibs:halloffame:"+u) or {} if f.startswith("plus:")]
+    p["dates"]=sorted([(int(t),l) for l,t in [("First badge",nth(u,"BADGE",1)),("All 16 badges",nth(u,"BADGE",16)),("Champion of Johto",nth(u,"HALL_OF_FAME",1)),
+      ("Beat AAAA on Mt. Silver",ach.get("the-silent-summit")),("Beat AAAA+",min(plus,default=None)),("100th species",nth(u,"CAUGHT",100)),("200th species",nth(u,"CAUGHT",200))] if t])
 # blackouts
 bo=[json.loads(m) for m,_ in v("pibs:blackouts")]
 S["blackouts"]=dict(total=len(bo),by=collections.Counter(nm(b["user"]) for b in bo).most_common(),

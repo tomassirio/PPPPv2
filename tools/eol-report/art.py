@@ -43,7 +43,16 @@ def save(path, data):
 
 
 save("words.json", get("/api/v1/notes/words"))
-save("ach.json", get("/api/v1/achievements"))
+# The API hides the legendary achievements (no name or description) from who has not earned them: take those from the
+# source, or one that somebody did earn would have no name in the report.
+catalogue = json.loads(get("/api/v1/achievements"))
+source = open(f"{REPO}/backend/pppp-core/src/main/java/dev/pppp/service/game/Achievements.java").read() \
+    .replace("AaaaPlus.REWARDS.size()", '"11"')
+for a in catalogue["achievements"]:
+    if not a["name"]:
+        found = re.search(rf'\("{a["id"]}",\s*"[^"]*",\s*"([^"]*)",\s*((?:"[^"]*"[\s+]*)+),', source)
+        a["name"], a["description"] = found[1], "".join(re.findall(r'"([^"]*)"', found[2]))
+save("ach.json", json.dumps(catalogue, ensure_ascii=False).encode())
 save("tiers.json", get("/api/v1/game/tiers"))
 for n in [*range(1, 252), 253]:  # 253 = the Egg
     save(f"img/mon/{n}.png", get(f"/api/v1/game/icons/{n}.png"))
