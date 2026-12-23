@@ -1,8 +1,8 @@
 # End of Life Report
 
 A PDF of PPPPv2's whole run: the final standings, who held #1 and for how long, the Hall of Fame, the group Pokédex,
-blackouts, achievements, link play, chat, a card per Pib and, last, a page for the best Pib: whoever is #1 in the data
-it is made from. Made from prod's Redis, drawn with the game's own art.
+blackouts, achievements, link play, chat, a card per Pib and, before the goodbye, a page for the best Pib: whoever is
+#1 in the data it is made from. Made from prod's Redis, drawn with the game's own art.
 
 Everything it writes goes to `out/` (gitignored: it holds players' emails, chat and pictures). Never commit it.
 

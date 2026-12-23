@@ -271,12 +271,14 @@ def foe_icon(label):
         name = label[7:].rsplit(" Lv", 1)[0]
         return f'<img class="bi" src="img/mon/{words.index(name) + 1}.png" alt="">' if name in words else ""
     who = label.split(" ")[-1]
+    if who in ("Red", "AAAA"):
+        return '<img class="bi tr" src="img/cls/red.png" alt="">'
     return f'<img class="bi tr" src="img/foe/{who}.png" alt="">' if os.path.exists(f"img/foe/{who}.png") else ""
 
 
 def aaaa(label):
     """Mt. Silver's trainer goes by AAAA in this report (not the Red Gyarados)."""
-    return re.sub(r"\bRed\b(?! Gyarados)", "AAAA", label)
+    return re.sub(r"\bRed\b(?! Gyarados)", "AAAA", label.removeprefix("? "))  # "? " = the game's PKMN glyph
 
 
 def bars(items, maxv=None, unit="", cls="", icon=None):
@@ -334,8 +336,39 @@ def card(i, p):
     </div>'''
 
 
+# Each achievement's picture: a species number, or a file (kb/ = badges, foe/ and cls/ = trainers, items/ = the site's).
+ICON = {
+    "new-bark-beginnings": 155, "zephyr-badge": "kb/j0", "hive-badge": "kb/j1", "plain-badge": "kb/j2", "fog-badge": "kb/j3",
+    "mineral-badge": "kb/j4", "storm-badge": "kb/j5", "glacier-badge": "kb/j6", "rising-badge": "kb/j7", "rocket-bust": 110,
+    "champion-of-johto": "foe/Lance", "back-to-kanto": "kb/k7", "the-silent-summit": "cls/red", "aaaa-plus": "cls/red",
+    "aaaa-plus-all": "cls/red", "mystery-egg": 175, "odd-tree": 185, "wake-up": 143, "power-restored": 101,
+    "ten-time-champion": "cls/champion", "field-researcher": 16, "dex-holder": 137, "rookie": 19, "eevee-family": 133,
+    "baby-boom": 172, "tyrogue-trio": 237, "grand-collector": 151, "gotta-catch-em-all": 251, "tin-tower-guardian": 250,
+    "whirl-islands-guardian": 249, "thunder-chaser": 243, "fire-chaser": 244, "north-wind": 245, "three-beasts": 244,
+    "shining-legend": 245, "level-up": 148, "centurion": 149, "full-house": 248, "solo-run": 157, "rattata-rules": 20,
+    "growing-up": 11, "first-evolution": 12, "best-friends": 242, "perfect-specimen": 132, "silphs-finest": 233,
+    "self-control": "foe/Lance", "wingspan": 250, "full-kit": 83, "stone-collector": "items/fire-stone", "on-two-wheels": 84,
+    "angler": 129, "tm-hoarder": 235, "moms-savings": "items/amulet-coin", "kurts-collection": "items/great-ball",
+    "millionaire": "items/nugget", "unown-scholar": 201, "red-gyarados": 130, "lucky-star": 173, "breeder": 253,
+    "odd-one": 253, "tower-climber": "cls/ace-trainer", "card-collector": 163, "high-roller": 52, "johto-friends": 160,
+    "phone-pal": "cls/youngster", "first-hatch": 253, "ruins-explorer": 201, "puzzle-master": 141, "friday-lapras": 131,
+    "karate-king": 236, "week-of-siblings": 241, "dragons-blessing": 147, "pokerus": 88, "untouchable": 227,
+    "speedrunner": 135, "low-level": 10, "mono-type": 134, "lean-team": 106, "lone-wolf": 229, "plugged-in": 81,
+    "first-trade": 61, "trade-evolution": 94, "cross-version": 199, "link-champion": 68, "social-butterfly": 12,
+    "wonder-sent": 225, "wonder-received": 251, "raised-by-a-friend": 65, "trader": 212, "colosseum-regular": 214,
+}
+ACH_ID = {a["name"]: a["id"] for a in json.load(open("ach.json"))["achievements"]}
+
+
+def ach_img(name):
+    """An achievement's picture; one added later without an entry above gets a Poké Ball."""
+    i = ICON.get(ACH_ID.get(name), "items/poke-ball")
+    src = f"img/mon/{i}.png" if isinstance(i, int) else f"{ASSETS}/{i}.png" if i.startswith("items/") else f"img/{i}.png"
+    return f'<img class="{"inv" if name and ACH_ID.get(name, "").startswith("aaaa-plus") else ""}" src="{src}" alt="">'
+
+
 def best_page(number):
-    """The last page: whoever is #1 when the report is made (P is in scoreboard order)."""
+    """The page before the goodbye: whoever is #1 when the report is made (P is in scoreboard order)."""
     p, second = P[0], P[1]
     lead = points(p) - points(second)
     margin = f"{fmt(lead)} ahead of {un(second['name'])}" if lead else f"level with {un(second['name'])}, ahead on Trainer Score"
@@ -345,7 +378,7 @@ def best_page(number):
     tiles = [(p["playTime"], "played"), (p["days"], "days played"), (f"{reign:.0f}h", "at #1"), (p["caught"], "species caught"),
              (e4wins.get(p["name"], 0), "Elite Four wins"), (redwins.get(p["name"], 0), "wins over AAAA"),
              (p["ach"], "achievements"), (bo.get(p["name"], 0), "blackouts")]
-    rare = "".join(f'<div class="ach"><b>{E(n)}</b><span>{pts} pts</span><em>{E(DESC.get(n, ""))}</em><small><i>{"Nobody else has it" if c == 1 else f"{c} Pibs have it"}</i></small></div>'
+    rare = "".join(f'<div class="ach">{ach_img(n)}<b>{E(n)}</b><span>{pts} pts</span><em>{E(DESC.get(n, ""))}</em><small><i>{"Nobody else has it" if c == 1 else f"{c} Pibs have it"}</i></small></div>'
                    for n, pts, c in p["rarest"])
     dates = "".join(f'<tr><td>{E(l)}</td><td class="num">{day(at)}</td></tr>' for at, l in p["dates"])
     return f'''<section class="page best"><h2>The best Pib</h2>
@@ -375,7 +408,7 @@ champ_rows = "".join(
 DESC = {a["name"]: a["description"] for a in json.load(open("ach.json"))["achievements"] if a["name"]}
 # Mt. Silver's trainer is AAAA (v1's player) in this report, whatever the catalogue calls him (not the Red Gyarados).
 DESC = {n: aaaa(d) for n, d in DESC.items()}
-rarest = "".join(f'''<div class="ach"><b>{E(n)}</b><span>{pts} pts</span><em>{E(DESC.get(n, ""))}</em>
+rarest = "".join(f'''<div class="ach">{ach_img(n)}<b>{E(n)}</b><span>{pts} pts</span><em>{E(DESC.get(n, ""))}</em>
   <small>{", ".join(un(w) for w in who)}<i>{c / len(P) * 100:.0f}% of Pibs</i></small></div>''' for n, pts, c, who in S["achievements"]["rarest"][:6])
 never = ", ".join(E(n) for n in S["achievements"]["never"] if n)
 
@@ -552,10 +585,12 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 .monrow img {{ width: 40px; height: 40px }}
 
 /* misc */
-.ach {{ display:grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--line); padding: 1.5mm 0 }}
+.ach {{ display:grid; grid-template-columns: 12mm 1fr auto; column-gap: 3mm; border-bottom: 1px solid var(--line); padding: 1.5mm 0 }}
+.ach img {{ grid-row: 1/4; width: 12mm; height: 12mm; align-self: center; object-fit: contain; image-rendering: pixelated }}
+.ach img.inv {{ filter: invert(1) }}
 .ach span {{ font-weight:700; color: var(--gold) }}
-.ach em {{ grid-column: 1/3; font-style: normal; color: var(--mute); font-size: 8pt; margin: .3mm 0 .6mm }}
-.ach small {{ grid-column: 1/3; display:flex; justify-content: space-between; font-size: 7.5pt }}
+.ach em {{ grid-column: 2/4; font-style: normal; color: var(--mute); font-size: 8pt; margin: .3mm 0 .6mm }}
+.ach small {{ grid-column: 2/4; display:flex; justify-content: space-between; font-size: 7.5pt }}
 .ach small i {{ font-style: normal; color: var(--mute) }}
 .note {{ margin: 0 0 2.5mm }}
 .note q {{ font-weight: 600; font-style: italic }}
@@ -777,13 +812,13 @@ for pi, chunk in enumerate(pages_cards):
     <div class="cards">{"".join(chunk)}</div>{extra}
     <div class="foot"><span>PPPPv2 · End of Life Report</span><span>{7+pi}</span></div></section>'''
 
-html_out += f'''<section class="page closing">
+html_out += f'''{best_page(7 + len(pages_cards))}<section class="page closing">
   <div class="trio">{mon(250)}{mon(249)}{mon(245)}</div>
   <h1>Thanks for<br>playing</h1>
   <div class="tally">{"".join(f'<div><b>{v}</b><span>{l}</span></div>' for v, l in ((len(played), "Pibs"), (ndays, "days"), (len(caught), "species caught"), (len(champions), "Champions")))}</div>
   <div class="sig">— TOM, the EGG</div>
   <div class="p3"><span>See you in</span><b class="wordmark">PPPP<span class="v">v</span><span class="three">3</span></b></div>
-</section>{best_page(8 + len(pages_cards))}</body></html>'''
+</section></body></html>'''
 
 open("report.html", "w").write(html_out)
 print("ok", len(pages_cards), "card pages", len(also), "also")
