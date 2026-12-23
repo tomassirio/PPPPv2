@@ -156,6 +156,16 @@ public class PlayerController {
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()).body(png);
     }
 
+    /** The trainer a player picked, in their colour, from their own game: a sheet as above. */
+    @GetMapping("/api/v1/players/{userId}/sprite.png")
+    public ResponseEntity<byte[]> spriteOf(@PathVariable String userId) {
+        String user = userId.toLowerCase(java.util.Locale.ROOT);
+        byte[] png = consoles.spriteSheet(user, consoles.sprite(user), consoles.spriteColor(user));
+        if (png == null) throw new NotFoundException("No trainer for " + user);
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate()).body(png);
+    }
+
     /** The reset button on the player's own Game Boy: boots it again from the game's own save (unplugs a link). */
     @PostMapping("/api/v1/me/reset")
     public ResponseEntity<Void> reset(Authentication auth) {

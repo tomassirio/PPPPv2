@@ -201,6 +201,8 @@ class PlayerApiTest {
         mvc.perform(put("/api/v1/me/sprite").with(other).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"key\":\"RED\"}")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/me/sprites/RED.png").with(other)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/players/solo@x.y/sprite.png").with(PIB)).andExpect(status().isNotFound()); // nothing to draw
+        mvc.perform(get("/api/v1/players/nobody@x.y/sprite.png").with(PIB)).andExpect(status().isNotFound());
     }
 
     /** Only admins send god messages; they must say something, and only reach a player with a tab open. */

@@ -8,6 +8,7 @@ import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.game.AaaaPlus;
+import dev.pppp.service.game.EndOfService;
 import dev.pppp.service.game.ProgressTracker;
 import java.time.Duration;
 import java.util.List;
@@ -40,6 +41,8 @@ class ScoreboardController {
 
     private final dev.pppp.repository.PlayerRepository players;
 
+    private final EndOfService endOfService;
+
     record FeedReact(String id, String reaction) {}
 
     /**
@@ -50,7 +53,9 @@ class ScoreboardController {
 
     ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks,
                          dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions,
-                         PpppProperties props, dev.pppp.repository.PlayerRepository players) {
+                         PpppProperties props, dev.pppp.repository.PlayerRepository players,
+                         EndOfService endOfService) {
+        this.endOfService = endOfService;
         this.tracker = tracker;
         this.players = players;
         this.aaaa = props.rom().aaaa().name();
@@ -105,6 +110,13 @@ class ScoreboardController {
     @GetMapping("/scoreboard")
     List<ScoreRow> scoreboard() {
         return tracker.scoreboard();
+    }
+
+    /** The standings when the season ended (EndOfService); 204 until then. */
+    @GetMapping("/scoreboard/final")
+    ResponseEntity<EndOfService.Final> finalStandings() {
+        EndOfService.Final f = endOfService.standings();
+        return f == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(f);
     }
 
     /** Newest first. */

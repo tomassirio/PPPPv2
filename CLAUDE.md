@@ -604,6 +604,19 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   `/data/eol/mailed.txt` so a rerun only retries failures). Public log: no addresses printed, no artifacts. /play shows `EndOfService.svelte` once
   per player per browser (`lib/eol.svelte.ts`, localStorage `pppp.eol:{user}`, `EOL_AT`), before the daily reward
   (`maybeShow` waits while it is open; closing it calls it) and the weekly report.
+- Done: season countdown (`SeasonCountdown.svelte`, `countdown` in `lib/eol.svelte.ts`, sums in `lib/countdown.ts`): the
+  first /play of each day (browser's calendar, localStorage `pppp.countdown:{user}`) until `EOL_AT`, after the end of
+  service and stirs notices, before the daily reward: time left, a ball per season day, the Pibs around you, the 3
+  achievements closest to done. The last three days (`dawnOf`) are full screen, after Majora's Mask: a "Dawn of the
+  First / Second / Final Day" title card ("3 Days Remain"; the final day in hours) with a bell, then Mt. Silver
+  (`lib/nightsky.ts`, a canvas in whole pixels: clear dawn, rain, New Year's Eve fireworks) under a glaring moon closer
+  each day, everyone's lead Pokémon, the race for #1 and your season. Open at zero, the moon bursts,
+  a "Dawn of A New Day" card, then the end (`GET /api/v1/scoreboard/final`: `EndOfService.keepStandings`, `{data}/eol/final.json` {rows, days,
+  reigns}, 204 before): `SeasonEnd.svelte`, a screen of
+  the games in one pixel size: text boxes, the top three with their picked trainers (`GET /api/v1/players/{id}/sprite.png`) and
+  lead Pokémon, your season, everyone else walking past. It opens once for
+  everyone (key value "end"), the first /play after the end, however late.
+  `/play?countdown` opens it any time. Dev only: `GET /dev/countdown?days=&hours=&minutes=&seconds=` (time left; needs `npm run dev`).
 - Done: AAAA+ (spec docs/superpowers/specs/2026-12-21-aaaa-plus-design.md). For a player whose `pibs:player` has
   `call:beaten` (beat AAAA once), `PlayerConsoles.start` applies `V1Red.plus` last in the insert chain: the AAAA+ team
   (`V1Red.PLUS_RECORD`: Lv 100 Articuno, Dragonite, Charizard, Zapdos, Hypno, Golem, competitive moves; Gen 2 has no
