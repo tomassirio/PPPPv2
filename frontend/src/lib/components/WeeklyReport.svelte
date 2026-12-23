@@ -11,7 +11,7 @@
 	import { session } from '#lib/session.svelte.ts';
 	import { config, players } from '#lib/config.svelte.ts';
 	import { daily, weekly } from '#lib/daily.svelte.ts';
-	import { eol } from '#lib/eol.svelte.ts';
+	import { countdown, eol } from '#lib/eol.svelte.ts';
 	import { autoOpen } from '#lib/autoOpen.svelte.ts';
 	import { loadTiers, tiers } from '#lib/game.svelte.ts';
 	import { loadWords } from '#lib/notes.svelte.ts';
@@ -46,7 +46,7 @@
 
 	$effect(() => {
 		const user = me;
-		if (!user || daily.open || eol.open) return; // after the daily reward, which can open up to ~4 s in, and the end of service notice
+		if (!user || daily.open || eol.open || countdown.open) return; // after the daily reward, which can open up to ~4 s in, and the end of service notice
 		const forced = page.url.searchParams.has('weekly');
 		if (!forced && (!reportTime() || !autoOpen.weekly)) return;
 		const key = `pppp.weekly:${user}`;
@@ -63,7 +63,7 @@
 				} catch {
 					return;
 				}
-				if (daily.open || eol.open) return;
+				if (daily.open || eol.open || countdown.open) return;
 				try {
 					localStorage.setItem(key, today());
 				} catch {

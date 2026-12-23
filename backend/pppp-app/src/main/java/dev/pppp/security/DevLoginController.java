@@ -130,6 +130,18 @@ class DevLoginController {
         return "ok";
     }
 
+    /**
+     * The season countdown as it looks with this much time left: opens /play on it (SeasonCountdown.svelte). The last
+     * day's is the one with less than a day left, e.g. ?hours=5; ?seconds=15 runs into the end; none, the ending
+     * as those who come back later see it.
+     */
+    @GetMapping("/dev/countdown")
+    void countdown(@RequestParam(defaultValue = "0") int days, @RequestParam(defaultValue = "0") int hours,
+                   @RequestParam(defaultValue = "0") int minutes, @RequestParam(defaultValue = "0") int seconds,
+                   HttpServletResponse res) throws IOException {
+        res.sendRedirect("/play?countdown=" + (((days * 24L + hours) * 60 + minutes) * 60 + seconds));
+    }
+
     @GetMapping("/dev/login")
     void login(@RequestParam(required = false) String email, HttpServletRequest req, HttpServletResponse res)
             throws IOException {

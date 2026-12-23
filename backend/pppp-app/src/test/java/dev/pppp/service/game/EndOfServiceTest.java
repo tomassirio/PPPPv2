@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.pppp.TestRedis;
+import dev.pppp.model.ScoreRow;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -66,5 +67,22 @@ class EndOfServiceTest {
         assertThat(d.at("/pibs:gifts:a@b.c/value/0").asText()).isEqualTo("rare-candy:1");
         assertThat(d.at("/pibs:events/type").asText()).isEqualTo("stream");
         assertThat(d.at("/pibs:events/value/0/1/points").asText()).isEqualTo("5");
+    }
+
+    @Test
+    void keepsTheStandingsAsTheyWereAtTheEnd() {
+        redis.opsForZSet().add("pibs:scoreboard", "final@b.c", 200_000);
+        redis.opsForSet().add("pibs:days:final@b.c", "2026-12-30", "2026-12-31");
+        redis.opsForHash().put("pibs:reign:best", "final@b.c", "1000|61000");
+
+        assertThat(eol.keepStandings(EndOfService.AT.minusSeconds(1))).isFalse();
+        assertThat(eol.standings()).isNull();
+        assertThat(eol.keepStandings(EndOfService.AT)).isTrue();
+
+        redis.opsForSet().add("pibs:days:final@b.c", "2027-01-01"); // played on: no longer counts
+        assertThat(eol.keepStandings(EndOfService.AT.plusSeconds(60))).isFalse(); // kept once
+        assertThat(eol.standings().rows()).extracting(ScoreRow::userId).contains("final@b.c");
+        assertThat(eol.standings().days()).containsEntry("final@b.c", 2);
+        assertThat(eol.standings().reigns()).containsEntry("final@b.c", 60_000L);
     }
 }
