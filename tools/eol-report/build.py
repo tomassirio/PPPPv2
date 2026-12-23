@@ -70,8 +70,14 @@ def badges_img(p, cls=""):
     return f'<span class="bdg {cls}">{j}<i></i>{k}</span>'
 
 
+def point_parts(p):
+    return {"Species caught": 10 * p["caught"], "Badges": 100 * len(p["badgeNames"]), "Achievements": p["achPoints"],
+            "Hall of Fame": 500 if p["hof"] else 0, "Species seen": 2 * p["seen"], "Link battles won": 25 * p["linkWins"],
+            "Level milestones": 5 * (p["level"] // 10)}
+
+
 def points(p):
-    return 100 * len(p["badgeNames"]) + 10 * p["caught"] + 2 * p["seen"] + 5 * (p["level"] // 10) + (500 if p["hof"] else 0) + p["achPoints"] + 25 * p["linkWins"]
+    return sum(point_parts(p).values())
 
 
 _BASE = [(2,0,4,7,'rb'),(8,0,4,7,'rb'),(3,0,2,7,'rb2'),(9,0,2,7,'rb2'),(4,7,6,1,'rim'),(4,8,6,1,'rim'),(2,9,10,1,'rim'),(1,10,12,8,'rim'),(2,18,10,1,'rim'),(4,19,6,1,'rim'),
@@ -328,6 +334,32 @@ def card(i, p):
     </div>'''
 
 
+def best_page(number):
+    """The last page: whoever is #1 when the report is made (P is in scoreboard order)."""
+    p, second = P[0], P[1]
+    lead = points(p) - points(second)
+    margin = f"{fmt(lead)} ahead of {un(second['name'])}" if lead else f"level with {un(second['name'])}, ahead on Trainer Score"
+    team = "".join(f'''<div class="bm"><div>{mon(m["n"])}<span class="pix">Lv {m["lv"]}</span></div><div><b>{E(m["nick"] or m["name"])}{" ✦" if m["shiny"] else ""}</b>
+      <small>{E(m["name"])}{" · " + E(m["item"]) if m["item"] else ""}</small><ul>{"".join(f"<li>{E(x)}</li>" for x in m["moves"])}</ul></div></div>''' for m in p["party"])
+    reign = dict(S["reignTotals"]).get(p["name"], 0)
+    tiles = [(p["playTime"], "played"), (p["days"], "days played"), (f"{reign:.0f}h", "at #1"), (p["caught"], "species caught"),
+             (e4wins.get(p["name"], 0), "Elite Four wins"), (redwins.get(p["name"], 0), "wins over AAAA"),
+             (p["ach"], "achievements"), (bo.get(p["name"], 0), "blackouts")]
+    rare = "".join(f'<div class="ach"><b>{E(n)}</b><span>{pts} pts</span><em>{E(DESC.get(n, ""))}</em><small><i>{"Nobody else has it" if c == 1 else f"{c} Pibs have it"}</i></small></div>'
+                   for n, pts, c in p["rarest"])
+    dates = "".join(f'<tr><td>{E(l)}</td><td class="num">{day(at)}</td></tr>' for at, l in p["dates"])
+    return f'''<section class="page best"><h2>The best Pib</h2>
+    <div class="hero">{av(p["name"], "big")}<div class="hn"><div class="pname">{un(p["name"])}{medals(p, 26)}</div>
+      <div class="ptrainer">{E(p["display"])} {gm(p["game"])}</div><div class="htl">{ttl(p, own=True)}</div>{badges_img(p)}</div>
+      <div class="hp">{place_medal(1)}<div><b class="pix">{fmt(points(p))}</b><small>points, {margin}</small></div></div></div>
+    <div class="btiles">{"".join(f"<div><b>{v}</b><small>{l}</small></div>" for v, l in tiles)}</div>
+    {f'<h3>The team</h3><div class="bteam">{team}</div>' if team else ""}
+    <div class="cols"><div><h3>Where the points came from</h3>{bars([(k, n) for k, n in sorted(point_parts(p).items(), key=lambda x: -x[1]) if n], cls="gold")}
+      <h3>The run</h3><table class="std">{dates}</table></div>
+      <div><h3>Rarest achievements</h3>{rare}</div></div>
+    <div class="foot"><span>PPPPv2 · End of Life Report</span><span>{number}</span></div></section>'''
+
+
 cards = [card(i, p) for i, p in enumerate(P) if p["score"] >= 50]
 also = [p for p in P if 0 < p["points"] and p["score"] < 50]
 pages_cards = [cards[i:i + 6] for i in range(0, len(cards), 6)]
@@ -341,8 +373,6 @@ champ_rows = "".join(
     for n, at, _ in S["halloffame"])
 
 DESC = {a["name"]: a["description"] for a in json.load(open("ach.json"))["achievements"] if a["name"]}
-DESC.update({"Lone Wolf": "Defeat AAAA with only one Pokémon in the party", "Low Level": "Defeat AAAA with no Pokémon above Lv 60",
-             "Shining Legend": "Catch a shiny Raikou, Entei, Suicune, Lugia or Ho-Oh", "Millionaire": "Hold ₽999,999"})
 # Mt. Silver's trainer is AAAA (v1's player) in this report, whatever the catalogue calls him (not the Red Gyarados).
 DESC = {n: aaaa(d) for n, d in DESC.items()}
 rarest = "".join(f'''<div class="ach"><b>{E(n)}</b><span>{pts} pts</span><em>{E(DESC.get(n, ""))}</em>
@@ -567,6 +597,30 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 .closing .tally span {{ font-size: 9pt; color: var(--mute) }}
 .closing .sig {{ margin-top: 12mm; font: 9pt "Press Start 2P", monospace; color: var(--ink) }}
 
+/* the best Pib */
+.hero {{ display:flex; align-items:center; gap: 6mm; background: linear-gradient(rgba(242,193,78,.2), rgba(242,193,78,.04)); border: 1px solid var(--gold); border-radius: 3mm; padding: 5mm 6mm }}
+.hero .av.big {{ width: 27mm; height: 27mm; margin: 0 }}
+.hero .hn {{ flex: 1; min-width: 0 }}
+.hero .pname {{ font-size: 16pt; line-height: 1.2 }}
+.hero .htl {{ font-size: 9pt; margin: 1.5mm 0 2mm }}
+.hero .hp {{ text-align:center; display:flex; flex-direction:column; align-items:center; gap: 2mm; max-width: 52mm }}
+.hero .hp .pm {{ width: 13mm; height: 19.5mm }}
+.hero .hp b {{ display:block; font-size: 17pt; color: var(--gold); font-weight: 400 }}
+.hero .hp small {{ display:block; font-size: 7.5pt; color: var(--mute); margin-top: 1.5mm }}
+.btiles {{ display:grid; grid-template-columns: repeat(8, 1fr); text-align:center; margin: 4mm 0 0 }}
+.btiles div + div {{ border-left: 1px solid var(--line) }}
+.btiles b {{ display:block; font-size: 12pt }}
+.btiles small {{ font-size: 7pt; color: var(--mute) }}
+.bteam {{ display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 3mm }}
+.bm {{ display:flex; gap: 3mm; background: var(--panel); border: 1px solid var(--line); border-radius: 3mm; padding: 2.5mm 3mm }}
+.bm > div:first-child {{ text-align:center; flex: none }}
+.bm > div:last-child {{ min-width: 0 }}
+.bm img.mon {{ width: 56px; height: 56px; display:block; margin-bottom: 1mm }}
+.bm .pix {{ font-size: 5.5pt; color: var(--gold) }}
+.bm b {{ display:block; font-size: 9pt; line-height: 1.25 }}
+.bm small {{ display:block; font-size: 7pt; color: var(--mute); margin-bottom: 1mm }}
+.bm ul {{ list-style: none; font-size: 7.5pt; line-height: 1.4 }}
+
 .un {{ font-weight: 700 }}
 .medals {{ display:inline-flex; gap: 2px; margin-left: 1.5mm; vertical-align: -2px }}
 .medal {{ display:inline-block; vertical-align: middle }}
@@ -729,7 +783,7 @@ html_out += f'''<section class="page closing">
   <div class="tally">{"".join(f'<div><b>{v}</b><span>{l}</span></div>' for v, l in ((len(played), "Pibs"), (ndays, "days"), (len(caught), "species caught"), (len(champions), "Champions")))}</div>
   <div class="sig">— TOM, the EGG</div>
   <div class="p3"><span>See you in</span><b class="wordmark">PPPP<span class="v">v</span><span class="three">3</span></b></div>
-</section></body></html>'''
+</section>{best_page(8 + len(pages_cards))}</body></html>'''
 
 open("report.html", "w").write(html_out)
 print("ok", len(pages_cards), "card pages", len(also), "also")
