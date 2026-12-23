@@ -612,7 +612,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   (`lib/nightsky.ts`, a canvas in whole pixels: clear dawn, rain, New Year's Eve fireworks) under a glaring moon closer
   each day, everyone's lead Pokémon, the race for #1 and your season. Open at zero, the moon bursts,
   a "Dawn of A New Day" card, then the end (`GET /api/v1/scoreboard/final`: `EndOfService.keepStandings`, `{data}/eol/final.json` {rows, days,
-  reigns}, 204 before): sunrise, Ho-Oh, the top three on a podium with their teams. It opens once for
+  reigns}, 204 before): `SeasonEnd.svelte`, a screen of
+  the games in one pixel size: text boxes, the top three with their picked trainers (`GET /api/v1/players/{id}/sprite.png`) and
+  lead Pokémon, your season, everyone else walking past. It opens once for
   everyone (key value "end"), the first /play after the end, however late.
   `/play?countdown` opens it any time. Dev only: `GET /dev/countdown?days=&hours=&minutes=&seconds=` (time left; needs `npm run dev`).
 - Done: AAAA+ (spec docs/superpowers/specs/2026-12-21-aaaa-plus-design.md). For a player whose `pibs:player` has

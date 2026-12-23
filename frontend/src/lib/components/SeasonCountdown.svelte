@@ -4,7 +4,7 @@
      last three days fill the window, after Majora's Mask: a "Dawn of the First Day" title card with a bell, then Mt.
      Silver (lib/nightsky.ts: clear dawn, rain, New Year's Eve) under a moon that is closer each day, everyone's lead
      Pokémon, the race for #1 and your season in numbers. Still open when time runs out, the moon bursts, a "Dawn of A New Day" card,
-     and the end (GET /scoreboard/final), which also opens once for everyone who comes back later: sunrise, Ho-Oh, the top three on a podium with their teams, everyone else around it, your last team.
+     and the end (GET /scoreboard/final), which also opens once for everyone who comes back later: SeasonEnd.svelte.
      Dev builds: /play?countdown=<seconds left> (GET /dev/countdown) shows any moment. Reduced motion: one still sky. -->
 <script lang="ts">
 	import { fade } from 'svelte/transition';
@@ -13,22 +13,24 @@
 	import { loadPrefs } from '#lib/audio.ts';
 	import { board, watchBoard } from '#lib/board.svelte.ts';
 	import { buzz } from '#lib/buzz.svelte.ts';
-	import { config } from '#lib/config.svelte.ts';
 	import { dawnOf, seasonDay, timeLeft } from '#lib/countdown.ts';
 	import { daily, maybeShow } from '#lib/daily.svelte.ts';
 	import { EOL_AT, countdown, maybeShowCountdown, sawEnding } from '#lib/eol.svelte.ts';
-	import { nightSky, type Stage } from '#lib/nightsky.ts';
+	import { nightSky } from '#lib/nightsky.ts';
 	import { ms } from '#lib/motion.ts';
 	import { nameOf } from '#lib/pictures.svelte.ts';
-	import { bitCount, duration, ordinal, progressPct, score, type Profile, type ScoreRow } from '#lib/play.ts';
+	import { bitCount, duration, progressPct, score, type Profile, type ScoreRow } from '#lib/play.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { chime } from '#lib/teaser.ts';
 	import nugget from '#lib/assets/items/nugget.png';
 	import pokeBall from '#lib/assets/items/poke-ball.png';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import SeasonEnd, { endPictures } from '#lib/components/SeasonEnd.svelte';
 
 	/** GET /scoreboard/final: EndOfService.Final. */
 	type Final = { rows: ScoreRow[]; days: Record<string, number>; reigns: Record<string, number> };
+
+	const SHORT: Record<string, string> = { 'hours played': 'HOURS', 'days played': 'DAYS', 'species caught': 'CAUGHT', badges: 'BADGES', achievements: 'AWARDS', 'longest run at #1': 'TOP RUN' };
 
 	let dialog = $state<HTMLDialogElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -55,6 +57,10 @@
 	let dawn = $state<0 | 1 | 2 | 3>(0);
 	const big = $derived(dawn > 0);
 	const last = $derived(dawn === 3);
+	const after = (time: number) => new Promise((r) => setTimeout(r, time));
+	/** Settles once the end can be shown: its standings asked for, its pictures loaded. */
+	let isReady = () => {};
+	const ready = new Promise<void>((r) => (isReady = r));
 	/** The title card over the scene, for its first seconds. */
 	let card = $state(false);
 	const dayName = $derived(['', 'First', 'Second', 'Final'][dawn]);
@@ -103,15 +109,6 @@
 		some.forEach((r, i) => (i % 2 ? out.push(r) : out.unshift(r)));
 		return out;
 	});
-	// The end: second, first, third, as they stand on the podium; the others on either side.
-	const podium = $derived([1, 0, 2].filter((i) => rows[i]).map((i) => ({ r: rows[i], rank: i + 1 })));
-	const others = $derived(crowd.filter((r) => rows.indexOf(r) > 2));
-	const result = $derived.by(() => {
-		if (!row) return '';
-		const other = rows[mine ? mine - 1 : 1];
-		const by = other ? `, ${n(Math.abs(score(other) - score(row)))} ${mine ? 'behind' : 'ahead of'} ${nameOf(other.userId)}` : '';
-		return `${n(score(row))} points${by}.`;
-	});
 	const numbers = $derived(
 		row
 			? [
@@ -125,6 +122,9 @@
 				].filter(([v]) => v)
 			: []
 	);
+
+	/** The same for the end, as short as the games'. */
+	const stats = $derived(numbers.map(([v, l]): [string, string] => [SHORT[String(l)], typeof v === 'number' ? n(v) : String(v).replace(' ', '')]));
 
 	const loud = () => loadPrefs().on;
 	const fanfare = () => loud() && chime([[523.3, 0.12], [659.3, 0.12], [784, 0.12], [1046.5, 0.3], [784, 0.12], [1046.5, 0.12], [1318.5, 1]], 0.07);
@@ -141,8 +141,11 @@
 	});
 	$effect(() => {
 		if (!card) return;
-		const off = setTimeout(() => (card = false), 4200);
-		return () => clearTimeout(off);
+		let on = true;
+		// The end waits behind its card for the final standings and its pictures, 15 s at most.
+		const until = over ? Promise.race([Promise.all([after(4200), ready]), after(15_000)]) : after(4200);
+		until.then(() => on && (card = false));
+		return () => (on = false);
 	});
 	$effect(() => {
 		if (!countdown.open) return;
@@ -187,6 +190,7 @@
 				.then((f) => {
 					if (f) final = f;
 					else if (off >= 0) off = window.setTimeout(get, 5000);
+					Promise.allSettled(endPictures((f?.rows ?? board.rows).filter((r) => score(r) > 0)).map((src) => Object.assign(new Image(), { src }).decode())).then(isReady);
 				});
 		get();
 		return () => {
@@ -196,8 +200,8 @@
 	});
 	// The sky, 30 frames a second while one of the last three days' windows is open.
 	$effect(() => {
-		if (!dawn || !countdown.open || !canvas) return;
-		const day: Stage = over ? 4 : dawn;
+		if (!dawn || over || !countdown.open || !canvas) return;
+		const day = dawn;
 		const el = canvas;
 		const sky = nightSky(el);
 		let burst = false;
@@ -217,7 +221,7 @@
 				burst = true;
 				sky.shatter();
 			}
-			sky.draw(time, day < 3 ? 0 : day === 4 ? 2.5 : rest < 60_000 ? 2 : 0.8);
+			sky.draw(time, day < 3 ? 0 : rest < 60_000 ? 2 : 0.8);
 		};
 		if (!calm) {
 			if (day === 3) sky.launch();
@@ -264,82 +268,37 @@
 	</ol>
 {/snippet}
 
-{#snippet watching(list: ScoreRow[])}
-	<div class="crowd" aria-hidden="true">
-		{#each list as r, i (r.userId)}
-			<span class:mine={r.userId === me} class:far={Math.abs(i - (list.length - 1) / 2) > 4} style:--i={i}><img src={mon(lead(r)!)} alt="" /></span>
-		{/each}
-	</div>
-{/snippet}
-
 <dialog bind:this={dialog} class:last={big} tabindex="-1" aria-labelledby="count-h" onclose={closed}>
-	{#if big}
+	{#if over}
+		<SeasonEnd {rows} {me} {stats} wait={card} onclose={() => dialog?.close()} />
+	{:else if big}
 		<canvas bind:this={canvas} aria-hidden="true"></canvas>
 		<div class="night">
 			<header>
-				<h2 id="count-h">{over ? 'The season is over' : `Dawn of the ${dayName} Day`}</h2>
-				{#if over}
-					<p class="final">{mine === 0 ? 'You are the champion!' : mine > 0 ? `You finished ${ordinal(mine + 1)}` : `Thanks for playing ${config.brand.name}`}</p>
-					<p>{result} Your Game Boy stays on: keep playing as long as you like.</p>
-				{:else}
-					{@render time()}
-					<p>until the final snapshot, {last ? ends.split(' at ').pop() : `${ends},`} your time. What you earn before then counts.</p>
-				{/if}
+				<h2 id="count-h">Dawn of the {dayName} Day</h2>
+				{@render time()}
+				<p>until the final snapshot, {last ? ends.split(' at ').pop() : `${ends},`} your time. What you earn before then counts.</p>
 			</header>
-			{#if over}
-				<div class="hooh" aria-hidden="true"><img src={mon(250)} alt="" /></div>
-				<div class="stage" class:wait={card}>
-					{@render watching(others.slice(0, Math.ceil(others.length / 2)))}
-					<ol class="podium" aria-label="Final standings">
-						{#each podium as { r, rank } (r.userId)}
-							<li class="p{rank}" class:me={r.userId === me} value={rank}>
-								{#if lead(r)}<img class="star" src={mon(lead(r)!)} alt="" />{/if}
-								<div class="block">
-									<b class="place" aria-hidden="true">{rank}</b>
-									<span class="name"><Avatar user={r.userId} size={24} /><b>{r.userId === me ? 'You' : nameOf(r.userId)}</b></span>
-									<span class="pts">{n(score(r))}</span>
-									<span class="team" aria-hidden="true">
-										{#each r.party.filter((m) => !m.egg) as m, i (i)}<img src={mon(m.species)} alt="" />{/each}
-									</span>
-								</div>
-							</li>
-						{/each}
-					</ol>
-					{@render watching(others.slice(Math.ceil(others.length / 2)))}
-				</div>
-			{:else}
-				{@render watching(crowd)}
-			{/if}
-			<div class="panels" class:one={over}>
-				{#if race.length && !over}
+			<div class="crowd" aria-hidden="true">
+				{#each crowd as r, i (r.userId)}
+					<span class:mine={r.userId === me} class:far={Math.abs(i - (crowd.length - 1) / 2) > 4} style:--i={i}><img src={mon(lead(r)!)} alt="" /></span>
+				{/each}
+			</div>
+			<div class="panels">
+				{#if race.length}
 					<section><h3>The race for #1</h3>{@render standing(race)}</section>
 				{/if}
 				{#if numbers.length}
 					<section>
 						<h3>Your season</h3>
-						{#if over && row?.party.length}
-							<div class="mine-team">
-								{#each row.party as m, i (i)}<span><img src={mon(m.egg ? 253 : m.species)} alt="" /><small>{m.egg ? 'Egg' : `Lv ${m.level}`}</small></span>{/each}
-							</div>
-						{/if}
 						<dl>
 							{#each numbers as [v, l, src] (l)}<div><img src={String(src)} alt="" /><dt>{l}</dt><dd>{typeof v === 'number' ? n(v) : v}</dd></div>{/each}
 						</dl>
 					</section>
 				{/if}
 			</div>
-			<button type="button" class="ok" onclick={() => dialog?.close()}>{over ? 'Keep playing' : 'Play'}</button>
+			<button type="button" class="ok" onclick={() => dialog?.close()}>Play</button>
 		</div>
-		{#if card}
-			<!-- It goes by itself; a click only hurries it, and Escape closes the lot. -->
-			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-			<div class="card" aria-hidden="true" out:fade={{ duration: ms(900) }} onclick={() => (card = false)}>
-				<p>Dawn of</p>
-				<p class="which">{over ? 'A New Day' : `The ${dayName} Day`}</p>
-				{#if !over}<p>– {remain} –</p>{/if}
-			</div>
-		{/if}
-		{#if flash}<div class="flash" aria-hidden="true"></div>{/if}
 	{:else}
 		<header>
 			{#if lead(row)}<img src="/api/v1/game/icons/{lead(row)}.png" alt="" />{/if}
@@ -371,6 +330,16 @@
 			<button type="button" class="ok" onclick={() => dialog?.close()}>Play</button>
 		</div>
 	{/if}
+	{#if card}
+		<!-- It goes by itself; a click only hurries it, and Escape closes the lot. -->
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+		<div class="card" aria-hidden="true" out:fade={{ duration: ms(900) }} onclick={() => (card = false)}>
+			<p>Dawn of</p>
+			<p class="which">{over ? 'A New Day' : `The ${dayName} Day`}</p>
+			{#if !over}<p>– {remain} –</p>{/if}
+		</div>
+	{/if}
+	{#if flash}<div class="flash" aria-hidden="true"></div>{/if}
 </dialog>
 
 <style>
@@ -641,11 +610,6 @@
 		font-size: 15px;
 		line-height: 1.45;
 	}
-	.last .final {
-		font: 400 clamp(18px, 4.4vw, 40px) / 1.4 var(--pixel-font);
-		color: #f2c14e;
-		max-width: none;
-	}
 	.last .clock {
 		justify-content: center;
 		gap: clamp(4px, 1.2vw, 16px);
@@ -713,182 +677,11 @@
 			opacity: 0;
 		}
 	}
-	.stage {
-		position: relative;
-		display: flex;
-		align-items: flex-end;
-		justify-content: center;
-		margin-top: auto;
-		padding-top: 20px;
-		width: 100%;
-		overflow-x: clip;
-	}
-	.stage .crowd {
-		flex: 1;
-		min-width: 0;
-		padding: 0;
-		margin: 0;
-	}
-	.stage .crowd span {
-		width: auto;
-		flex: 0 1 72px;
-		min-width: 0;
-	}
-	.stage .crowd img {
-		width: clamp(44px, 5.4vw, 84px);
-		flex: none;
-	}
-	.podium {
-		display: flex;
-		align-items: flex-end;
-		margin: 0 clamp(4px, 1.5vw, 24px);
-	}
-	.podium li {
-		width: clamp(104px, 14vw, 190px);
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		justify-items: center;
-		animation: rise 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
-	}
-	.p3 {
-		--metal: #c9804a;
-		--dark: #7a4522;
-		--h: 118px;
-		animation-delay: 0.3s;
-	}
-	.p2 {
-		--metal: #c3cbdc;
-		--dark: #6d7690;
-		--h: 142px;
-		animation-delay: 0.9s;
-	}
-	.p1 {
-		--metal: #f5c542;
-		--dark: #a86a10;
-		--h: 174px;
-		animation-delay: 1.6s;
-	}
-	/* Behind the title card nothing starts yet. */
-	.podium li:is(.wait *) {
-		animation-play-state: paused;
-	}
-	@keyframes rise {
-		from {
-			transform: translateY(60%);
-			opacity: 0;
-		}
-	}
-	.star {
-		width: 112px;
-		height: 112px;
-		margin-bottom: -4px;
-		filter: drop-shadow(0 0 10px rgb(255 240 190 / 0.7));
-	}
-	.p1 .star {
-		width: 168px;
-		height: 168px;
-	}
-	.block {
-		box-sizing: border-box;
-		width: 100%;
-		min-height: var(--h);
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		align-content: start;
-		justify-items: center;
-		gap: 5px;
-		padding: 12px 6px 8px;
-		background: #1c1a3a;
-		border-top: 10px solid var(--metal);
-		box-shadow: inset 0 4px 0 var(--dark), inset 4px 0 0 rgb(255 255 255 / 0.07), inset -4px 0 0 rgb(0 0 0 / 0.3);
-	}
-	.me .block {
-		background: #3a2f4e;
-	}
-	.place {
-		font: 400 26px/1 var(--pixel-font);
-		color: var(--metal);
-	}
-	.p1 .place {
-		font-size: 38px;
-	}
-	.name {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		max-width: 100%;
-		font-size: 14px;
-	}
-	.name b {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.team {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-	}
-	.team img {
-		width: 26px;
-		height: 26px;
-	}
-	.mine-team {
-		display: flex;
-		justify-content: space-around;
-		margin-bottom: 10px;
-	}
-	.mine-team span {
-		display: grid;
-		justify-items: center;
-	}
-	.mine-team img {
-		width: clamp(44px, 6vw, 60px);
-		height: auto;
-		aspect-ratio: 1;
-	}
-	/* Ho-Oh crosses the sky now and then, a rainbow behind it. */
-	.hooh {
-		position: fixed;
-		top: 27vh;
-		z-index: -1; /* under the words and the podium, over the sky */
-		left: 100%;
-		display: flex;
-		align-items: center;
-		animation: fly 16s 6s linear infinite;
-	}
-	.hooh img {
-		position: relative;
-		z-index: 1;
-		width: 112px;
-		height: 112px;
-	}
-	.hooh::after {
-		content: '';
-		width: 45vw;
-		height: 28px;
-		margin-left: -50px;
-		background: linear-gradient(#ff5d5d 0 16.6%, #ff9f43 0 33.3%, #ffe066 0 50%, #7ddc84 0 66.6%, #6cc4f0 0 83.3%, #b07ce8 0);
-		mask: linear-gradient(90deg, #000, transparent);
-		opacity: 0.85;
-	}
-	@keyframes fly {
-		60%,
-		to {
-			transform: translate(calc(-100vw - 100%), -8vh);
-		}
-	}
 	.panels {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 		gap: 16px;
 		width: min(860px, 100%);
-	}
-	.panels.one {
-		grid-template-columns: 1fr;
-	}
-	.one dl {
-		grid-template-columns: repeat(6, auto);
 	}
 	.panels section {
 		padding: 14px 16px;
@@ -936,47 +729,6 @@
 		font-size: 16px;
 		padding: 14px;
 	}
-	/* A short window: a lower podium, so the button still fits. */
-	@media (max-height: 820px) and (min-width: 641px) {
-		.night {
-			padding: 16px 16px 14px;
-		}
-		.last header p {
-			margin-top: 8px;
-		}
-		.stage {
-			padding-top: 6px;
-		}
-		.star {
-			width: 72px;
-			height: 72px;
-		}
-		.p1 .star {
-			width: 100px;
-			height: 100px;
-		}
-		.block {
-			--h: 104px;
-			padding-top: 8px;
-			gap: 3px;
-		}
-		.p1 .block {
-			--h: 122px;
-		}
-		.mine-team {
-			margin-bottom: 4px;
-		}
-		.mine-team img {
-			width: 44px;
-		}
-		.panels section {
-			padding: 8px 16px;
-		}
-		.last .ok {
-			margin-top: 10px;
-			padding: 11px;
-		}
-	}
 	@media (max-width: 640px) {
 		header {
 			padding: 16px;
@@ -1002,33 +754,8 @@
 		.crowd {
 			padding-top: 150px;
 		}
-		dl,
-		.one dl {
+		dl {
 			grid-template-columns: repeat(2, 1fr);
-		}
-		.stage {
-			flex-wrap: wrap;
-			padding-top: 60px;
-		}
-		.podium {
-			order: -1;
-			width: 100%;
-			justify-content: center;
-			margin: 0 0 14px;
-		}
-		.star {
-			width: 84px;
-			height: 84px;
-		}
-		.p1 .star {
-			width: 112px;
-			height: 112px;
-		}
-		.stage .crowd {
-			flex: 1 1 40%;
-		}
-		.stage .crowd img {
-			width: 40px;
 		}
 		.last .ok {
 			position: sticky;
@@ -1051,8 +778,6 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.crowd span,
-		.podium li,
-		.hooh,
 		.card p {
 			animation: none;
 		}

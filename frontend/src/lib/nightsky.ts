@@ -1,12 +1,12 @@
 // Mt. Silver on the season's last three days (SeasonCountdown.svelte), after Majora's Mask: a small canvas scaled up in
 // whole pixels, like the games. Day 1 a clear dawn, day 2 rain, day 3 New Year's Eve with fireworks, and over them a
-// glaring moon that is closer every day. 4 is the new day after them: sunrise behind the peak. draw() paints one frame.
+// glaring moon that is closer every day. draw() paints one frame.
 
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string };
 type Rocket = { x: number; y: number; vy: number; top: number; color: string };
 
 const COLORS = ['#f2c14e', '#ff5d5d', '#7ccbe0', '#b07ce8', '#7ddc84', '#ffffff', '#ff9ad5'];
-export type Stage = 1 | 2 | 3 | 4;
+type Stage = 1 | 2 | 3;
 /** Per day: the sky's bands from the top down, the mountain (lit, shade, snow lit, snow in shade), the two ridges. */
 const LOOK: Record<Stage, { sky: string[]; rock: [string, string, string, string]; ridges: [string, string] }> = {
 	1: {
@@ -23,15 +23,10 @@ const LOOK: Record<Stage, { sky: string[]; rock: [string, string, string, string
 		sky: ['#060818', '#090c22', '#0e112e', '#161640', '#221b50', '#35215c', '#512a63', '#743663'],
 		rock: ['#39406e', '#22274c', '#e8edff', '#9aa5d6'],
 		ridges: ['#181b3a', '#0c0e20']
-	},
-	4: {
-		sky: ['#141a4a', '#28286a', '#4a3a86', '#7d4f93', '#b8628c', '#e8827a', '#ffb066', '#ffd98a'],
-		rock: ['#7a5a86', '#43386c', '#fff6e0', '#d9b4c4'],
-		ridges: ['#33284f', '#17142e']
 	}
 };
 /** The moon's size, as a share of the window: closer every day. */
-const MOON: Record<Stage, number> = { 1: 0.085, 2: 0.13, 3: 0.19, 4: 0 };
+const MOON: Record<Stage, number> = { 1: 0.085, 2: 0.13, 3: 0.19 };
 
 /** One pixel of the moon's face at (u, v), each -1 to 1 from its centre; null outside it. */
 function moonPixel(u: number, v: number): string | null {
@@ -68,8 +63,6 @@ export function nightSky(canvas: HTMLCanvasElement) {
 	let w = 0, h = 0;
 	let back: HTMLCanvasElement, land: HTMLCanvasElement; // what doesn't move: the sky and moon; the mountain and ridges
 	let moonAt = { x: 0, y: 0, r: 0 };
-	let peak = { x: 0, y: 0 };
-	let risen = 0; // when the sun began to rise
 	let stars: { x: number; y: number; phase: number }[] = [];
 	let sparks: Spark[] = [];
 	let rockets: Rocket[] = [];
@@ -100,25 +93,22 @@ export function nightSky(canvas: HTMLCanvasElement) {
 			s.fillStyle = c;
 			s.fillRect(0, Math.floor((horizon * i) / look.sky.length), w, h);
 		});
-		if (MOON[day]) {
-			const r = Math.round(MOON[day] * Math.min(h, w * 1.15)), cx = Math.round(w * (cssW < 700 ? 0.8 : 0.87));
-			// Under the clock, above the crowd.
-			const cy = Math.round(h * (cssW < 700 ? 0.39 : 0.46));
-			for (let y = -r; y <= r; y++)
-				for (let x = -r; x <= r; x++) {
-					const c = moonPixel(x / r, y / r);
-					if (c) {
-						s.fillStyle = c;
-						s.fillRect(cx + x, cy + y, 1, 1);
-					}
+		const r = Math.round(MOON[day] * Math.min(h, w * 1.15)), cx = Math.round(w * (cssW < 700 ? 0.8 : 0.87));
+		// Under the clock, above the crowd.
+		const cy = Math.round(h * (cssW < 700 ? 0.39 : 0.46));
+		for (let y = -r; y <= r; y++)
+			for (let x = -r; x <= r; x++) {
+				const c = moonPixel(x / r, y / r);
+				if (c) {
+					s.fillStyle = c;
+					s.fillRect(cx + x, cy + y, 1, 1);
 				}
-			moonAt = { x: cx, y: cy, r };
-			// Not over its face.
-			stars = stars.filter((p) => Math.hypot(p.x - cx, p.y - cy) > r + 1);
-		}
+			}
+		moonAt = { x: cx, y: cy, r };
+		// Not over its face.
+		stars = stars.filter((p) => Math.hypot(p.x - cx, p.y - cy) > r + 1);
 		// Mt. Silver: a peak in the middle, lit from the left, snow with a ragged edge.
 		const peakX = Math.round(w / 2), peakY = Math.round(h * 0.36), foot = Math.round(h * 0.8);
-		peak = { x: peakX, y: peakY };
 		s = land.getContext('2d')!;
 		const slope = Math.max(0.75, Math.min(1.5, w / 200));
 		for (let y = peakY; y < foot; y++) {
@@ -158,31 +148,6 @@ export function nightSky(canvas: HTMLCanvasElement) {
 		}
 	}
 
-	/** The new day's sun, coming up behind the peak, its rays turning. */
-	function sun(t: number) {
-		risen ||= t || -1; // -1: a still picture, up already
-		const up = risen < 0 ? 1 : Math.min(1, (t - risen) / 9000);
-		const r = Math.round(Math.min(h, w) * 0.13), y = peak.y + r * (1.4 - 1 * (1 - (1 - up) ** 3));
-		const rays = 14, far = w + h;
-		ctx.fillStyle = `rgb(255 226 150 / ${0.2 * up})`;
-		for (let i = 0; i < rays; i++) {
-			const a = (i / rays) * Math.PI * 2 + t / 14_000, half = Math.PI / rays / 2;
-			ctx.beginPath();
-			ctx.moveTo(peak.x, y);
-			ctx.lineTo(peak.x + Math.cos(a - half) * far, y + Math.sin(a - half) * far);
-			ctx.lineTo(peak.x + Math.cos(a + half) * far, y + Math.sin(a + half) * far);
-			ctx.fill();
-		}
-		for (const [k, c] of [[1.35, 'rgb(255 220 140 / 0.35)'], [1.15, '#ffdc8c'], [1, '#fff6d2']] as const) {
-			ctx.fillStyle = c;
-			const R = Math.round(r * k);
-			for (let dy = -R; dy <= R; dy++) {
-				const half = Math.round(Math.sqrt(R * R - dy * dy));
-				ctx.fillRect(peak.x - half, Math.round(y) + dy, half * 2, 1);
-			}
-		}
-	}
-
 	function burst(r: Rocket) {
 		const n = 34, size = 0.55 + Math.random() * 0.5, second = pick(COLORS);
 		for (let i = 0; i < n; i++) {
@@ -211,7 +176,6 @@ export function nightSky(canvas: HTMLCanvasElement) {
 			ctx.fillStyle = b > 0.85 ? '#ffffff' : b > 0.4 ? '#aab2e8' : '#5a6098';
 			ctx.fillRect(s.x, s.y, 1, 1);
 		}
-		if (stage === 4) sun(t);
 		ctx.drawImage(land, 0, 0);
 		if (stage === 2) rain(t);
 		if (Math.random() < rate / 30) launch();
