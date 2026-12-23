@@ -6,7 +6,7 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
-		version: '2.3.9',
+		version: '2.3.8',
 		date: '2026-12-23',
 		items: [
 			'The first time you open the game each day, a countdown shows how long the season has left, who is just ahead of you and behind you, and which achievements you are closest to. The last three days look different.',
