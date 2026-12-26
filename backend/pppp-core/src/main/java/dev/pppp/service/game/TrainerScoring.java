@@ -16,6 +16,9 @@ final class TrainerScoring {
 
     /** Lowest score of each title, best first (design, "Titles, grades and worked examples"). */
     private static final int[] FLOOR = {920, 800, 600, 450, 300, 200, 100, 0};
+    /** Minimum Trainer Score for S+ ("Pokémon Master"). */
+    static final int S_PLUS = FLOOR[0];
+    private static final int MAX_SCORE = 1000, AAAA_PLUS_PLUS_BONUS = 100;
     private static final String[] TITLE = {"Pokémon Master", "Mt. Silver Legend", "Champion", "Elite Four",
             "Gym Leader", "Ace Trainer", "Bug Catcher", "Youngster"};
     private static final String[] GRADE = {"S+", "S", "A", "B", "C", "D", "E", "F"};
@@ -73,6 +76,20 @@ final class TrainerScoring {
         int total = story + pokedex + collection + team + keyItems + side + rarities;
         int t = title(total);
         return new TrainerScore(total, TITLE[t], GRADE[t], story, pokedex, collection, team, keyItems, side, rarities);
+    }
+
+    /**
+     * Beating AAAA++ grants enough bonus Trainer Score (at least +100, and enough to reach S+ / 920, capped at 1000)
+     * in the story bucket so TrainerScoring.best keeps the player at S+ ("Pokémon Master") permanently.
+     */
+    static TrainerScore withAaaaPlusPlus(TrainerScore s) {
+        TrainerScore base = s == null ? TrainerScore.ZERO : s;
+        int target = Math.min(MAX_SCORE, Math.max(S_PLUS, base.score() + AAAA_PLUS_PLUS_BONUS));
+        if (target <= base.score()) return base;
+        int story = base.story() + (target - base.score());
+        int t = title(target);
+        return new TrainerScore(target, TITLE[t], GRADE[t], story, base.pokedex(), base.collection(),
+                base.team(), base.keyItems(), base.side(), base.rarities());
     }
 
     /** Index into the title table for a score. */

@@ -157,6 +157,7 @@ public class ProgressTracker {
             if ("beaten-plus-plus".equals(outcome)) { // AAAA++: Lv 121 glitched summit boss; first win pays out Shiny Porygon2
                 int n = repo.savePlusPlusWin(userId, System.currentTimeMillis(), team);
                 unlockNow(userId, "aaaa-plus-plus");
+                if (n == 1) awardAaaaPlusPlusScore(userId);
                 Map<String, Object> win = new HashMap<>(Map.of("user", userId, "number", n));
                 if (n == 1) {
                     gifts.add(userId, AaaaPlusPlus.GIFT, 1);
@@ -407,6 +408,9 @@ public class ProgressTracker {
         List<ScoreEvent> battles = battles(userId, logBefore == null ? TrainerLog.EMPTY : logBefore, log, at);
         Map<String, Long> had = unlocked.computeIfAbsent(userId, repo::achievements);
         TrainerScore was = trainers.computeIfAbsent(userId, repo::trainer), score = TrainerScoring.best(was, TrainerScoring.score(save));
+        if (had.containsKey("aaaa-plus-plus") && score.score() < TrainerScoring.S_PLUS) {
+            score = TrainerScoring.withAaaaPlusPlus(score);
+        }
         Map<String, Long> fresh = new LinkedHashMap<>();
         Achievements.Moment moment = new Achievements.Moment(before, save, log, srams.get(userId));
         Map<String, Integer> progress = Achievements.progress(moment);
@@ -432,6 +436,20 @@ public class ProgressTracker {
                 "id", id, "name", name(id), "points", Achievements.points(id), "at", at))));
         feed.forEach(e -> events.publishEvent(new LiveEvent("PROGRESS", e)));
         return true;
+    }
+
+    /** Awards the AAAA++ Trainer Score bonus (enough to reach S+ / Pokémon Master) immediately on first win. */
+    private void awardAaaaPlusPlusScore(String userId) {
+        TrainerScore was = trainers.computeIfAbsent(userId, repo::trainer);
+        TrainerScore boosted = TrainerScoring.withAaaaPlusPlus(was);
+        if (boosted.equals(was)) return;
+        Map<String, Long> all = unlocked.computeIfAbsent(userId, repo::achievements);
+        long at = System.currentTimeMillis();
+        List<ScoreEvent> feed = boosted.title().equals(was.title()) ? List.of()
+                : List.of(new ScoreEvent(userId, "TITLE", boosted.title() + " (" + boosted.grade() + ")", 0, at));
+        repo.rate(userId, boosted, Map.of(), rank(boosted, all), feed);
+        trainers.put(userId, boosted);
+        feed.forEach(e -> events.publishEvent(new LiveEvent("PROGRESS", e)));
     }
 
     /**

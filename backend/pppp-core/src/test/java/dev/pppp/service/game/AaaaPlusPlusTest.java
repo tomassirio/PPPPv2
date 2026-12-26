@@ -102,6 +102,21 @@ class AaaaPlusPlusTest {
         assertThat(unchanged).isGreaterThan(clean.length / 2);
     }
 
+    @Test
+    void beatingAaaaPlusPlusGrantsEnoughTrainerScoreForSPlus() {
+        var low = new dev.pppp.model.TrainerScore(680, "Champion", "A", 200, 150, 90, 120, 60, 40, 20);
+        var boostedLow = TrainerScoring.withAaaaPlusPlus(low);
+        assertThat(boostedLow.score()).isGreaterThanOrEqualTo(920);
+        assertThat(boostedLow.grade()).isEqualTo("S+");
+        assertThat(boostedLow.title()).isEqualTo("Pokémon Master");
+        assertThat(TrainerScoring.best(boostedLow, low).grade()).isEqualTo("S+");
+
+        var high = new dev.pppp.model.TrainerScore(860, "Mt. Silver Legend", "S", 200, 220, 130, 140, 80, 50, 40);
+        var boostedHigh = TrainerScoring.withAaaaPlusPlus(high);
+        assertThat(boostedHigh.score()).isEqualTo(960);
+        assertThat(boostedHigh.grade()).isEqualTo("S+");
+    }
+
     static Stream<Path> roms() throws Exception {
         if (!Files.isDirectory(DATA.resolve("roms"))) return Stream.of();
         try (var files = Files.list(DATA.resolve("roms"))) {
