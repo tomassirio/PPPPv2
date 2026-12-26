@@ -77,6 +77,24 @@ public class PlayerRepository {
         redis.opsForHash().putIfAbsent(key(userId), "aaaaPlusSeen", String.valueOf(System.currentTimeMillis()));
     }
 
+    /** Whether the player has stood in AAAA++'s room (field aaaaPlusPlusSeen): the Hall of Fame shows him only then. */
+    public boolean sawAaaaPlusPlus(String userId) {
+        return redis.opsForHash().hasKey(key(userId), "aaaaPlusPlusSeen");
+    }
+
+    public void markAaaaPlusPlusSeen(String userId) {
+        redis.opsForHash().putIfAbsent(key(userId), "aaaaPlusPlusSeen", String.valueOf(System.currentTimeMillis()));
+    }
+
+    /** Whether the player has unlocked AAAA++ (11 AAAA+ wins). */
+    public boolean aaaaPlusPlusUnlocked(String userId) {
+        return redis.opsForHash().hasKey(key(userId), "aaaaPlusPlus");
+    }
+
+    public void markAaaaPlusPlusUnlocked(String userId) {
+        redis.opsForHash().putIfAbsent(key(userId), "aaaaPlusPlus", String.valueOf(System.currentTimeMillis()));
+    }
+
     public boolean konamiGift(String userId) {
         return redis.opsForHash().hasKey(key(userId), "konamiGift");
     }

@@ -3,8 +3,8 @@
      Hall of Fame: the Indigo Plateau's hall in gold light, every Pib who entered the game's Hall of Fame (from their
      battery save) in the order they got there, their latest team up front and every other entry under a fold.
      Mt. Silver: the summit in the snow, every team that beat its trainer (kept as he fell), newest first. He is "Red"
-     to anyone who has not beaten him: the server sends the name the viewer may see (rival); the tab only ever says
-     Mt. Silver. AAAA+: Mt. Silver's AAAA+ (PPPPv2's last patch) on a blood-red summit, his picture inverted as he fights
+     to anyone who has not beaten him: the server sends the name the viewer may see (rival), and the tab then has that name
+     too (AAAA, AAAA+, AAAA++). AAAA+: Mt. Silver's AAAA+ (PPPPv2's last patch) on a blood-red summit, his picture inverted as he fights
      (/hall-of-fame/aaaa-plus.png), every win newest first with what it paid out, and each Pib's count of the 11
      rewards. Counted apart from Mt. Silver. Hidden (tab, wins, picture) until the viewer has seen him: the server's plus. Sprites framed by their Power Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED)
      or progress fetches it again. -->
@@ -20,26 +20,27 @@
 	type Mon = { species: number; name: string; nickname: string | null; level: number; shiny: boolean };
 	type Entry = {
 		user: string;
-		kind: 'ELITE_FOUR' | 'RED' | 'AAAA_PLUS';
+		kind: 'ELITE_FOUR' | 'RED' | 'AAAA_PLUS' | 'AAAA_PLUS_PLUS';
 		number: number;
 		at: number;
 		team: Mon[];
 		reward?: string | null;
 		rewardDex?: number | null;
 	};
-	type Tab = 'fame' | 'silver' | 'plus';
+	type Tab = 'fame' | 'silver' | 'plus' | 'plus2';
 	const REWARDS = 11;
 
 	let rival = $state('Red');
 	let seen = $state(false); // the viewer has met AAAA+: only then his tab
+	let seenPP = $state(false); // the viewer has unlocked/seen AAAA++: only then his tab
 	let entries = $state<Entry[] | null>(null);
 	let tab = $state<Tab>('fame');
 	let tiers = $state<(string | null)[]>([]);
-	let pics = $state({ lance: true, red: true, 'aaaa-plus': true });
+	let pics = $state({ lance: true, red: true, 'aaaa-plus': true, 'aaaa-plus-plus': true });
 
 	const load = () =>
-		api<{ rival: string; entries: Entry[]; plus: boolean }>('GET', '/hall-of-fame').then(
-			(h) => ((rival = h.rival), (entries = h.entries), (seen = h.plus)),
+		api<{ rival: string; entries: Entry[]; plus: boolean; plusPlus?: boolean }>('GET', '/hall-of-fame').then(
+			(h) => ((rival = h.rival), (entries = h.entries), (seen = h.plus), (seenPP = !!h.plusPlus)),
 			() => (entries ??= [])
 		);
 	$effect(() => {
@@ -50,15 +51,18 @@
 			clearTimeout(t);
 			t = setTimeout(load, 1500);
 		};
-		const offs = [on('ACHIEVEMENT_UNLOCKED', soon), on('PROGRESS', soon), on('AAAA_PLUS_WIN', soon)];
+		const offs = [on('ACHIEVEMENT_UNLOCKED', soon), on('PROGRESS', soon), on('AAAA_PLUS_WIN', soon), on('AAAA_PLUS_PLUS_WIN', soon)];
 		return () => {
 			clearTimeout(t);
 			offs.forEach((off) => off());
 		};
 	});
 
+	// Who waits there, by name only for a viewer who knows it: then the three read AAAA, AAAA+, AAAA++.
+	const silver = $derived(rival === 'Red' ? 'Mt. Silver' : rival);
 	const summit = $derived((entries ?? []).filter((e) => e.kind === 'RED'));
 	const plus = $derived((entries ?? []).filter((e) => e.kind === 'AAAA_PLUS'));
+	const plus2 = $derived((entries ?? []).filter((e) => e.kind === 'AAAA_PLUS_PLUS'));
 	// Each Pib's wins over AAAA+ (their most is their number: wins count up from 1).
 	const plusWins = $derived.by(() => {
 		const by = new Map<string, number>();
@@ -96,7 +100,7 @@
 	</ul>
 {/snippet}
 
-{#snippet scene(who: 'lance' | 'red' | 'aaaa-plus', heading: string, lines: string[])}
+{#snippet scene(who: 'lance' | 'red' | 'aaaa-plus' | 'aaaa-plus-plus', heading: string, lines: string[])}
 	<header class="stage">
 		<div class="specks" aria-hidden="true">
 			{#each SPECKS as f, i (i)}
@@ -104,7 +108,7 @@
 			{/each}
 		</div>
 		{#if pics[who]}
-			<img class="trainer" src="/api/v1/hall-of-fame/{who}.png" alt="" onerror={() => (pics[who] = false)} />
+			<img class="trainer" class:strip={who === 'aaaa-plus-plus'} src="/api/v1/hall-of-fame/{who}.png{who === 'aaaa-plus-plus' ? '?strip' : ''}" alt="" onerror={() => (pics[who] = false)} />
 		{/if}
 		<div class="said">
 			<h1 class="pixel">{heading}</h1>
@@ -119,11 +123,16 @@
 			Hall of Fame <span class="n">{inducted.length}</span>
 		</button>
 		<button type="button" role="tab" id="tab-silver" aria-controls="panel-silver" aria-selected={tab === 'silver'} class="silver" onclick={() => (tab = 'silver')}>
-			Mt. Silver <span class="n">{summit.length}</span>
+			{silver} <span class="n">{summit.length}</span>
 		</button>
 		{#if seen}
 			<button type="button" role="tab" id="tab-plus" aria-controls="panel-plus" aria-selected={tab === 'plus'} class="plus" onclick={() => (tab = 'plus')}>
 				AAAA+ <span class="n">{plus.length}</span>
+			</button>
+		{/if}
+		{#if seenPP}
+			<button type="button" role="tab" id="tab-plus2" aria-controls="panel-plus2" aria-selected={tab === 'plus2'} class="plus2" onclick={() => (tab = 'plus2')}>
+				AAAA++ <span class="n">{plus2.length}</span>
 			</button>
 		{/if}
 	</div>
@@ -207,9 +216,40 @@
 				</ol>
 			{/if}
 		</div>
+	{:else if tab === 'plus2' && seenPP}
+		<div id="panel-plus2" role="tabpanel" aria-labelledby="tab-plus2" class="panel silver plus2">
+			{@render scene('aaaa-plus-plus', 'AAAA++', ['0x79 PKMN♂?♀... SUMMIT ERR++', plus2.length === 0 ? 'Nobody has survived Lv 121.' : `He has been broken ${times(plus2.length)}.`])}
+			{#if !plus2.length}
+				<p class="empty">No {config.brand.player} has defeated AAAA++ yet. Claim all 11 AAAA+ rewards and climb back up.</p>
+			{:else}
+				<ol>
+					{#each plus2 as e (`${e.user}|${e.number}`)}
+						<li class="row" class:me={e.user === session.me?.id}>
+							<div class="who">
+								<Avatar user={e.user} size={40} />
+								<div class="col">
+									<b><Name user={e.user} link /></b>
+									<span class="title pixel">Beat AAAA++{e.number > 1 ? ` x${e.number}` : ''}</span>
+									<span class="xs dim">{when(e.at)} · Lv 121 · walks glitched</span>
+								</div>
+							</div>
+							<div class="teams">
+								{#if e.reward && e.rewardDex}
+									<span class="reward" title="First win reward">
+										<img src="/api/v1/game/icons/{e.rewardDex}.png" alt="" loading="lazy" />
+										<span>Won <b>Shiny {e.reward} ✦</b></span>
+									</span>
+								{/if}
+								{@render team(e.team, true)}
+							</div>
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</div>
 	{:else}
 		<div id="panel-silver" role="tabpanel" aria-labelledby="tab-silver" class="panel silver">
-			{@render scene('red', 'Mt. Silver', ['…', summit.length === 0 ? `${rival} has never lost.` : `${rival} has lost ${times(summit.length)}.`])}
+			{@render scene('red', silver, ['…', summit.length === 0 ? `${rival} has never lost.` : `${rival} has lost ${times(summit.length)}.`])}
 			{#if !summit.length}
 				<p class="empty">No {config.brand.player} has reached the summit and won. Yet.</p>
 			{:else}
@@ -284,6 +324,62 @@
 	.tabs .plus[aria-selected='true'] {
 		color: #ff2a4a;
 		border-color: #ff2a4a;
+	}
+	.tabs .plus2[aria-selected='true'] {
+		color: #10f0e0;
+		border-color: #ff2050;
+		text-shadow: 1px 0 #ff2050, -1px 0 #10f0e0;
+	}
+	/* AAAA++: glitched MissingNo. summit, the same in both themes. */
+	.panel.silver.plus2,
+	:global(:root[data-theme='light']) .panel.silver.plus2 {
+		--bg: #0c0a14;
+		--fg: #eef8ff;
+		--dim: #8ea6b8;
+		--line: #28203d;
+		--me: #1d1433;
+		--tile: #08060e;
+		--head: #10f0e0;
+		--title: #ff2050;
+		--speck: #10f0e0;
+		--sky: repeating-linear-gradient(0deg, rgb(16 240 224 / 0.05) 0 2px, transparent 2px 6px),
+			radial-gradient(ellipse at 70% 0%, #3b0d2c, transparent 60%), linear-gradient(180deg, #06040b, #0c0a14);
+		--floor: linear-gradient(160deg, transparent 50%, #2a1038 50.5%, #12081e 80%);
+	}
+	/* 60 pictures side by side (backend AaaaPlusPlus.glitched), 50 ms each; still, on a glitched one, with reduced motion. */
+	.trainer.strip {
+		object-fit: cover;
+		object-position: calc(100% * 2 / 59) 0;
+		animation: strip 3s steps(60, jump-none) infinite;
+	}
+	@keyframes strip {
+		from {
+			object-position: 0 0;
+		}
+		to {
+			object-position: 100% 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.trainer.strip {
+			animation: none;
+		}
+	}
+	@media (prefers-color-scheme: light) {
+		:global(:root:not([data-theme='dark'])) .panel.silver.plus2 {
+			--bg: #0c0a14;
+			--fg: #eef8ff;
+			--dim: #8ea6b8;
+			--line: #28203d;
+			--me: #1d1433;
+			--tile: #08060e;
+			--head: #10f0e0;
+			--title: #ff2050;
+			--speck: #10f0e0;
+			--sky: repeating-linear-gradient(0deg, rgb(16 240 224 / 0.05) 0 2px, transparent 2px 6px),
+				radial-gradient(ellipse at 70% 0%, #3b0d2c, transparent 60%), linear-gradient(180deg, #06040b, #0c0a14);
+			--floor: linear-gradient(160deg, transparent 50%, #2a1038 50.5%, #12081e 80%);
+		}
 	}
 	/* AAAA+: Mt. Silver in blood red, the same in both themes. */
 	.panel.silver.plus,

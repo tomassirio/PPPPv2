@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { session } from '#lib/session.svelte.ts';
 	import { maybeShow } from '#lib/daily.svelte.ts';
-	import { maybeShowCountdown, stirs } from '#lib/eol.svelte.ts';
+	import { maybeShowCountdown, maybeShowGlitch, stirs } from '#lib/eol.svelte.ts';
 	import { page } from '$app/state';
 
 	let dialog = $state<HTMLDialogElement>();
@@ -21,7 +21,7 @@
 
 	function closed() {
 		stirs.open = false;
-		if (me && !maybeShowCountdown(me)) maybeShow(me); // today's countdown, then the daily reward, held back while this was open
+		if (me && !maybeShowGlitch(me) && !maybeShowCountdown(me)) maybeShow(me); // AAAA++'s notice, today's countdown, then the daily reward
 	}
 </script>
 

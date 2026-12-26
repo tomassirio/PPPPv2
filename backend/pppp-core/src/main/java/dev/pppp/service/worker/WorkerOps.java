@@ -203,6 +203,13 @@ public class WorkerOps {
                 if (!consoles.aaaaPlus(user)) return "no console running";
                 return dig.toRed(user);
             }
+            case "dev.aaaaPlusPlus" -> { // AAAA++ on, Red back on the summit, the player on the tile below him
+                if (!consoles.aaaaPlusPlus(user)) return "no console running";
+                return dig.toRed(user);
+            }
+            case "dev.weaken" -> {
+                return dig.weaken(user);
+            }
             case "dev.call" -> {
                 return calls.redo(user, (String) a.get("call"));
             }

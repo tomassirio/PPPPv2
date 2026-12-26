@@ -341,7 +341,7 @@ ICON = {
     "new-bark-beginnings": 155, "zephyr-badge": "kb/j0", "hive-badge": "kb/j1", "plain-badge": "kb/j2", "fog-badge": "kb/j3",
     "mineral-badge": "kb/j4", "storm-badge": "kb/j5", "glacier-badge": "kb/j6", "rising-badge": "kb/j7", "rocket-bust": 110,
     "champion-of-johto": "foe/Lance", "back-to-kanto": "kb/k7", "the-silent-summit": "cls/red", "aaaa-plus": "cls/red",
-    "aaaa-plus-all": "cls/red", "mystery-egg": 175, "odd-tree": 185, "wake-up": 143, "power-restored": 101,
+    "aaaa-plus-all": "cls/red", "aaaa-plus-plus": "cls/red", "mystery-egg": 175, "odd-tree": 185, "wake-up": 143, "power-restored": 101,
     "ten-time-champion": "cls/champion", "field-researcher": 16, "dex-holder": 137, "rookie": 19, "eevee-family": 133,
     "baby-boom": 172, "tyrogue-trio": 237, "grand-collector": 151, "gotta-catch-em-all": 251, "tin-tower-guardian": 250,
     "whirl-islands-guardian": 249, "thunder-chaser": 243, "fire-chaser": 244, "north-wind": 245, "three-beasts": 244,

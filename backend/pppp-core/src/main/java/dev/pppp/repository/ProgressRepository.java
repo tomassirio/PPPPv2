@@ -214,6 +214,12 @@ public class ProgressRepository {
         return plusWins(userId).size();
     }
 
+    /** Stores a win over AAAA++; returns how many the player has now (this one included). */
+    public int savePlusPlusWin(String userId, long at, List<HallOfFameEntry.Mon> team) {
+        saveWin(userId, "plusplus:", at, team);
+        return plusPlusWins(userId).size();
+    }
+
     private void saveWin(String userId, String kind, long at, List<HallOfFameEntry.Mon> team) {
         try {
             redis.opsForHash().put(HALL_OF_FAME + userId, kind + at, json.writeValueAsString(team));
@@ -239,6 +245,11 @@ public class ProgressRepository {
     /** The player's wins over AAAA+: epoch ms -> team, oldest first. */
     public SortedMap<Long, List<HallOfFameEntry.Mon>> plusWins(String userId) {
         return wins(userId, "plus:");
+    }
+
+    /** The player's wins over AAAA++: epoch ms -> team, oldest first. */
+    public SortedMap<Long, List<HallOfFameEntry.Mon>> plusPlusWins(String userId) {
+        return wins(userId, "plusplus:");
     }
 
     private SortedMap<Long, List<HallOfFameEntry.Mon>> wins(String userId, String kind) {

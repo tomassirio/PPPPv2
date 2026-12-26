@@ -8,6 +8,7 @@ import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.game.AaaaPlus;
+import dev.pppp.service.game.AaaaPlusPlus;
 import dev.pppp.service.game.EndOfService;
 import dev.pppp.service.game.ProgressTracker;
 import java.time.Duration;
@@ -49,7 +50,7 @@ class ScoreboardController {
      * rival: "Red", or the real name for a viewer holding the-silent-summit. plus: the viewer has seen AAAA+ (stood in
      * his room, or beat him); until then his wins are left out and his tab hidden: no spoilers.
      */
-    record HallOfFame(String rival, List<HallOfFameEntry> entries, boolean plus) {}
+    record HallOfFame(String rival, List<HallOfFameEntry> entries, boolean plus, boolean plusPlus) {}
 
     ScoreboardController(ProgressTracker tracker, dev.pppp.repository.RankRepository ranks,
                          dev.pppp.service.game.WeeklyReport weekly, dev.pppp.service.FeedReactions reactions,
@@ -80,27 +81,37 @@ class ScoreboardController {
     @GetMapping("/hall-of-fame")
     HallOfFame hallOfFame(Authentication auth) {
         String me = CurrentUser.id(auth);
-        boolean beat = tracker.has(me, "the-silent-summit"), plus = sawAaaaPlus(me);
+        boolean plusPlus = sawAaaaPlusPlus(me), plus = sawAaaaPlus(me), beat = plus || tracker.has(me, "the-silent-summit");
         List<HallOfFameEntry> entries = tracker.hallOfFame().stream()
-                .filter(e -> plus || !HallOfFameEntry.AAAA_PLUS.equals(e.kind())).toList();
-        return new HallOfFame(beat ? aaaa : "Red", entries, plus);
+                .filter(e -> (plus || !HallOfFameEntry.AAAA_PLUS.equals(e.kind()))
+                        && (plusPlus || !HallOfFameEntry.AAAA_PLUS_PLUS.equals(e.kind()))).toList();
+        return new HallOfFame(beat ? aaaa : "Red", entries, plus, plusPlus);
     }
 
     private boolean sawAaaaPlus(String userId) {
-        return players.sawAaaaPlus(userId) || tracker.has(userId, "aaaa-plus");
+        // each comes after the one before: who knows AAAA++ knows AAAA+ (and who knows him knows AAAA)
+        return players.sawAaaaPlus(userId) || tracker.has(userId, "aaaa-plus") || sawAaaaPlusPlus(userId);
+    }
+
+    private boolean sawAaaaPlusPlus(String userId) {
+        return players.sawAaaaPlusPlus(userId) || players.aaaaPlusPlusUnlocked(userId)
+                || tracker.has(userId, "aaaa-plus-all") || tracker.has(userId, "aaaa-plus-plus");
     }
 
     /** The Hall of Fame tabs' trainers: Lance (CHAMPION, $10) and Red ($3F), as PlayerPic names their classes. */
     private static final Map<String, Integer> HALL_PICS = Map.of("lance", 0x10, "red", 0x3F);
 
-    /** Lance's, Red's or AAAA+'s trainer picture from the viewer's own cartridge, for the Hall of Fame's two tabs. */
+    /** Lance's, Red's, AAAA+'s or AAAA++'s trainer picture from the viewer's own cartridge. */
     @GetMapping("/hall-of-fame/{who}.png")
     ResponseEntity<byte[]> hallPic(@PathVariable String who, Authentication auth) {
         boolean plus = "aaaa-plus".equals(who); // AAAA+: Red with his colours inverted, as he fights
+        boolean plusPlus = "aaaa-plus-plus".equals(who); // AAAA++: a strip of him collapsing (AaaaPlusPlus.glitched)
         if (plus && !sawAaaaPlus(CurrentUser.id(auth))) return ResponseEntity.notFound().build();
-        Integer trainerClass = HALL_PICS.get(plus ? "red" : who);
+        if (plusPlus && !sawAaaaPlusPlus(CurrentUser.id(auth))) return ResponseEntity.notFound().build();
+        Integer trainerClass = HALL_PICS.get(plus || plusPlus ? "red" : who);
         byte[] png = trainerClass == null ? null : tracker.trainerPic(CurrentUser.id(auth), trainerClass);
         if (plus && png != null) png = AaaaPlus.inverted(png);
+        if (plusPlus && png != null) png = AaaaPlusPlus.glitched(png);
         if (png == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate()).body(png);

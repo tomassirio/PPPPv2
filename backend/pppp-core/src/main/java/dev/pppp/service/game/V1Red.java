@@ -25,6 +25,8 @@ public final class V1Red {
 
     /** PLUS_RECORD with pppp.rom.aaaa.name + "+" in place of "AAAA" (AaaaPlus: the font's Ö drawn as +). */
     private final byte[] plusRecord;
+    /** PLUS_PLUS_RECORD with pppp.rom.aaaa.name + "++" in place of "AAAA" (AaaaPlusPlus). */
+    private final byte[] plusPlusRecord;
     /** Where patch wrote the record (ROM offset), 0 before. */
     private int slot;
 
@@ -34,15 +36,17 @@ public final class V1Red {
 
     /** name: his trainer name (letters, digits and spaces, at most 7; RomText). */
     public V1Red(String name) {
-        this.record = named(name, RECORD, false);
-        this.plusRecord = named(name, PLUS_RECORD, true);
+        this.record = named(name, RECORD, 0);
+        this.plusRecord = named(name, PLUS_RECORD, 1);
+        this.plusPlusRecord = named(name, PLUS_PLUS_RECORD, 2);
     }
 
-    private static byte[] named(String name, byte[] record, boolean plus) {
+    private static byte[] named(String name, byte[] record, int pluses) {
         byte[] n = PokecenterDig.text(RomText.word(name, 7, "AAAA"));
-        if (plus) { // the name and AaaaPlus.PLUS_CHAR, before the terminator
-            n = Arrays.copyOf(n, n.length + 1);
-            n[n.length - 1] = (byte) AaaaPlus.PLUS_CHAR;
+        if (pluses > 0) { // the name and AaaaPlus.PLUS_CHAR repeated, before the terminator
+            int was = n.length;
+            n = Arrays.copyOf(n, was + pluses);
+            for (int i = 0; i < pluses; i++) n[was + i] = (byte) AaaaPlus.PLUS_CHAR;
         }
         byte[] r = new byte[n.length + record.length - 5];
         System.arraycopy(n, 1, r, 0, n.length - 1); // without TX_START
@@ -79,6 +83,20 @@ public final class V1Red {
             100, 145, 87, 65, 86, 156,   // Zapdos: Thunder, Drill Peck, Thunder Wave, Rest
             100, 97, 95, 138, 94, 7,     // Hypno: Hypnosis, Dream Eater, Psychic, Fire Punch
             100, 76, 89, 157, 153, 174,  // Golem: Earthquake, Rock Slide, Explosion, Curse
+            0xFF);
+
+    /**
+     * AAAA++ (AaaaPlusPlus): unlocked after 11 AAAA+ wins. The same six at Lv 121 (0x79) with TRAINERTYPE_ITEM_MOVES (3),
+     * held items (Leftovers 0x92, MiracleBerry 0x6D, Charcoal 0x8A, Quick Claw 0x49) and anti-setup competitive moves.
+     */
+    static final byte[] PLUS_PLUS_RECORD = bytes(
+            0x80, 0x80, 0x80, 0x80, 0x50, 3,
+            121, 144, 0x92, 58, 156, 214, 18,    // Articuno @ Leftovers: Ice Beam, Rest, Sleep Talk, Whirlwind
+            121, 149, 0x6D, 86, 89, 58, 114,     // Dragonite @ MiracleBerry: Thunder Wave, Earthquake, Ice Beam, Haze
+            121, 6, 0x8A, 126, 89, 157, 187,     // Charizard @ Charcoal: Fire Blast, Earthquake, Rock Slide, Belly Drum
+            121, 145, 0x92, 85, 65, 156, 214,    // Zapdos @ Leftovers: Thunderbolt, Drill Peck, Rest, Sleep Talk
+            121, 97, 0x92, 94, 86, 115, 156,     // Hypno @ Leftovers: Psychic, Thunder Wave, Reflect, Rest
+            121, 76, 0x49, 89, 157, 174, 153,    // Golem @ Quick Claw: Earthquake, Rock Slide, Curse, Explosion
             0xFF);
 
     /** The Hall of Fame's nicknames in the shared Gen 1/2 charmap, "@"-padded to MON_NAME_LENGTH (11), its order. */
@@ -132,6 +150,17 @@ public final class V1Red {
         byte[] out = rom.clone();
         System.arraycopy(plusRecord, 0, out, slot, plusRecord.length);
         return AaaaPlus.patch(out);
+    }
+
+    /**
+     * AAAA++ on a ROM this one patched: the AAAA++ team over AAAA's record, then AaaaPlusPlus.patch (perfect DVs that count as shiny,
+     * glitched palette, glitched words, staying). The same array when patch did not change the ROM it came from.
+     */
+    public byte[] plusPlus(byte[] rom) {
+        if (slot == 0) return rom;
+        byte[] out = rom.clone();
+        System.arraycopy(plusPlusRecord, 0, out, slot, plusPlusRecord.length);
+        return AaaaPlusPlus.patch(out);
     }
 
     /** Frame hook: AAAA's nicknames while Red's battle runs. No-op unless {@link #patch} changed the ROM. */

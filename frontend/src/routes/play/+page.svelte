@@ -17,6 +17,7 @@
 	import AaaaPlusWin from '#lib/components/AaaaPlusWin.svelte';
 	import EndOfService from '#lib/components/EndOfService.svelte';
 	import StirsNotice from '#lib/components/StirsNotice.svelte';
+	import GlitchNotice from '#lib/components/GlitchNotice.svelte';
 	import SeasonCountdown from '#lib/components/SeasonCountdown.svelte';
 	import Printout from '#lib/components/Printout.svelte';
 	import MoveLearning from '#lib/components/MoveLearning.svelte';
@@ -563,6 +564,7 @@
 	{#if feature('notes')}<NoteComposer />{/if}
 	<EndOfService />
 	<StirsNotice />
+	<GlitchNotice />
 	<SeasonCountdown />
 	{#if feature('daily-rewards')}<DailyRewards />{/if}
 	{#if feature('aaaa')}<AaaaPlusWin />{/if}

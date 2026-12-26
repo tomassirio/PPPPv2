@@ -284,6 +284,33 @@ public class PokecenterDig {
         return why == null ? "ok" : why;
     }
 
+    /** Dev only: in a trainer battle, the foe on the field down to 1 HP (of 1, so nobody heals it) and the rest fainted. */
+    public String weaken(String userId) {
+        Game game = game(userId);
+        if (game == null) return "not Gold, Silver or Crystal";
+        BattleFoe.Layout foe = game.at == CRYSTAL ? BattleFoe.CRYSTAL : BattleFoe.GOLD_SILVER;
+        int team = game.at == CRYSTAL ? 0xD288 : 0xDD5D; // wOTPartyMon1 (pokecrystal11.sym, pokegold.sym)
+        return consoles.withBus(userId, bus -> {
+            if (bus.wramBank() != 1) return "busy, try again";
+            if (u8(bus, foe.battleMode()) != 2 || u8(bus, foe.linkMode()) != 0) return "not in a trainer battle";
+            int hp = foe.enemy() + BattleFoe.HP;
+            boolean out = false; // the struct still holds the last battle's foe while his first one comes out
+            for (int i = 0; i < 6; i++) {
+                out |= u8(bus, team + i * 0x30) == u8(bus, foe.enemy()) && u8(bus, team + i * 0x30 + 0x1F) == u8(bus, foe.enemy() + BattleFoe.LEVEL);
+            }
+            if (!out || u8(bus, hp) == 0 && u8(bus, hp + 1) == 0) return "wait until his Pokémon is out";
+            for (int i = 0; i < 2; i++) { // HP, max HP
+                bus.setByte(hp + i * 2, 0);
+                bus.setByte(hp + i * 2 + 1, 1);
+            }
+            for (int i = 0; i < 6; i++) { // party_struct's HP
+                bus.setByte(team + i * 0x30 + 0x22, 0);
+                bus.setByte(team + i * 0x30 + 0x23, 0);
+            }
+            return "ok: hit it once";
+        });
+    }
+
     /** Dev only: gives party slot (0-5) Pokérus, "infected", "cured" or "none"; the player saves to keep it. */
     public String pokerus(String userId, int slot, String state) {
         Game game = game(userId);

@@ -249,6 +249,8 @@ public final class Achievements {
                 "a win over AAAA+, told by the battle hook", m -> false);
         when("aaaa-plus-all", "Legends", "Nothing Left to Take", "Beat AAAA+ " + AaaaPlus.REWARDS.size()
                 + " times and claim every reward", 50, "the " + AaaaPlus.REWARDS.size() + "th win over AAAA+", m -> false);
+        when("aaaa-plus-plus", "Legends", "0x79", "Beat AAAA++ on Mt. Silver", 50,
+                "a win over AAAA++, told by the battle hook", m -> false);
 
         // Added in the achievement review (2026-11). Story.
         add("mystery-egg", "Story", "Mystery Egg", "Receive the egg from Elm's aide", 2,

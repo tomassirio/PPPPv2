@@ -12,7 +12,7 @@ const key = (user: string) => `pppp.eol:${user}`;
 
 /** Opens the notice unless this browser showed it to this player already. */
 export function maybeShowEol(user: string) {
-	if (countdown.open) return; // asked for by its address
+	if (countdown.open || glitch.open) return; // asked for by its address
 	try {
 		if (localStorage.getItem(key(user))) return;
 		localStorage.setItem(key(user), '1');
@@ -28,7 +28,7 @@ export const stirs = $state({ open: false });
 
 /** Opens it unless this browser showed it to this player already; false when it did not open. */
 export function maybeShowStirs(user: string): boolean {
-	if (countdown.open) return false;
+	if (countdown.open || glitch.open) return false;
 	const k = `pppp.stirs.v2:${user}`; // v2: the final notice (eyes, no catchphrase) again for everyone who saw the first
 	try {
 		if (localStorage.getItem(k)) return false;
@@ -37,6 +37,23 @@ export function maybeShowStirs(user: string): boolean {
 		// no storage: show it anyway
 	}
 	stirs.open = true;
+	return true;
+}
+
+// AAAA++'s notice (GlitchNotice.svelte): once per browser per player, right after StirsNotice, before the countdown.
+export const glitch = $state({ open: false });
+
+/** Opens it unless this browser showed it to this player already; false when it did not open. */
+export function maybeShowGlitch(user: string): boolean {
+	if (countdown.open || eol.open || stirs.open) return false;
+	const k = `pppp.glitch.v1:${user}`;
+	try {
+		if (localStorage.getItem(k)) return false;
+		localStorage.setItem(k, '1');
+	} catch {
+		// no storage: show it anyway
+	}
+	glitch.open = true;
 	return true;
 }
 
@@ -56,7 +73,7 @@ export const sawEnding = (user: string) => {
 
 /** Opens it unless this browser showed it to this player today (or, once the season is over, the ending); false when it did not open. */
 export function maybeShowCountdown(user: string): boolean {
-	if (eol.open || stirs.open || countdown.open) return false;
+	if (eol.open || stirs.open || glitch.open || countdown.open) return false;
 	const k = `pppp.countdown:${user}`;
 	const today = Date.now() >= EOL_AT ? 'end' : localDay(Date.now());
 	try {
