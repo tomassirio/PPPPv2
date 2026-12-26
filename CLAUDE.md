@@ -585,8 +585,8 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   tabs, each a scene with its trainer's picture from the viewer's ROM (`GET /api/v1/hall-of-fame/{lance|red}.png`,
   classes $10 / $3F) and a palette per theme (custom properties, light under data-theme or Auto): Hall of Fame (the
   hall in gold with a red carpet and rising sparkles; one row per Pib in induction order, latest team up front, every
-  entry under a fold) and Mt. Silver (the summit with falling snow; every win, newest first; the tab is always
-  "Mt. Silver", the name inside is `rival`).
+  entry under a fold) and Mt. Silver (the summit with falling snow; every win, newest first; the tab is
+  "Mt. Silver" until the viewer knows `rival`'s name, then that name, beside AAAA+ and AAAA++; seeing one implies those before it).
   Elite Four teams come from each champion's battery save (`PokemonGen2.hallOfFame`: sHallOfFame, Crystal $1:B2C0,
   Gold/Silver $1:B21A, 30 entries of 98 bytes, newest first, keyed by the entry's win number), dated by Redis hash
   `pibs:halloffame:{userId}` "e4:{n}" (seen happen on the HALL_OF_FAME map; #1 falls back to champion-of-johto's unlock).
@@ -645,6 +645,16 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   /hall-of-fame/aaaa-plus.png (404) only for a viewer who has seen him (`pibs:player` field `aaaaPlusSeen`, set the first
   frame their console is in his room with AAAA+ on, `AaaaPlus.hook`'s seen; or holding `aaaa-plus`), response field
   `plus`. Achievement `aaaa-plus` is named "The Pibgrimage" (the feed shows unlock names to everyone).
+- Done: AAAA++ (`AaaaPlusPlus`), after the 11th AAAA+ win (`pibs:player` field `aaaaPlusPlus`, or 11 `plus:` wins):
+  `V1Red.PLUS_PLUS_RECORD` (Lv 121, held items, perfect DVs, shiny all the same: `shinyPerfect` rewrites CheckShininess for them), at boot or live. `AaaaPlusPlus.hook` glitches his overworld
+  tiles and the enemy picture (vTiles2, $9000, only while wTilemap shows it; tile by tile, as the game loads it in
+  parts): `glitchFrontpic`'s 1.5 s cycle of corrupt blocks + tears with one magenta/cyan flash (BG palette 1, hardware
+  only), small tears, a clean moment (the Hall of Fame's picture: a strip of the same, stepped by CSS); `creditsGlitch` breaks up the credits' walking Pokémon the same way ($9000, 4x4) and twitches the text through wLYOverrides (they scroll per line: rSCX/hSCX do nothing).
+  The titles lose their vowels as the name does (`Credits.glitchTitles`). Outcome "beaten-plus-plus": `plusplus:{ms}` in `pibs:halloffame:{userId}`, achievement `aaaa-plus-plus`, Trainer Score
+  to S+, first win a shiny Porygon2 and the trainer colour Glitched (`PlayerSprites.GLITCH`, picked for them; the picker
+  offers it to nobody else): `Ghosts.glitchSprite` on their ghost and, over the frame (`Ghosts.self`, from OAM), on their own screen; event `AAAA_PLUS_PLUS_WIN`. `GlitchNotice` on /play
+  (`/play?glitch`). Dev only: `GET /dev/aaaa-pp?user=`, then in the battle `GET /dev/weaken?user=`
+  (any trainer battle one hit from won). `AaaaPlusPlusTest` fights the real battle on data/'s games.
 - Next: achievements UI, admin actions on player consoles, a party box for Gold/Silver/Crystal, a real trade between two Pokémon
   ROMs, the byte-level serial endpoint if linked pairs are too slow on the Pi.
 - Deploy: `.github/workflows/deploy.yml`. Every push to main is a release: the next version (latest `v*` tag, patch

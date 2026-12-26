@@ -56,6 +56,26 @@ public final class Credits {
         return out;
     }
 
+    /**
+     * AAAA++'s credits: in every title (GAME SCENARIO: the strings after the names) a vowel not starting a word becomes
+     * "?", as in AaaaPlusPlus.CREDITS_NAME. rom: patched by {@link #patch}, whose name is at offset name; changed in place.
+     */
+    static void glitchTitles(byte[] rom, int name) {
+        int a = address(name), bank = name / 0x4000 * 0x4000;
+        Boolean crystal = PokemonGen2.crystal(rom);
+        int table = find(rom, bytes(a, a >> 8, a, a >> 8, a, a >> 8), 0);
+        if (crystal == null || table < 0) return;
+        // the strings follow the table: it ends where the first of them begins
+        for (int i = table + (crystal ? CRYSTAL_NAMES : GOLD_NAMES) * 2, end = name; i < end; i += 2) {
+            int title = bank + (rom[i] & 0xFF | (rom[i + 1] & 0x3F) << 8);
+            end = Math.min(end, title);
+            for (int c = title + 1; rom[c] != 0x50; c++) {
+                boolean inWord = (rom[c - 1] & 0xFF) >= 0x80;
+                if (inWord && "AEIOU".indexOf('A' + (rom[c] & 0xFF) - 0x80) >= 0) rom[c] = (byte) 0xE6;
+            }
+        }
+    }
+
     /** person as the credits line: capitals, spaces and Á, at most 17, centred in 20 columns, '@'-ended; null if empty. */
     static String line(String person) {
         String who = person == null ? "" : person.toUpperCase(Locale.ROOT).replaceAll("[^A-Z Á]", "").strip();

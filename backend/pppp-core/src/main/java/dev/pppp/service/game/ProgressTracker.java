@@ -128,7 +128,6 @@ public class ProgressTracker {
         this.repo = repo;
         this.events = events;
         consoles.plusPlusEligible(userId -> players.aaaaPlusPlusUnlocked(userId) || repo.plusWins(userId).size() >= AaaaPlus.REWARDS.size());
-        consoles.glitchedGhosts(userId -> has(userId, "aaaa-plus-plus"));
         // Red's win is told by the battle hook as the battle ends: the save's flag flips only seconds before the credits
         // (which swap the WRAM bank out), so a once-a-second reading rarely saw it in his room.
         consoles.onBattle((userId, outcome) -> {
@@ -156,10 +155,11 @@ public class ProgressTracker {
             }
             if ("beaten-plus-plus".equals(outcome)) { // AAAA++: Lv 121 glitched summit boss; first win pays out Shiny Porygon2
                 int n = repo.savePlusPlusWin(userId, System.currentTimeMillis(), team);
+                if (n == 1) awardAaaaPlusPlusScore(userId); // before the unlock, whose events make open pages reload
                 unlockNow(userId, "aaaa-plus-plus");
-                if (n == 1) awardAaaaPlusPlusScore(userId);
                 Map<String, Object> win = new HashMap<>(Map.of("user", userId, "number", n));
                 if (n == 1) {
+                    consoles.glitch(userId);
                     gifts.add(userId, AaaaPlusPlus.GIFT, 1);
                     win.put("reward", AaaaPlusPlus.REWARD);
                     win.put("dex", AaaaPlusPlus.REWARD_DEX);
@@ -439,7 +439,7 @@ public class ProgressTracker {
     }
 
     /** Awards the AAAA++ Trainer Score bonus (enough to reach S+ / Pokémon Master) immediately on first win. */
-    private void awardAaaaPlusPlusScore(String userId) {
+    private synchronized void awardAaaaPlusPlusScore(String userId) {
         TrainerScore was = trainers.computeIfAbsent(userId, repo::trainer);
         TrainerScore boosted = TrainerScoring.withAaaaPlusPlus(was);
         if (boosted.equals(was)) return;

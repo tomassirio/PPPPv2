@@ -8,6 +8,7 @@ import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.ScoreRow;
 import dev.pppp.security.CurrentUser;
 import dev.pppp.service.game.AaaaPlus;
+import dev.pppp.service.game.AaaaPlusPlus;
 import dev.pppp.service.game.EndOfService;
 import dev.pppp.service.game.ProgressTracker;
 import java.time.Duration;
@@ -80,7 +81,7 @@ class ScoreboardController {
     @GetMapping("/hall-of-fame")
     HallOfFame hallOfFame(Authentication auth) {
         String me = CurrentUser.id(auth);
-        boolean beat = tracker.has(me, "the-silent-summit"), plus = sawAaaaPlus(me), plusPlus = sawAaaaPlusPlus(me);
+        boolean plusPlus = sawAaaaPlusPlus(me), plus = sawAaaaPlus(me), beat = plus || tracker.has(me, "the-silent-summit");
         List<HallOfFameEntry> entries = tracker.hallOfFame().stream()
                 .filter(e -> (plus || !HallOfFameEntry.AAAA_PLUS.equals(e.kind()))
                         && (plusPlus || !HallOfFameEntry.AAAA_PLUS_PLUS.equals(e.kind()))).toList();
@@ -88,7 +89,8 @@ class ScoreboardController {
     }
 
     private boolean sawAaaaPlus(String userId) {
-        return players.sawAaaaPlus(userId) || tracker.has(userId, "aaaa-plus");
+        // each comes after the one before: who knows AAAA++ knows AAAA+ (and who knows him knows AAAA)
+        return players.sawAaaaPlus(userId) || tracker.has(userId, "aaaa-plus") || sawAaaaPlusPlus(userId);
     }
 
     private boolean sawAaaaPlusPlus(String userId) {
@@ -103,13 +105,13 @@ class ScoreboardController {
     @GetMapping("/hall-of-fame/{who}.png")
     ResponseEntity<byte[]> hallPic(@PathVariable String who, Authentication auth) {
         boolean plus = "aaaa-plus".equals(who); // AAAA+: Red with his colours inverted, as he fights
-        boolean plusPlus = "aaaa-plus-plus".equals(who); // AAAA++: glitched Red
+        boolean plusPlus = "aaaa-plus-plus".equals(who); // AAAA++: a strip of him collapsing (AaaaPlusPlus.glitched)
         if (plus && !sawAaaaPlus(CurrentUser.id(auth))) return ResponseEntity.notFound().build();
         if (plusPlus && !sawAaaaPlusPlus(CurrentUser.id(auth))) return ResponseEntity.notFound().build();
         Integer trainerClass = HALL_PICS.get(plus || plusPlus ? "red" : who);
         byte[] png = trainerClass == null ? null : tracker.trainerPic(CurrentUser.id(auth), trainerClass);
         if (plus && png != null) png = AaaaPlus.inverted(png);
-        if (plusPlus && png != null) png = dev.pppp.service.game.AaaaPlusPlus.glitched(png);
+        if (plusPlus && png != null) png = AaaaPlusPlus.glitched(png);
         if (png == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate()).body(png);

@@ -207,6 +207,9 @@ public class WorkerOps {
                 if (!consoles.aaaaPlusPlus(user)) return "no console running";
                 return dig.toRed(user);
             }
+            case "dev.weaken" -> {
+                return dig.weaken(user);
+            }
             case "dev.call" -> {
                 return calls.redo(user, (String) a.get("call"));
             }

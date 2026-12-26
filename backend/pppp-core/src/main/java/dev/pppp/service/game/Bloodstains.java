@@ -147,7 +147,7 @@ public class Bloodstains {
                 mon = consoles.readBytes(id, at.enemySpecies, at.enemyLevel - at.enemySpecies + 1);
         if (trainer == null || mon == null) return null;
         int species = mon[0] & 0xFF, level = mon[mon.length - 1] & 0xFF, trainerClass = trainer[0] & 0xFF;
-        if (species < 1 || species > 251 || level < 1 || level > 100) return null;
+        if (species < 1 || species > 251 || level < 1 || level > 121) return null; // 121: AAAA++'s
         String pokemon = game.speciesName(species) + " Lv " + level;
         if (trainerClass == 0) return "a wild " + pokemon;
         byte[] cls = consoles.readBytes(id, at.otClassName, CLASS_NAME);

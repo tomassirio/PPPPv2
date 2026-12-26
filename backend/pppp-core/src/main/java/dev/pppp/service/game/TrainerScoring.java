@@ -73,7 +73,8 @@ final class TrainerScoring {
                 collection = Math.max(was.collection(), now.collection()), team = Math.max(was.team(), now.team()),
                 keyItems = Math.max(was.keyItems(), now.keyItems()), side = Math.max(was.side(), now.side()),
                 rarities = Math.max(was.rarities(), now.rarities());
-        int total = story + pokedex + collection + team + keyItems + side + rarities;
+        // capped: the AAAA++ bonus sits in story, on top of what the other parts can still grow by
+        int total = Math.min(MAX_SCORE, story + pokedex + collection + team + keyItems + side + rarities);
         int t = title(total);
         return new TrainerScore(total, TITLE[t], GRADE[t], story, pokedex, collection, team, keyItems, side, rarities);
     }

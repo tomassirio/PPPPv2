@@ -82,7 +82,7 @@ public class PlayerConsoles {
     /** Per running console without AAAA++ yet: turns it on in the running cartridge (AaaaPlusPlus; 11th AAAA+ win, dev). */
     private final Map<String, Runnable> aaaaPlusPlusOn = new ConcurrentHashMap<>();
     /** Whether a player has unlocked AAAA++ (11 AAAA+ wins); wired by ProgressTracker. */
-    private volatile java.util.function.Predicate<String> plusPlusEligible = user -> false;
+    private volatile Predicate<String> plusPlusEligible = user -> false;
     private final List<BiConsumer<String, MoveLearning.Moment>> learnListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, BattleFoe.Reading>> foeListeners = new CopyOnWriteArrayList<>();
     /** When each player last did something (a button, or the browser's activity ping): userId -> epoch ms. */
@@ -529,12 +529,18 @@ public class PlayerConsoles {
         return true;
     }
 
-    public void plusPlusEligible(java.util.function.Predicate<String> eligible) {
+    public void plusPlusEligible(Predicate<String> eligible) {
         this.plusPlusEligible = eligible;
     }
 
-    public void glitchedGhosts(java.util.function.Predicate<String> glitched) {
-        ghosts.glitched(glitched);
+    /** The first win over AAAA++: they walk in PlayerSprites.GLITCH from now on, until they pick another colour. */
+    public void glitch(String userId) {
+        saveColor(userId, PlayerSprites.GLITCH);
+    }
+
+    private void saveColor(String userId, String color) {
+        players.saveSpriteColor(userId, color);
+        ghosts.glitched(userId, PlayerSprites.GLITCH.equals(color));
     }
 
     public void onBattle(BiConsumer<String, String> listener) {
@@ -680,12 +686,12 @@ public class PlayerConsoles {
         if (spriteChoices(userId).stream().noneMatch(c -> c.key().equals(key))) {
             throw new IllegalArgumentException("No trainer " + key + " in your game");
         }
-        if (color != null && PlayerSprites.palette(color) == null) throw new IllegalArgumentException("No colour " + color);
+        if (color != null && !PlayerSprites.GLITCH.equals(color) && PlayerSprites.palette(color) == null) throw new IllegalArgumentException("No colour " + color);
         // Only the colour: two bytes of the running console's ROM and the player's palette in RAM, in place (no
         // rebuild, so nothing on the page reloads; a link cable stays in).
         Console running = consoles.get(userId);
         if (key.equals(sprite(userId)) && running != null) {
-            players.saveSpriteColor(userId, color);
+            saveColor(userId, color);
             byte[] rom = rom(running.cartridgeId());
             running.host().patchRom(PlayerSprites.colorBytes(rom, key, color));
             for (int i = 0; i < 30 && !Boolean.TRUE.equals(withBus(userId, bus -> PlayerSprites.repaint(bus, rom, key, color))); i++) {
@@ -695,7 +701,7 @@ public class PlayerConsoles {
         }
         if (linkedWith(userId) != null) throw new IllegalStateException("Unplug the link cable first");
         players.saveSprite(userId, key);
-        players.saveSpriteColor(userId, color);
+        saveColor(userId, color);
         Console c = consoles.remove(userId);
         aaaaPlusOn.remove(userId);
         aaaaPlusPlusOn.remove(userId);
@@ -970,7 +976,6 @@ public class PlayerConsoles {
                 host.patchRom(upgrade.get());
                 plus.set(true);
                 aaaaPlusOn.remove(userId);
-        aaaaPlusPlusOn.remove(userId);
             };
             Runnable turnOnPP = () -> {
                 if (plusPlus.get()) return;
@@ -980,7 +985,6 @@ public class PlayerConsoles {
                 plus.set(true);
                 plusPlus.set(true);
                 aaaaPlusOn.remove(userId);
-        aaaaPlusPlusOn.remove(userId);
                 aaaaPlusPlusOn.remove(userId);
             };
             if (!plus.get()) aaaaPlusOn.put(userId, turnOn);
@@ -1021,6 +1025,8 @@ public class PlayerConsoles {
                 log.warn("Could not make {} the Sailor", userId, e);
             }
         })));
+        ghosts.glitched(userId, PlayerSprites.GLITCH.equals(players.spriteColor(userId)));
+        host.afterFrame(ghosts.self(userId));
         host.onFrame(pixels -> {
             ghosts.frame(userId, game, host, pixels); // before the listeners: they send this array to the browser
             frameListeners.forEach(l -> l.accept(userId, pixels));

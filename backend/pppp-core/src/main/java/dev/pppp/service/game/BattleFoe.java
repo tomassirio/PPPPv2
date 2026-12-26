@@ -78,7 +78,8 @@ public class BattleFoe {
         c.put("hp", u16(m, HP));
         c.put("maxHp", u16(m, MAX_HP));
         c.put("status", PokemonGen2.status(u8(m, STATUS), u16(m, HP)));
-        c.put("shiny", PokemonGen2.shiny(atkDef, spdSpc));
+        // a trainer's perfect one: AAAA++'s, shiny all the same (AaaaPlusPlus.shinyPerfect)
+        c.put("shiny", PokemonGen2.shiny(atkDef, spdSpc) || !r.wild() && atkDef == 0xFF && spdSpc == 0xFF);
         List<Integer> stats = new ArrayList<>(List.of(u16(m, MAX_HP)));
         for (int i = 0; i < 5; i++) stats.add(u16(m, STATS + 2 * i));
         c.put("stats", stats);

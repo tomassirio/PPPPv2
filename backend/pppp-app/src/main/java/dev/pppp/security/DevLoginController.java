@@ -78,6 +78,12 @@ class DevLoginController {
         return why == null ? "ok: walk up and press A (AAAA++)" : why;
     }
 
+    /** Any trainer battle one hit from won: the foe on the field at 1 HP, the rest of the team fainted. */
+    @GetMapping("/dev/weaken")
+    String weaken(@RequestParam String user) {
+        return (String) consoles.call(user.toLowerCase(Locale.ROOT), "dev.weaken", null);
+    }
+
     /** Drops a running console's party to 1 HP: walk into tall grass, lose, black out, and a bloodstain is left. */
     @GetMapping("/dev/faint")
     String faint(@RequestParam String user) {

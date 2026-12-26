@@ -11,7 +11,8 @@
 	type State = { current: string; color: string | null; choices: Choice[]; colors: string[] };
 	/** The overworld palettes' main colour (Ghosts.PALETTE_MAIN), for the swatches. */
 	const SWATCH: Record<string, string> = { RED: '#e04848', BLUE: '#4878e8', GREEN: '#38a048', BROWN: '#a06830', PINK: '#f070b0', SILVER: '#9098a0' };
-	const colorName = (c: string) => c[0] + c.slice(1).toLowerCase();
+	/** The last one only for who beat AAAA++ (the server sends it to nobody else). */
+	const colorName = (c: string) => c === 'GLITCH' ? 'Glitched' : c[0] + c.slice(1).toLowerCase();
 
 	let { compact = false }: { compact?: boolean } = $props();
 
@@ -73,7 +74,7 @@
 			<span class="muted">Colour</span>
 			<button type="button" role="radio" class="own" aria-checked={!p.color} disabled={!!busy} onclick={() => pickColor(null)} title="Their own colours">Own</button>
 			{#each p.colors as col (col)}
-				<button type="button" role="radio" class="swatch" aria-checked={p.color === col} aria-label={colorName(col)} title={colorName(col)} disabled={!!busy}
+				<button type="button" role="radio" class="swatch" class:glitch={col === 'GLITCH'} aria-checked={p.color === col} aria-label={colorName(col)} title={colorName(col)} disabled={!!busy}
 					style:--sw={SWATCH[col] ?? '#888'} onclick={() => pickColor(col)}></button>
 			{/each}
 		</div>
@@ -174,6 +175,10 @@
 		border: 2px solid color-mix(in srgb, var(--sw) 60%, #000);
 		border-radius: 50%;
 		background: var(--sw);
+	}
+	.colors .swatch.glitch {
+		border-color: #181818;
+		background: repeating-linear-gradient(0deg, #ff20a0 0 4px, #00e1e1 4px 7px, #181818 7px 9px);
 	}
 	.colors button[aria-checked='true'] {
 		outline: 3px solid var(--accent-text);

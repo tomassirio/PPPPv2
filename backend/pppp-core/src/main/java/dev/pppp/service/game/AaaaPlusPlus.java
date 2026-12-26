@@ -5,15 +5,19 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 
 /**
  * AAAA++: unlocked once a player has beaten AAAA+ all 11 times (claimed every AAAA+ reward). Mt. Silver's Red returns
- * as AAAA++ with all six Pokémon at Lv 121 (0x79), maxed DVs (15/15/15/15), held items and anti-setup movesets
+ * as AAAA++ with all six Pokémon at Lv 121 (0x79), perfect DVs (15/15/15/15) and still shiny (shinyPerfect), held items and anti-setup movesets
  * (V1Red.PLUS_PLUS_RECORD), glitched MissingNo.-inspired overworld/battle/Pokémon sprites (still recognizable as Red
  * and his team), glitched dialogue, and glitched credits after a win. The first win pays out a Shiny Porygon2 knowing
  * Tri Attack, unlocks the "aaaa-plus-plus" achievement, and glitches the winner's live ghost sprite for other players.
@@ -56,11 +60,15 @@ public final class AaaaPlusPlus {
             {{31, 31, 31}, {29, 8, 27}, {15, 24, 12}, {7, 7, 7}}};
     private static final int[] CREDITS_PALS = {4 * 3 * 4 * 2, 4 * 4 * 2};
 
-    /** Enemy frontpic in VRAM bank 0 (vTilesFrontpic: 7x7 = 49 tiles = 784 bytes). */
-    private static final int FRONTPIC_VRAM = 0x8000, FRONTPIC_TILES = 49, FRONTPIC_BYTES = FRONTPIC_TILES * 16;
+    /** The enemy's 7x7 picture in VRAM bank 0 (pret: vTiles2, $9000; $8000 holds the objects' tiles). */
+    private static final int FRONTPIC_VRAM = 0x9000, FRONTPIC_TILES = 49;
+    /** Where the battle draws it: hlcoord 12, 0 of a 20-wide wTilemap, tile ids counting down its columns. */
+    private static final int PIC_COLUMN = 12, PIC_SIDE = 7, SCREEN_COLUMNS = 20;
+    /** PAL_BATTLE_BG_ENEMY, and the flash's colours (RGB555). */
+    private static final int ENEMY_PALETTE = 1, FLASH_MAGENTA = 31 | 4 << 5 | 20 << 10, FLASH_CYAN = 28 << 5 | 28 << 10;
 
     /**
-     * Red as AAAA++: TrainerClassDVs' RED entry maxed to 15/15/15/15 (0xFF, 0xFF), his TrainerPalettes entry glitched,
+     * Red as AAAA++: TrainerClassDVs' RED entry maxed (0xFF, 0xFF), his Pokémon shiny with them (shinyPerfect), his TrainerPalettes entry glitched,
      * his glitched seen text, `disappear` as `pause 1` (he stays), his object on PAL_NPC_ROCK (SLOT 7), and the font's
      * Ö redrawn as +. Returns the same array when anything is not where expected.
      */
@@ -90,6 +98,37 @@ public final class AaaaPlusPlus {
         out[s + DISAPPEAR + 1] = 1;
         out[ev] = (byte) (0x80 | AaaaPlus.SLOT << 4);
         AaaaPlus.plusGlyph(out);
+        shinyPerfect(out, at);
+        return out;
+    }
+
+    /** CheckShininess (engine/gfx/color.asm, bank 2; bc: the DVs' address), the same 32 bytes in all three games. */
+    private static final byte[] CHECK_SHININESS = bytes(0x69, 0x60, 0x7E, 0xE6, 0x20, 0x28, 0x17, 0x2A, 0xE6, 0x0F, 0xFE, 0x0A,
+            0x20, 0x10, 0x7E, 0xE6, 0xF0, 0xFE, 0xA0, 0x20, 0x09, 0x7E, 0xE6, 0x0F, 0xFE, 0x0A, 0x20, 0x02, 0x37, 0xC9, 0xA7, 0xC9);
+
+    /**
+     * A shiny needs 10 in Defense, Speed and Special, so perfect DVs never are one. This rewrites CheckShininess in its own
+     * bytes to say yes to them too, for wEnemyMonDVs in a battle against class RED only: the player's own perfect
+     * Pokémon stay as they were. Nothing changes when the routine is not the expected one.
+     */
+    private static void shinyPerfect(byte[] rom, AaaaPlus.Layout at) {
+        int routine = PokecenterDig.indexOf(rom, CHECK_SHININESS, 0);
+        if (routine < 0) return;
+        int trainerClass = at.battleMode() + 2, enemyDvs = at == AaaaPlus.CRYSTAL ? 0x0C : 0xF5; // $D20C, $D0F5
+        byte[] code = bytes(
+                0x69, 0x60, 0x2A, 0x66, 0x6F,                // hl = bc; l = Atk/Def, h = Spd/Spc
+                0x7D, 0xA4, 0x3C, 0x20, 0x08,                // both $FF? else .normal
+                0xFA, trainerClass & 0xFF, trainerClass >> 8, // ld a, [wOtherTrainerClass]
+                0xA9, 0xFE, RED ^ enemyDvs, 0x28, 0x0A,      // xor c; cp RED ^ LOW(wEnemyMonDVs); jr z, .shiny
+                0x7D, 0xE6, 0x2F, 0xEE, 0x2A, 0xC0,          // .normal: Atk has bit 1 and Def is 10, else ret (no carry)
+                0x7C, 0xEE, 0xAA, 0xC0,                      // Spd and Spc are 10, else ret (no carry)
+                0x37, 0xC9);                                 // .shiny: scf; ret
+        System.arraycopy(code, 0, rom, routine, code.length);
+    }
+
+    private static byte[] bytes(int... values) {
+        byte[] out = new byte[values.length];
+        for (int i = 0; i < values.length; i++) out[i] = (byte) values[i];
         return out;
     }
 
@@ -101,7 +140,7 @@ public final class AaaaPlusPlus {
 
     /**
      * The glitched credits that roll after a win over AAAA++: CreditsPalettes corrupted with MissingNo.-style glitch
-     * colours and the credits name replaced with a glitched string.
+     * colours, the credits name replaced with a glitched string, and the titles above it missing letters the same way.
      */
     public static byte[] credits(byte[] rom, String named) {
         byte[] out = rom.clone();
@@ -128,6 +167,7 @@ public final class AaaaPlusPlus {
         if (at >= 0) {
             byte[] glitched = Credits.encode("  " + CREDITS_NAME + "@");
             if (glitched.length <= was.length()) System.arraycopy(glitched, 0, out, at, glitched.length);
+            Credits.glitchTitles(out, at);
         }
         return out;
     }
@@ -147,16 +187,17 @@ public final class AaaaPlusPlus {
      * 2. Silver Cave Room 3 (overworld): applies a glitched MissingNo.-style palette and live tile glitch to Red's
      *    overworld sprite in VRAM while keeping him recognizable; eyes go pure red when speaking.
      * 3. Battle against class RED: snapshots the 7x7 enemy frontpic (both Red's trainer pic and every enemy Pokémon's
-     *    sprite) in VRAM bank 0 (0x8000..0x8310) and applies a recognizable MissingNo.-style tile glitch.
+     *    sprite) in VRAM bank 0 ($9000) and has it collapse over and over (glitchFrontpic), flashing its colours.
      */
     public static Consumer<Bus> hook(BooleanSupplier on, byte[] gfx, Runnable seen) {
         return new Consumer<>() {
             AaaaPlus.Layout at;
             boolean known, told;
-            int vram = -1, vramBank;
+            int vram = -1, vramBank; // where his tile 0 is, -1 unknown
             int tick;
-            byte[] cleanPic, lastGlitchedPic;
-            int lastPicPhase = -1;
+            byte[] drawn = gfx; // his tiles as this hook last left them in VRAM
+            boolean flashed; // the enemy palette is in the flash's colours
+            final Picture enemy = new Picture(PIC_SIDE, true);
 
             @Override
             public void accept(Bus bus) {
@@ -175,9 +216,8 @@ public final class AaaaPlusPlus {
                     glitchBattleFrontpic(bus);
                     return;
                 }
-                cleanPic = null;
-                lastGlitchedPic = null;
-                lastPicPhase = -1;
+                enemy.forget();
+                flash(bus, false);
 
                 if (bus.getByte(at.mapGroup()) == GROUP && bus.getByte(at.mapGroup() + 1) == at.map() - 1) unhide(bus);
                 if (bus.getByte(at.mapGroup()) != GROUP || bus.getByte(at.mapGroup() + 1) != at.map()) {
@@ -227,97 +267,152 @@ public final class AaaaPlusPlus {
             }
 
             private void overworldSprite(Bus bus, boolean speaking) {
+                if (tick % 8 != 0 && !speaking) return;
+                // A menu, a battle or the credits put their own tiles there: only ever draw over his.
+                if (vram < 0 || !holds(bus, vram, vramBank, drawn)) findOverworld(bus);
+                if (vram < 0) return;
+                drawn = glitchOverworldTiles(gfx, (tick / 8) & 7, speaking);
                 int vbk = bus.getByte(0xFF4F) & 1;
-                if (vram < 0) findOverworld(bus);
-                if (vram >= 0 && (tick % 8 == 0 || speaking)) {
-                    byte[] glitched = glitchOverworldTiles(gfx, (tick / 8) & 7, speaking);
-                    bus.setByte(0xFF4F, vramBank);
-                    for (int i = 0; i < glitched.length; i++) {
-                        bus.setByte(vram + i, glitched[i] & 0xFF);
-                    }
-                    bus.setByte(0xFF4F, vbk);
-                }
+                bus.setByte(0xFF4F, vramBank);
+                for (int i = 0; i < drawn.length; i++) bus.setByte(vram + i, drawn[i] & 0xFF);
+                bus.setByte(0xFF4F, vbk);
             }
 
             private void findOverworld(Bus bus) {
-                int vbk = bus.getByte(0xFF4F) & 1;
                 vram = -1;
                 for (int bank = 0; bank < 2 && vram < 0; bank++) {
-                    bus.setByte(0xFF4F, bank);
                     for (int a = 0x8000; a <= 0x9000 - 12 * 16; a += 16) {
-                        boolean ok = true;
-                        for (int t : new int[] {0, 1, 2, 3, 8}) {
-                            for (int i = 0; i < 16 && ok; i++) {
-                                ok = bus.getByte(a + t * 16 + i) == (gfx[t * 16 + i] & 0xFF);
-                            }
-                        }
-                        if (ok) {
+                        if (holds(bus, a, bank, gfx)) {
                             vram = a;
                             vramBank = bank;
                             break;
                         }
                     }
                 }
+            }
+
+            /** Whether his tiles 0-3 and 8 are at address in that VRAM bank. */
+            private boolean holds(Bus bus, int address, int bank, byte[] tiles) {
+                int vbk = bus.getByte(0xFF4F) & 1;
+                bus.setByte(0xFF4F, bank);
+                boolean ok = true;
+                for (int t : new int[] {0, 1, 2, 3, 8}) {
+                    for (int i = 0; i < 16 && ok; i++) ok = bus.getByte(address + t * 16 + i) == (tiles[t * 16 + i] & 0xFF);
+                }
                 bus.setByte(0xFF4F, vbk);
+                return ok;
             }
 
             private void glitchBattleFrontpic(Bus bus) {
-                int vbk = bus.getByte(0xFF4F) & 1;
-                bus.setByte(0xFF4F, 0);
-                byte[] current = new byte[FRONTPIC_BYTES];
-                boolean nonZero = false;
-                for (int i = 0; i < FRONTPIC_BYTES; i++) {
-                    int b = bus.getByte(FRONTPIC_VRAM + i) & 0xFF;
-                    current[i] = (byte) b;
-                    if (b != 0) nonZero = true;
-                }
-                if (!nonZero) {
-                    bus.setByte(0xFF4F, vbk);
+                if (!picOnScreen(bus)) { // the Pack and the party screen load their own tiles there
+                    flash(bus, false);
                     return;
                 }
-                // Detect when the game loaded a new trainer or Pokémon frontpic into VRAM.
-                if (cleanPic == null || (lastGlitchedPic != null && !Arrays.equals(current, lastGlitchedPic))) {
-                    cleanPic = current;
-                    lastPicPhase = -1;
+                enemy.draw(bus, tick);
+                flash(bus, flashes(tick));
+            }
+
+            /**
+             * The enemy picture's two middle colours (BG palette 1) in magenta and cyan, or back to the game's. Only the
+             * hardware's: wBGPals2 keeps what the game wants shown, so going back is copying it.
+             */
+            private void flash(Bus bus, boolean show) {
+                if (!show && !flashed) return;
+                flashed = show;
+                int[] colours = {FLASH_MAGENTA, FLASH_CYAN};
+                if (!show) {
+                    int svbk = bus.getByte(0xFF70), from = at.obPals2() - 0x40 + ENEMY_PALETTE * 8 + 2; // wBGPals2
+                    if (at.palBank() != 0) bus.setByte(0xFF70, at.palBank());
+                    for (int c = 0; c < 2; c++) colours[c] = bus.getByte(from + c * 2) | bus.getByte(from + c * 2 + 1) << 8;
+                    if (at.palBank() != 0) bus.setByte(0xFF70, svbk);
                 }
-                int phase = (tick / 8) & 7;
-                if (phase != lastPicPhase) {
-                    lastGlitchedPic = glitchFrontpicTiles(cleanPic, phase);
-                    for (int i = 0; i < FRONTPIC_BYTES; i++) {
-                        bus.setByte(FRONTPIC_VRAM + i, lastGlitchedPic[i] & 0xFF);
-                    }
-                    lastPicPhase = phase;
+                bus.setByte(0xFF68, 0x80 | ENEMY_PALETTE * 8 + 2); // BCPS, auto-increment
+                for (int c : colours) {
+                    bus.setByte(0xFF69, c & 0xFF);
+                    bus.setByte(0xFF69, c >> 8);
                 }
-                bus.setByte(0xFF4F, vbk);
+            }
+
+            /** Most of the enemy picture's box shows its own tiles (Crystal's animations swap some for others). */
+            private boolean picOnScreen(Bus bus) {
+                int tilemap = at == AaaaPlus.CRYSTAL ? 0xC4A0 : 0xC3A0, shown = 0; // wTilemap
+                for (int i = 0; i < FRONTPIC_TILES; i++) {
+                    if (bus.getByte(tilemap + i % PIC_SIDE * SCREEN_COLUMNS + PIC_COLUMN + i / PIC_SIDE) == i) shown++;
+                }
+                return shown > FRONTPIC_TILES / 2;
             }
         };
     }
 
+    /** A square picture in VRAM bank 0 from $9000 (the enemy's in battle, the credits' Pokémon), collapsing. */
+    private static final class Picture {
+        final int side;
+        final boolean columns; // its tiles go down the columns, else along the rows
+        byte[] clean, drawn; // as the game loaded it, and as last drawn here
+
+        Picture(int side, boolean columns) {
+            this.side = side;
+            this.columns = columns;
+        }
+
+        void forget() {
+            clean = drawn = null;
+        }
+
+        void draw(Bus bus, int tick) {
+            int vbk = bus.getByte(0xFF4F) & 1;
+            bus.setByte(0xFF4F, 0);
+            byte[] current = new byte[side * side * 16];
+            for (int i = 0; i < current.length; i++) current[i] = (byte) bus.getByte(FRONTPIC_VRAM + i);
+            // The game loads a picture a few tiles a frame: each tile not drawn here is a new clean one.
+            if (clean == null) clean = current.clone();
+            else for (int t = 0; t < current.length; t += 16) {
+                if (!Arrays.equals(current, t, t + 16, drawn, t, t + 16)) System.arraycopy(current, t, clean, t, 16);
+            }
+            drawn = glitchTiles(clean, side, columns, tick);
+            for (int i = 0; i < current.length; i++) {
+                if (drawn[i] != current[i]) bus.setByte(FRONTPIC_VRAM + i, drawn[i] & 0xFF);
+            }
+            bus.setByte(0xFF4F, vbk);
+        }
+    }
+
+    /** hVBlank's value (home/vblank.asm's routine) while the credits run. */
+    private static final int VBLANK_CREDITS = 5;
     /**
-     * Live credits glitch hook: while the AAAA++ credits are rolling (live == true and outside battle), subtly jitters
-     * the horizontal scroll register (hSCX) on a periodic pulse so the credits roll visibly glitches.
+     * The credits scroll line by line from wLYOverrides, so neither rSCX nor hSCX moves them. The game itself writes the
+     * lines of the two borders, $1F-$26 and from $67 (Gold/Silver) or $87 (Crystal); these are the text's, between.
+     */
+    private static final int TEXT_LINE = 0x28, TEXT_LINES = 0x66 - TEXT_LINE;
+
+    /**
+     * Frame hook: while live, the credits' text (and nothing outside the credits) twitches sideways 3 frames in 17 and
+     * the Pokémon walking along the top (4x4 tiles, the same ones five times) collapses as the battle's do.
+     * hVBlank and wLYOverrides per game from pret's .sym files; Crystal's are in WRAM bank 5, which the credits keep in.
      */
     public static Consumer<Bus> creditsGlitch(BooleanSupplier live) {
         return new Consumer<>() {
-            AaaaPlus.Layout at;
-            boolean known;
-            int tick;
+            int vblank, lines, tick;
+            final Picture walker = new Picture(4, false);
 
             @Override
             public void accept(Bus bus) {
                 if (!live.getAsBoolean()) return;
-                if (!known) {
-                    known = true;
+                if (lines == 0) {
                     Boolean crystal = PokecenterDig.crystal(bus);
-                    at = crystal == null ? null : crystal ? AaaaPlus.CRYSTAL : AaaaPlus.GOLD_SILVER;
+                    if (crystal == null) return;
+                    vblank = crystal ? 0xFF9E : 0xFFA0;
+                    lines = crystal ? 0xD100 : 0xC700;
                 }
-                if (at == null || bus.wramBank() != 1) return;
-                if ((bus.getByte(at.battleMode()) & 0xFF) != 0) return;
-                tick++;
-                if (tick % 17 < 3) {
-                    int scx = bus.getByte(0xFF43) & 0xFF;
-                    bus.setByte(0xFF43, (scx + ((tick & 1) == 0 ? 3 : -3)) & 0xFF);
+                if (bus.getByte(vblank) != VBLANK_CREDITS || lines >= 0xD000 && bus.wramBank() != 5) {
+                    walker.forget();
+                    return;
                 }
+                walker.draw(bus, tick);
+                int phase = tick++ % 17;
+                if (phase > 3) return;
+                int shift = phase == 3 ? 0 : phase == 1 ? 0xFD : 3; // and back
+                for (int i = 0; i < TEXT_LINES; i++) bus.setByte(lines + TEXT_LINE + i, shift);
             }
         };
     }
@@ -352,80 +447,141 @@ public final class AaaaPlusPlus {
         return out;
     }
 
-    /**
-     * MissingNo.-style glitch on a 7x7 Gen 2 battle frontpic (784 bytes, column-major): leaves the core silhouette
-     * recognizable while adding classic MissingNo. vertical static bars on one edge column and horizontal scanline
-     * tears across 2 rows that subtly crawl with phase.
-     */
-    static byte[] glitchFrontpicTiles(byte[] clean, int phase) {
-        byte[] out = clean.clone();
-        int staticCol = phase % 2 == 0 ? 0 : 6;
-        int tearRowA = (phase + 1) % 7;
-        int tearRowB = (phase + 4) % 7;
-        for (int col = 0; col < 7; col++) {
-            for (int row = 0; row < 7; row++) {
-                int tile = col * 7 + row;
-                int base = tile * 16;
-                if (col == staticCol && (row + phase) % 2 == 0) {
-                    // MissingNo. vertical bar static on alternating edge-column tiles
-                    for (int y = 0; y < 8; y++) {
-                        int pat = ((y + phase) & 1) == 0 ? 0xCC : 0x33;
-                        out[base + y * 2] ^= (byte) pat;
-                        out[base + y * 2 + 1] ^= (byte) (pat ^ 0xAA);
-                    }
-                } else if (row == tearRowA || row == tearRowB) {
-                    // Horizontal scanline tear on 2 rows of the tile (keeps the rest of the sprite intact)
-                    int yStart = row == tearRowA ? 2 : 5;
-                    for (int y = yStart; y < yStart + 2; y++) {
-                        int shift = row == tearRowA ? 2 : 6;
-                        int lo = out[base + y * 2] & 0xFF, hi = out[base + y * 2 + 1] & 0xFF;
-                        out[base + y * 2] = (byte) ((lo << shift | lo >>> (8 - shift)) & 0xFF);
-                        out[base + y * 2 + 1] = (byte) ((hi << shift | hi >>> (8 - shift)) & 0xFF);
-                    }
+    /** The battle glitch's cycle in frames (1.5 s): blocks and tears, small tears, then a clean moment. */
+    static final int CYCLE = 90;
+    private static final int BURST_END = 30, SMALL_END = 62, PIC = PIC_SIDE * 8, CLEAR = -1;
+
+    /** One held colour change per cycle, inside the burst: never a strobe, not even at 4x speed. */
+    static boolean flashes(int tick) {
+        int c = tick % CYCLE;
+        return c >= 4 && c < 16;
+    }
+
+    /** The enemy's 7x7 picture (784 bytes, tiles down the columns) collapsing, as it looks on this frame. */
+    static byte[] glitchFrontpic(byte[] clean, int tick) {
+        return glitchTiles(clean, PIC_SIDE, true, tick);
+    }
+
+    private static byte[] glitchTiles(byte[] clean, int side, boolean columns, int tick) {
+        if (tick % CYCLE >= SMALL_END) return clean.clone();
+        int n = side * 8;
+        int[][] px = new int[n][n];
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                int at = row(x, y, side, columns), bit = 7 - x % 8;
+                px[y][x] = clean[at] >> bit & 1 | (clean[at + 1] >> bit & 1) << 1;
+            }
+        }
+        px = collapse(px, tick, 0);
+        byte[] out = new byte[clean.length];
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                int at = row(x, y, side, columns), bit = 7 - x % 8;
+                out[at] |= (byte) ((px[y][x] & 1) << bit);
+                out[at + 1] |= (byte) ((px[y][x] >> 1) << bit);
+            }
+        }
+        return out;
+    }
+
+    /** Where the two bytes of a pixel's tile row are. */
+    private static int row(int x, int y, int side, boolean columns) {
+        return (columns ? x / 8 * side + y / 8 : y / 8 * side + x / 8) * 16 + y % 8 * 2;
+    }
+
+    /** The effect on colours 0-3 (or CLEAR, around a picture with no background); empty: what a torn slice leaves behind. */
+    private static int[][] collapse(int[][] px, int tick, int empty) {
+        int c = tick % CYCLE;
+        if (c < BURST_END) return tear(corrupt(px, tick), random(1, tick / 3), 2 + tick / 3 % 3, px.length / 6, px.length / 4, empty);
+        Random r = random(2, tick / 5);
+        return c < SMALL_END && r.nextInt(3) == 0 ? tear(px, r, 1, 2, 1, empty) : px;
+    }
+
+    /** The same for the same effect and step, so a picture holds for a few frames; the seeds spread apart. */
+    private static Random random(int effect, int step) {
+        return new Random((step * 31L + effect) * 0x9E3779B97F4A7C15L);
+    }
+
+    /** Whole slices of the picture, up to maxHeight rows, jumped sideways by up to maxShift pixels. */
+    private static int[][] tear(int[][] px, Random r, int slices, int maxHeight, int maxShift, int empty) {
+        int[][] out = px.clone();
+        int n = px.length;
+        for (int i = 0; i < slices; i++) {
+            int from = r.nextInt(n), to = Math.min(n, from + 2 + r.nextInt(maxHeight - 1));
+            int shift = (maxShift < 4 ? maxShift : 4 + r.nextInt(maxShift - 3)) * (r.nextBoolean() ? 1 : -1);
+            for (int y = from; y < to; y++) {
+                out[y] = new int[n];
+                Arrays.fill(out[y], empty);
+                for (int x = Math.max(0, shift); x < Math.min(n, n + shift); x++) out[y][x] = px[y][x - shift];
+            }
+        }
+        return out;
+    }
+
+    /** Some of the body's 8x8 blocks as other blocks, their negative, bars or scrambled colours; new ones every 5 frames. */
+    private static int[][] corrupt(int[][] px, int tick) {
+        int n = px.length, side = n / 8, tiles = side * side;
+        int[][] out = new int[n][];
+        for (int y = 0; y < n; y++) out[y] = px[y].clone();
+        List<int[]> body = new ArrayList<>();
+        for (int t = 0; t < tiles; t++) {
+            int drawn = 0;
+            for (int i = 0; i < 64; i++) if (px[t / side * 8 + i / 8][t % side * 8 + i % 8] > 0) drawn++;
+            if (drawn > 14) body.add(new int[] {t % side * 8, t / side * 8});
+        }
+        if (body.isEmpty()) return out;
+        Random r = random(3, tick / 5);
+        List<int[]> hit = new ArrayList<>(body);
+        Collections.shuffle(hit, r);
+        for (int[] to : hit.subList(0, Math.min(hit.size(), Math.max(2, tiles / 12) + r.nextInt(tiles / 5)))) {
+            int kind = r.nextInt(4), row = r.nextInt(8);
+            int[] from = body.get(r.nextInt(body.size()));
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    int own = px[to[1] + y][to[0] + x];
+                    out[to[1] + y][to[0] + x] = switch (kind) {
+                        case 0 -> px[from[1] + y][from[0] + x];
+                        case 1 -> 3 - Math.max(own, 0);
+                        case 2 -> x % 2 == 0 ? 3 : px[to[1] + row][to[0] + x];
+                        default -> own == CLEAR && (x * y & 3) == 0 ? CLEAR : Math.max(own, 0) ^ (x * y & 3);
+                    };
                 }
             }
         }
         return out;
     }
 
+    /** The Hall of Fame strip: two cycles, a picture every 3 frames of the game (50 ms). The browser steps through it. */
+    static final int STRIP_STEP = 3, STRIP_FRAMES = 2 * CYCLE / STRIP_STEP;
+
     /**
-     * Hall of Fame trainer picture for AAAA++: MissingNo.-style glitched Red PNG (inverted mid-colors with cyan/magenta
-     * chromatic split, horizontal slice shifts, and static pixel blocks along the edge, while remaining recognizable).
+     * A 56x56 trainer picture as AAAA++ shows in battle, all of it: a strip of STRIP_FRAMES pictures side by side
+     * (transparent around him). The same bytes when unreadable or another size.
      */
     public static byte[] glitched(byte[] png) {
         try {
             BufferedImage src = ImageIO.read(new ByteArrayInputStream(png));
-            if (src == null) return png;
-            int w = src.getWidth(), h = src.getHeight();
-            BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < h; y++) {
-                // Horizontal slice shift on 4 bands
-                int shift = (y >= h / 6 && y < h / 6 + 3) ? 3
-                        : (y >= h * 2 / 5 && y < h * 2 / 5 + 2) ? -3
-                        : (y >= h * 3 / 5 && y < h * 3 / 5 + 3) ? 2
-                        : (y >= h * 4 / 5 && y < h * 4 / 5 + 2) ? -2 : 0;
-                for (int x = 0; x < w; x++) {
-                    int sx = Math.floorMod(x - shift, w);
-                    int argb = src.getRGB(sx, y);
-                    int a = argb >>> 24, rgb = argb & 0xFFFFFF;
-                    if (a == 0) {
-                        out.setRGB(x, y, 0);
-                        continue;
+            if (src == null || src.getWidth() != PIC || src.getHeight() != PIC) return png;
+            // The picture's own colours, lightest first: colours 0-3 of the game.
+            int[] argb = src.getRGB(0, 0, PIC, PIC, null, 0, PIC);
+            List<Integer> colours = new ArrayList<>(Arrays.stream(argb).filter(c -> c >>> 24 != 0).distinct().boxed()
+                    .sorted(Comparator.comparingInt(c -> -((c >> 16 & 0xFF) + (c >> 8 & 0xFF) + (c & 0xFF)))).toList());
+            if (colours.size() != 4) return png;
+            int[][] px = new int[PIC][PIC];
+            for (int i = 0; i < argb.length; i++) px[i / PIC][i % PIC] = argb[i] >>> 24 == 0 ? CLEAR : colours.indexOf(argb[i]);
+
+            BufferedImage out = new BufferedImage(PIC * STRIP_FRAMES, PIC, BufferedImage.TYPE_INT_ARGB);
+            for (int f = 0; f < STRIP_FRAMES; f++) {
+                int tick = f * STRIP_STEP;
+                int[][] shown = collapse(px, tick, CLEAR);
+                for (int y = 0; y < PIC; y++) {
+                    for (int x = 0; x < PIC; x++) {
+                        int c = shown[y][x];
+                        if (c == CLEAR) continue;
+                        int flash = c == 1 ? FLASH_MAGENTA : FLASH_CYAN;
+                        out.setRGB(f * PIC + x, y, flashes(tick) && (c == 1 || c == 2)
+                                ? 0xFF000000 | Gen2Pic.rgb555(flash & 31, flash >> 5 & 31, flash >> 10) : colours.get(c));
                     }
-                    // Chromatic split on left/right neighbors for non-white/non-black pixels
-                    int left = src.getRGB(Math.floorMod(sx - 2, w), y) & 0xFFFFFF;
-                    int right = src.getRGB(Math.floorMod(sx + 2, w), y) & 0xFFFFFF;
-                    if (rgb != 0xFFFFFF && rgb != 0) {
-                        int r = (~left >> 16) & 0xFF;
-                        int g = (~rgb >> 8) & 0xFF;
-                        int b = (~right) & 0xFF;
-                        rgb = r << 16 | g << 8 | b;
-                    }
-                    // MissingNo. static blocks along the right edge
-                    if (x >= w - 7 && ((x / 2 + y / 2) % 3 == 0) && (y % 5 != 0)) {
-                        rgb = ((x + y) & 1) == 0 ? 0xFF2050 : 0x10F0E0;
-                    }
-                    out.setRGB(x, y, a << 24 | rgb);
                 }
             }
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();

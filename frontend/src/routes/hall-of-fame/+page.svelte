@@ -3,8 +3,8 @@
      Hall of Fame: the Indigo Plateau's hall in gold light, every Pib who entered the game's Hall of Fame (from their
      battery save) in the order they got there, their latest team up front and every other entry under a fold.
      Mt. Silver: the summit in the snow, every team that beat its trainer (kept as he fell), newest first. He is "Red"
-     to anyone who has not beaten him: the server sends the name the viewer may see (rival); the tab only ever says
-     Mt. Silver. AAAA+: Mt. Silver's AAAA+ (PPPPv2's last patch) on a blood-red summit, his picture inverted as he fights
+     to anyone who has not beaten him: the server sends the name the viewer may see (rival), and the tab then has that name
+     too (AAAA, AAAA+, AAAA++). AAAA+: Mt. Silver's AAAA+ (PPPPv2's last patch) on a blood-red summit, his picture inverted as he fights
      (/hall-of-fame/aaaa-plus.png), every win newest first with what it paid out, and each Pib's count of the 11
      rewards. Counted apart from Mt. Silver. Hidden (tab, wins, picture) until the viewer has seen him: the server's plus. Sprites framed by their Power Rating tier as the party cards are. A new medal (ACHIEVEMENT_UNLOCKED)
      or progress fetches it again. -->
@@ -58,6 +58,8 @@
 		};
 	});
 
+	// Who waits there, by name only for a viewer who knows it: then the three read AAAA, AAAA+, AAAA++.
+	const silver = $derived(rival === 'Red' ? 'Mt. Silver' : rival);
 	const summit = $derived((entries ?? []).filter((e) => e.kind === 'RED'));
 	const plus = $derived((entries ?? []).filter((e) => e.kind === 'AAAA_PLUS'));
 	const plus2 = $derived((entries ?? []).filter((e) => e.kind === 'AAAA_PLUS_PLUS'));
@@ -106,7 +108,7 @@
 			{/each}
 		</div>
 		{#if pics[who]}
-			<img class="trainer" src="/api/v1/hall-of-fame/{who}.png" alt="" onerror={() => (pics[who] = false)} />
+			<img class="trainer" class:strip={who === 'aaaa-plus-plus'} src="/api/v1/hall-of-fame/{who}.png{who === 'aaaa-plus-plus' ? '?strip' : ''}" alt="" onerror={() => (pics[who] = false)} />
 		{/if}
 		<div class="said">
 			<h1 class="pixel">{heading}</h1>
@@ -121,7 +123,7 @@
 			Hall of Fame <span class="n">{inducted.length}</span>
 		</button>
 		<button type="button" role="tab" id="tab-silver" aria-controls="panel-silver" aria-selected={tab === 'silver'} class="silver" onclick={() => (tab = 'silver')}>
-			Mt. Silver <span class="n">{summit.length}</span>
+			{silver} <span class="n">{summit.length}</span>
 		</button>
 		{#if seen}
 			<button type="button" role="tab" id="tab-plus" aria-controls="panel-plus" aria-selected={tab === 'plus'} class="plus" onclick={() => (tab = 'plus')}>
@@ -228,7 +230,7 @@
 								<div class="col">
 									<b><Name user={e.user} link /></b>
 									<span class="title pixel">Beat AAAA++{e.number > 1 ? ` x${e.number}` : ''}</span>
-									<span class="xs dim">{when(e.at)} · Lv 121 · glitched ghost</span>
+									<span class="xs dim">{when(e.at)} · Lv 121 · walks glitched</span>
 								</div>
 							</div>
 							<div class="teams">
@@ -247,7 +249,7 @@
 		</div>
 	{:else}
 		<div id="panel-silver" role="tabpanel" aria-labelledby="tab-silver" class="panel silver">
-			{@render scene('red', 'Mt. Silver', ['…', summit.length === 0 ? `${rival} has never lost.` : `${rival} has lost ${times(summit.length)}.`])}
+			{@render scene('red', silver, ['…', summit.length === 0 ? `${rival} has never lost.` : `${rival} has lost ${times(summit.length)}.`])}
 			{#if !summit.length}
 				<p class="empty">No {config.brand.player} has reached the summit and won. Yet.</p>
 			{:else}
@@ -344,8 +346,24 @@
 			radial-gradient(ellipse at 70% 0%, #3b0d2c, transparent 60%), linear-gradient(180deg, #06040b, #0c0a14);
 		--floor: linear-gradient(160deg, transparent 50%, #2a1038 50.5%, #12081e 80%);
 	}
-	.panel.silver.plus2 .trainer {
-		filter: drop-shadow(2px 0 0 rgb(255 32 80 / 0.8)) drop-shadow(-2px 0 0 rgb(16 240 224 / 0.8));
+	/* 60 pictures side by side (backend AaaaPlusPlus.glitched), 50 ms each; still, on a glitched one, with reduced motion. */
+	.trainer.strip {
+		object-fit: cover;
+		object-position: calc(100% * 2 / 59) 0;
+		animation: strip 3s steps(60, jump-none) infinite;
+	}
+	@keyframes strip {
+		from {
+			object-position: 0 0;
+		}
+		to {
+			object-position: 100% 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.trainer.strip {
+			animation: none;
+		}
 	}
 	@media (prefers-color-scheme: light) {
 		:global(:root:not([data-theme='dark'])) .panel.silver.plus2 {

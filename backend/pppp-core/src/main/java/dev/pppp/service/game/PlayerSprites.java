@@ -35,6 +35,12 @@ public final class PlayerSprites {
     /** The colours to walk in, by palette (PAL_OW_* order: red 0 ... silver 5); null = the sprite's own. */
     public static final List<String> COLORS = List.of("RED", "BLUE", "GREEN", "BROWN", "PINK", "SILVER");
 
+    /**
+     * One more colour, for who beat AAAA++: the trainer's own palette in the game, and Ghosts glitches them on their own
+     * screen and on everyone else's.
+     */
+    public static final String GLITCH = "GLITCH";
+
     /** The palette for a colour name, or null (the sprite's own) for null or an unknown name. */
     public static Integer palette(String color) {
         int i = color == null ? -1 : COLORS.indexOf(color);
@@ -242,6 +248,10 @@ public final class PlayerSprites {
         Choice c = at == null ? null : choice(rom, key == null ? DEFAULT : key);
         int[][] frames = c == null ? null : Ghosts.frames(rom, at.overworldSprites, c.id, palette(color));
         if (frames == null) return null;
+        if (GLITCH.equals(color)) {
+            frames = frames.clone();
+            for (int f = 0; f < 6; f++) frames[f] = Ghosts.glitchSprite(frames[f], f < 3 ? 72 : 6); // whole standing, torn mid-step
+        }
         var img = new BufferedImage(16, 96, BufferedImage.TYPE_INT_ARGB);
         for (int f = 0; f < 6; f++) img.setRGB(0, f * 16, 16, 16, frames[f], 0, 16);
         var out = new ByteArrayOutputStream();

@@ -15,6 +15,7 @@ import dev.pppp.service.PlayerResetService;
 import dev.pppp.service.game.PlayerSprites;
 import java.time.Duration;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -135,13 +136,20 @@ public class PlayerController {
     }
 
     private SpriteState state(String me) {
-        return new SpriteState(consoles.sprite(me), consoles.spriteColor(me), consoles.spriteChoices(me), PlayerSprites.COLORS);
+        return new SpriteState(consoles.sprite(me), consoles.spriteColor(me), consoles.spriteChoices(me),
+                glitch(me) ? Stream.concat(PlayerSprites.COLORS.stream(), Stream.of(PlayerSprites.GLITCH)).toList() : PlayerSprites.COLORS);
+    }
+
+    /** PlayerSprites.GLITCH is for who beat AAAA++; to anyone else it is no colour at all. */
+    private boolean glitch(String me) {
+        return tracker.has(me, "aaaa-plus-plus");
     }
 
     /** Walks as that trainer from now on (refused while linked); the game shows it from the next map it loads. */
     @PutMapping("/api/v1/me/sprite")
     public SpriteState pickSprite(@RequestBody SpriteRequest req, Authentication auth) {
         String me = CurrentUser.id(auth);
+        if (req != null && PlayerSprites.GLITCH.equals(req.color()) && !glitch(me)) throw new IllegalArgumentException("No colour " + req.color());
         router.pickSprite(me, req == null ? null : req.key(), req == null ? null : req.color());
         return state(me);
     }
@@ -151,7 +159,7 @@ public class PlayerController {
     public ResponseEntity<byte[]> spriteSheet(@PathVariable String key, @RequestParam(required = false) String color,
                                               Authentication auth) {
         byte[] png = consoles.spriteSheet(CurrentUser.id(auth), key, color);
-        if (png == null) throw new NotFoundException("No trainer " + key);
+        if (png == null || PlayerSprites.GLITCH.equals(color) && !glitch(CurrentUser.id(auth))) throw new NotFoundException("No trainer " + key);
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()).body(png);
     }

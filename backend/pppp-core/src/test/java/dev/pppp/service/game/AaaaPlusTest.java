@@ -224,7 +224,7 @@ class AaaaPlusTest {
         }
     }
 
-    private static boolean onRedsMap(EmulatorHost host, AaaaPlus.Layout at) {
+    static boolean onRedsMap(EmulatorHost host, AaaaPlus.Layout at) {
         byte[] b = host.readBytes(at.mapGroup(), 2);
         return b != null && b[0] == 3 && (b[1] & 0xFF) == at.map();
     }
@@ -261,7 +261,7 @@ class AaaaPlusTest {
         });
     }
 
-    private static boolean free(EmulatorHost host, PokecenterDig.Game game) throws Exception {
+    static boolean free(EmulatorHost host, PokecenterDig.Game game) throws Exception {
         for (int i = 0; i < 100; i++) {
             String why = host.withBus(bus -> PokecenterDig.busy(game, bus));
             if (why == null) return true;
@@ -272,14 +272,14 @@ class AaaaPlusTest {
         return false;
     }
 
-    private static void png(int[] pixels, Path to) throws Exception {
+    static void png(int[] pixels, Path to) throws Exception {
         if (pixels == null) return;
         BufferedImage img = new BufferedImage(160, 144, BufferedImage.TYPE_INT_RGB);
         img.setRGB(0, 0, 160, 144, pixels, 0, 160);
         ImageIO.write(img, "png", to.toFile());
     }
 
-    private static int indexOf(byte[] hay, byte[] needle) {
+    static int indexOf(byte[] hay, byte[] needle) {
         if (hay == null) return -1;
         outer:
         for (int i = 0; i + needle.length <= hay.length; i++) {

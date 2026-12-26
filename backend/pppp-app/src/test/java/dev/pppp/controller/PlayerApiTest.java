@@ -197,7 +197,11 @@ class PlayerApiTest {
         consoles.pick("solo@x.y", "test");
         mvc.perform(get("/api/v1/me/sprite").with(other)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.current").value("CHRIS"))
+                .andExpect(jsonPath("$.colors.length()").value(6)) // Glitched is for who beat AAAA++
                 .andExpect(jsonPath("$.choices").isEmpty()); // not a Pokémon ROM: nothing to walk as
+        mvc.perform(put("/api/v1/me/sprite").with(other).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"key\":\"CHRIS\",\"color\":\"GLITCH\"}")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("No colour GLITCH"));
         mvc.perform(put("/api/v1/me/sprite").with(other).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"key\":\"RED\"}")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/me/sprites/RED.png").with(other)).andExpect(status().isNotFound());

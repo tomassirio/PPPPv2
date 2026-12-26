@@ -158,7 +158,7 @@ class ScoreboardApiTest {
                 .andExpect(jsonPath("$.trainer.score").value(0))
                 .andExpect(jsonPath("$.trainer.title").value("Youngster"))
                 .andExpect(jsonPath("$.points").value(0))
-                .andExpect(jsonPath("$.achievements.length()").value(90))
+                .andExpect(jsonPath("$.achievements.length()").value(91))
                 .andExpect(jsonPath("$.achievements[0].id").value("new-bark-beginnings"))
                 .andExpect(jsonPath("$.achievements[0].unlockedAt").doesNotExist());
         mvc.perform(get("/api/v1/players/ash@x.y/achievements").with(ash)).andExpect(status().isNotFound());
@@ -222,7 +222,7 @@ class ScoreboardApiTest {
                 .andExpect(jsonPath("$.party[1].nickname").doesNotExist())
                 .andExpect(jsonPath("$.party[0].detail.dvs[1]").value(10))
                 .andExpect(jsonPath("$.party[0].detail.hiddenPower").doesNotExist()) // hidden from everyone but brock
-                .andExpect(jsonPath("$.achievements.length()").value(90))
+                .andExpect(jsonPath("$.achievements.length()").value(91))
                 .andExpect(jsonPath("$.achievements[0].id").value("new-bark-beginnings"))
                 .andExpect(jsonPath("$.achievements[0].unlocked").value(true))
                 .andExpect(jsonPath("$.achievements[0].progress").doesNotExist())
@@ -342,6 +342,8 @@ class ScoreboardApiTest {
         redis.opsForHash().put("pibs:player:misty@x.y", "aaaaPlusPlus", "1");
         mvc.perform(get("/api/v1/hall-of-fame").with(misty))
                 .andExpect(jsonPath("$.plusPlus").value(true))
+                .andExpect(jsonPath("$.plus").value(true))
+                .andExpect(jsonPath("$.rival").value("AAAA"))
                 .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS_PLUS')].user").value(org.hamcrest.Matchers.contains("gold@x.y")))
                 .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS_PLUS')].reward").value(org.hamcrest.Matchers.contains("Porygon2")));
     }

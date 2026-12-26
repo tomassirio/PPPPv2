@@ -3,16 +3,20 @@ package dev.pppp.service.game;
 import dev.pppp.config.Feature;
 import dev.pppp.config.PpppProperties;
 
+import dev.pppp.emulator.Bus;
 import dev.pppp.emulator.EmulatorHost;
 import dev.pppp.service.CartridgeService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,13 +67,15 @@ public class Ghosts {
 
     /**
      * A player on a map: world pixels of their sprite's top left, and the 16x16 frame to draw (0 = see-through; null:
-     * nothing to draw, their ROM is not readable here); free: in the overworld with no menu, text box or battle open.
+     * nothing to draw, their ROM is not readable here); free: in the overworld with no menu, text box or battle open;
+     * glitched: they walk in PlayerSprites.GLITCH.
      */
-    record Spot(String map, int x, int y, int[] sprite, boolean free) {}
+    record Spot(String map, int x, int y, int[] sprite, boolean free, boolean glitched) {}
 
     /**
      * Where a player stands, as one process tells the others (console workers, through the brain): what Spot holds,
-     * with the sprite as its ROM key (cartridge, sprite id, palette, facing) instead of pixels. map null: gone.
+     * with the sprite as its ROM key (cartridge, sprite id, palette, facing) instead of pixels; palette has GLITCHED added
+     * for one in that colour. map null: gone.
      */
     public record Mark(String user, String map, int x, int y, String cartridge, int sprite, int palette, int facing,
                        boolean free) {}
@@ -117,6 +123,7 @@ public class Ghosts {
     public void frame(String userId, String cartridgeId, EmulatorHost host, int[] pixels) {
         Game game = games.computeIfAbsent(cartridgeId, this::load).orElse(null);
         if (game == null) return;
+        glitchSelf(userId, pixels);
         Layout at = game.at;
         byte[] map = host.readBytes(at.mapGroup, 4), player = host.readBytes(at.playerStruct, OBJECT_DIRECTION + 1),
                 mode = host.readBytes(at.scriptMode, 1), battle = host.readBytes(at.battleMode, 1),
@@ -133,7 +140,7 @@ public class Ghosts {
             Spot was = spots.get(userId);
             Mark m = marks.get(userId);
             if (was != null && was.free && m != null) {
-                spots.put(userId, new Spot(was.map, was.x, was.y, was.sprite, false));
+                spots.put(userId, new Spot(was.map, was.x, was.y, was.sprite, false, was.glitched));
                 marks.put(userId, new Mark(userId, m.map, m.x, m.y, m.cartridge, m.sprite, m.palette, m.facing, false));
             }
             onScreen.put(userId, List.of());
@@ -159,7 +166,7 @@ public class Ghosts {
         // Crystal's Colosseum (CableClubRooms) is a step narrower: everyone is placed as in the others' rooms.
         int shift = at == CRYSTAL && "COLOSSEUM".equals(here) ? SIZE : 0;
         int x = world(tileX, scrollX, camera.anchorX) + shift, y = world(tileY, scrollY, camera.anchorY);
-        int id = player[0] & 0xFF, palette = player[OBJECT_PALETTE] & 7, facing = player[OBJECT_DIRECTION] >> 2 & 3;
+        int id = player[0] & 0xFF, palette = player[OBJECT_PALETTE] & 7 | (glitched.contains(userId) ? GLITCHED : 0), facing = player[OBJECT_DIRECTION] >> 2 & 3;
         stand(new Mark(userId, here, x, y, cartridgeId, id, palette, facing, true), sprite(game, id, palette, facing, x, y));
         List<Drawn> ghosts = new ArrayList<>();
         List<OnScreen> seen = inView(userId, here, x, y, ghosts);
@@ -215,7 +222,7 @@ public class Ghosts {
 
     /** One of this process's players stands here (frame, each frame they are free). */
     void stand(Mark m, int[] sprite) {
-        spots.put(m.user, new Spot(m.map, m.x, m.y, sprite, true));
+        spots.put(m.user, new Spot(m.map, m.x, m.y, sprite, true, (m.palette & GLITCHED) != 0));
         marks.put(m.user, m);
     }
 
@@ -227,7 +234,7 @@ public class Ghosts {
             if (other.equals(userId) || !here.equals(s.map) || !sees(userId, other, here) || sx <= -SIZE || sx >= SCREEN_W
                     || sy <= -SIZE || sy >= SCREEN_H) return;
             if (s.sprite != null) {
-                int[] pic = glitched.test(other) ? glitchSprite(s.sprite, (int) ((System.currentTimeMillis() / 120) & 7)) : s.sprite;
+                int[] pic = s.glitched ? glitchSprite(s.sprite, tick()) : s.sprite;
                 ghosts.add(new Drawn(pic, sx, sy));
             }
             seen.add(new OnScreen(other, sx, sy));
@@ -261,7 +268,8 @@ public class Ghosts {
             }
             Game game = m.cartridge == null ? null : games.computeIfAbsent(m.cartridge, this::load).orElse(null);
             remote.put(m.user, m);
-            spots.put(m.user, new Spot(m.map, m.x, m.y, game == null ? null : sprite(game, m.sprite, m.palette, m.facing, m.x, m.y), m.free));
+            spots.put(m.user, new Spot(m.map, m.x, m.y, game == null ? null : sprite(game, m.sprite, m.palette, m.facing, m.x, m.y), m.free,
+                    (m.palette & GLITCHED) != 0));
         }
     }
 
@@ -331,15 +339,75 @@ public class Ghosts {
 
     /** Who is at the other end of a player's link cable (null: none): PlayerConsoles here, the link sessions on the brain. */
     private volatile Function<String, String> peers = user -> null;
-    /** Players who beat AAAA++: their live ghost sprite renders with a MissingNo.-style glitch. */
-    private volatile java.util.function.Predicate<String> glitched = user -> false;
+    /** This process's players walking in PlayerSprites.GLITCH, and where their own sprite's pixels are on their screen. */
+    private final Set<String> glitched = ConcurrentHashMap.newKeySet();
+    private final Map<String, boolean[]> selves = new ConcurrentHashMap<>();
+    /** Added to a Mark's palette (PAL_OW_*, 0-7). */
+    private static final int GLITCHED = 8;
 
     public void peers(Function<String, String> peers) {
         this.peers = peers;
     }
 
-    public void glitched(java.util.function.Predicate<String> glitched) {
-        this.glitched = glitched;
+    /** The player walks in PlayerSprites.GLITCH, or no longer. */
+    public void glitched(String userId, boolean on) {
+        if (on) glitched.add(userId);
+        else glitched.remove(userId);
+    }
+
+    /**
+     * Frame hook: where a glitched player's own sprite is on their screen, from the four objects the game shows it with
+     * (its graphics are always the first 12 tiles, standing at $8000, walking at $8800). Works in a text box or a menu
+     * too. Legs behind tall grass are left out, and so is everything when the objects are not there (battle, Pack).
+     */
+    public Consumer<Bus> self(String userId) {
+        return bus -> {
+            if (!glitched.contains(userId)) {
+                selves.remove(userId);
+                return;
+            }
+            boolean[] mask = new boolean[SIZE * SIZE];
+            int found = 0, vbk = bus.getByte(0xFF4F) & 1;
+            for (int o = 0xFE00; o < 0xFEA0; o += 4) {
+                int y = bus.getByte(o) - 16 - SCREEN_Y, x = bus.getByte(o + 1) - 8 - SCREEN_X, tile = bus.getByte(o + 2);
+                if (y != 0 && y != 8 || x != 0 && x != 8 || (tile & 0x7F) >= 12) continue;
+                int corner = 1 << y / 4 + x / 8, attributes = bus.getByte(o + 3);
+                if ((found & corner) != 0) continue;
+                found |= corner;
+                if ((attributes & 0x80) != 0) continue; // behind the grass
+                bus.setByte(0xFF4F, attributes >> 3 & 1);
+                for (int row = 0; row < 8; row++) {
+                    int at = 0x8000 + tile * 16 + ((attributes & 0x40) != 0 ? 7 - row : row) * 2;
+                    int bits = bus.getByte(at) | bus.getByte(at + 1);
+                    for (int col = 0; col < 8; col++) {
+                        mask[(y + row) * SIZE + x + col] = (bits >> ((attributes & 0x20) != 0 ? col : 7 - col) & 1) != 0;
+                    }
+                }
+            }
+            bus.setByte(0xFF4F, vbk);
+            if (found == 15) selves.put(userId, mask);
+            else selves.remove(userId);
+        };
+    }
+
+    /** The player's own sprite glitched in place, as everyone else sees it. */
+    private void glitchSelf(String userId, int[] pixels) {
+        boolean[] mask = selves.get(userId);
+        if (mask == null) return;
+        int[] sprite = new int[SIZE * SIZE];
+        for (int i = 0; i < sprite.length; i++) {
+            if (mask[i]) sprite[i] = 0xFF000000 | pixels[(SCREEN_Y + i / SIZE) * SCREEN_W + SCREEN_X + i % SIZE];
+        }
+        int[] glitch = glitchSprite(sprite, tick());
+        for (int i = 0; i < sprite.length; i++) {
+            // a torn slice cannot show the ground that was behind it: it leaves a dark gap
+            if (glitch[i] != 0 || mask[i]) pixels[(SCREEN_Y + i / SIZE) * SCREEN_W + SCREEN_X + i % SIZE] = glitch[i] & 0xFFFFFF;
+        }
+    }
+
+    /** The glitch's clock: 60 a second whatever the game's speed, in steps of 6 so a still screen changes 10 times a second. */
+    private static int tick() {
+        return (int) (System.currentTimeMillis() / 100 % 900) * 6;
     }
 
     /** Everyone sees everyone on a map, but in a link room only their own partner. */
@@ -389,30 +457,46 @@ public class Ghosts {
         }
     }
 
+    private static final int GLITCH_MAGENTA = 0xFFFF20A0, GLITCH_CYAN = 0xFF00E1E1;
+
     /**
-     * MissingNo.-style glitch on a 16x16 ghost sprite for players who beat AAAA++: keeps the silhouette recognizable
-     * while shifting 3 horizontal scanline bands and tinting alternating glitch rows with cyan/magenta static.
+     * PlayerSprites.GLITCH on a 16x16 sprite (0 = see-through), AAAA++'s effect in small: its main colour turns magenta
+     * and cyan by turns, and every AaaaPlusPlus.CYCLE frames it breaks up: torn slices and corrupt blocks, small tears,
+     * then a whole moment. Left as it is unless it has a sprite's three colours (a screen fading out).
      */
-    static int[] glitchSprite(int[] sprite, int phase) {
-        int[] out = new int[SIZE * SIZE];
-        int bandA = (phase * 2 + 2) % SIZE;
-        int bandB = (phase * 3 + 7) % SIZE;
-        int bandC = (phase * 5 + 11) % SIZE;
-        for (int row = 0; row < SIZE; row++) {
-            int shift = row == bandA ? 2 : row == bandB ? -2 : row == bandC ? 1 : 0;
-            for (int col = 0; col < SIZE; col++) {
-                int srcCol = col - shift;
-                int c = srcCol >= 0 && srcCol < SIZE ? sprite[row * SIZE + srcCol] : 0;
-                if (c != 0) {
-                    if (row == bandA) c = 0xFF000000 | (((col + phase) & 1) == 0 ? 0xFF2050 : 0x10F0E0);
-                    else if (row == bandB) c = 0xFF000000 | (~c & 0xFFFFFF);
-                } else if (col >= SIZE - 2 && (row == bandA || row == bandC) && ((row + col + phase) & 1) == 0) {
-                    c = 0xFF10F0E0; // MissingNo. edge static pixel
+    static int[] glitchSprite(int[] sprite, int tick) {
+        int[] colours = Arrays.stream(sprite).filter(c -> c != 0).distinct().boxed()
+                .sorted((a, b) -> light(b) - light(a)).mapToInt(c -> c).toArray();
+        if (colours.length != 3) return sprite;
+        int main = tick / 24 % 2 == 0 ? GLITCH_MAGENTA : GLITCH_CYAN, step = tick % AaaaPlusPlus.CYCLE;
+        int[] out = new int[sprite.length];
+        for (int i = 0; i < out.length; i++) out[i] = sprite[i] == colours[1] ? main : sprite[i];
+        if (step >= 60) return out;
+        Random r = new Random((tick / 6 * 31L + 7) * 0x9E3779B97F4A7C15L);
+        boolean burst = step < 30;
+        if (burst) {
+            int[] scrambled = {colours[0], GLITCH_MAGENTA, colours[2], GLITCH_CYAN};
+            for (int b = 0; b < 3; b++) {
+                int x0 = r.nextInt(4) * 4, y0 = r.nextInt(4) * 4, kind = r.nextInt(4);
+                for (int i = 0; i < 16; i++) {
+                    int at = (y0 + i / 4) * SIZE + x0 + i % 4;
+                    if (out[at] != 0) out[at] = scrambled[(i % 4 * (i / 4) + i % 2 + kind) & 3];
                 }
-                out[row * SIZE + col] = c;
+            }
+        }
+        for (int s = burst ? 3 : r.nextInt(2); s > 0; s--) {
+            int from = r.nextInt(SIZE), to = Math.min(SIZE, from + (burst ? 2 + r.nextInt(3) : 1)),
+                    shift = (burst ? 2 + r.nextInt(3) : 1) * (r.nextBoolean() ? 1 : -1);
+            for (int y = from; y < to; y++) {
+                int[] row = Arrays.copyOfRange(out, y * SIZE, (y + 1) * SIZE);
+                for (int x = 0; x < SIZE; x++) out[y * SIZE + x] = x - shift < 0 || x - shift >= SIZE ? 0 : row[x - shift];
             }
         }
         return out;
+    }
+
+    private static int light(int c) {
+        return (c >> 16 & 0xFF) + (c >> 8 & 0xFF) + (c & 0xFF);
     }
 
     private static int mix(int top, int under) {
@@ -423,7 +507,8 @@ public class Ghosts {
      * The frame a walking sprite shows: its graphics are six 16x16 frames (down, up, left; then the same walking),
      * right is left mirrored. Mid-step shows the walking frame, down and up mirrored on every other step.
      */
-    private static int[] sprite(Game game, int id, int palette, int facing, int x, int y) {
+    private static int[] sprite(Game game, int id, int markPalette, int facing, int x, int y) {
+        int palette = markPalette & 7; // without GLITCHED
         // The palette the game draws them in (OBJECT_PALETTE): their own, or the colour they picked (PlayerSprites).
         int[][] frames = game.sprites.computeIfAbsent(id << 3 | palette, k -> frames(game.rom, game.at.sprites, id, palette));
         if (frames == null) frames = game.sprites.computeIfAbsent(SPRITE_CHRIS << 3 | palette, k -> frames(game.rom, game.at.sprites, SPRITE_CHRIS, palette));

@@ -52,13 +52,13 @@
 					<img class="reward" src="/api/v1/game/icons/{win.dex}.png" alt={win.reward} width="112" height="112" />
 					{#each Array(10) as _, i (i)}<span class="spark" style="--i:{i}"></span>{/each}
 				{:else}
-					<img class="reward bow" src="/api/v1/hall-of-fame/{win.plusPlus ? 'aaaa-plus-plus' : 'aaaa-plus'}.png" alt={win.plusPlus ? 'AAAA++' : 'AAAA+'} width="112" height="112" />
+					<img class="reward bow" class:strip={win.plusPlus} src="/api/v1/hall-of-fame/{win.plusPlus ? 'aaaa-plus-plus.png?strip' : 'aaaa-plus.png'}" alt={win.plusPlus ? 'AAAA++' : 'AAAA+'} width="112" height="112" />
 				{/if}
 			</div>
 			{#if win.plusPlus}
 				{#if win.reward}
 					<p class="got"><strong>Shiny {win.reward} ✦</strong> is yours!</p>
-					<p class="fine">Lv 50 · knows Tri Attack · arriving in your party or a PC box · your live ghost now glitches</p>
+					<p class="fine">Lv 50 · knows Tri Attack · arriving in your party or a PC box · your trainer now walks glitched, for everyone to see</p>
 				{:else}
 					<p class="got">0x79 broken again. <strong>AAAA++ glitches before you.</strong></p>
 				{/if}
@@ -154,6 +154,20 @@
 		image-rendering: pixelated;
 		filter: drop-shadow(0 0 10px rgb(255 230 140 / 0.9));
 		animation: burst 0.8s 0.2s cubic-bezier(0.2, 1.8, 0.4, 1) both, bob 2.4s 1s ease-in-out infinite;
+	}
+	/* 60 pictures side by side (backend AaaaPlusPlus.glitched), 50 ms each. */
+	.strip {
+		object-fit: cover;
+		object-position: calc(100% * 2 / 59) 0;
+		animation: strip 3s steps(60, jump-none) infinite;
+	}
+	@keyframes strip {
+		from {
+			object-position: 0 0;
+		}
+		to {
+			object-position: 100% 0;
+		}
 	}
 	.bow {
 		filter: drop-shadow(0 0 10px rgb(255 40 70 / 0.9));
@@ -260,6 +274,7 @@
 	@media (prefers-reduced-motion: reduce) {
 		.card,
 		.reward,
+		.strip,
 		.rays,
 		.spark,
 		.balls li.now,

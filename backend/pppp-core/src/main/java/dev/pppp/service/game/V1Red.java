@@ -153,7 +153,7 @@ public final class V1Red {
     }
 
     /**
-     * AAAA++ on a ROM this one patched: the AAAA++ team over AAAA's record, then AaaaPlusPlus.patch (max DVs 15/15/15/15,
+     * AAAA++ on a ROM this one patched: the AAAA++ team over AAAA's record, then AaaaPlusPlus.patch (perfect DVs that count as shiny,
      * glitched palette, glitched words, staying). The same array when patch did not change the ROM it came from.
      */
     public byte[] plusPlus(byte[] rom) {
