@@ -19,6 +19,7 @@ import dev.pppp.service.game.PlayerPic;
 import dev.pppp.service.game.PlayerSprites;
 import dev.pppp.service.game.PokecenterDig;
 import dev.pppp.service.game.AaaaPlus;
+import dev.pppp.service.game.AaaaPlusPlus;
 import dev.pppp.service.game.V1Red;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -78,6 +79,10 @@ public class PlayerConsoles {
     private final List<BiConsumer<String, String>> battleListeners = new CopyOnWriteArrayList<>();
     /** Per running console without AAAA+ yet: turns it on in the running cartridge (AaaaPlus; a first win, dev). */
     private final Map<String, Runnable> aaaaPlusOn = new ConcurrentHashMap<>();
+    /** Per running console without AAAA++ yet: turns it on in the running cartridge (AaaaPlusPlus; 11th AAAA+ win, dev). */
+    private final Map<String, Runnable> aaaaPlusPlusOn = new ConcurrentHashMap<>();
+    /** Whether a player has unlocked AAAA++ (11 AAAA+ wins); wired by ProgressTracker. */
+    private volatile java.util.function.Predicate<String> plusPlusEligible = user -> false;
     private final List<BiConsumer<String, MoveLearning.Moment>> learnListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, BattleFoe.Reading>> foeListeners = new CopyOnWriteArrayList<>();
     /** When each player last did something (a button, or the browser's activity ping): userId -> epoch ms. */
@@ -428,6 +433,7 @@ public class PlayerConsoles {
         idle(userId);
         Console c = consoles.remove(userId);
         aaaaPlusOn.remove(userId);
+        aaaaPlusPlusOn.remove(userId);
         idleSince.remove(userId);
         lastActive.remove(userId);
         if (c == null) return;
@@ -509,6 +515,26 @@ public class PlayerConsoles {
             return null;
         });
         return true;
+    }
+
+    /** Turns AAAA++ on in this running console now (11th AAAA+ win, or dev). False when not running. */
+    public boolean aaaaPlusPlus(String userId) {
+        Console c = consoles.get(userId);
+        if (c == null) return false;
+        Runnable on = aaaaPlusPlusOn.get(userId);
+        if (on != null) c.host().withBus(bus -> {
+            on.run();
+            return null;
+        });
+        return true;
+    }
+
+    public void plusPlusEligible(java.util.function.Predicate<String> eligible) {
+        this.plusPlusEligible = eligible;
+    }
+
+    public void glitchedGhosts(java.util.function.Predicate<String> glitched) {
+        ghosts.glitched(glitched);
     }
 
     public void onBattle(BiConsumer<String, String> listener) {
@@ -672,6 +698,7 @@ public class PlayerConsoles {
         players.saveSpriteColor(userId, color);
         Console c = consoles.remove(userId);
         aaaaPlusOn.remove(userId);
+        aaaaPlusPlusOn.remove(userId);
         idleSince.remove(userId);
         lastActive.remove(userId); // open() below sets it again for a running one
         if (c == null) return;
@@ -899,12 +926,16 @@ public class PlayerConsoles {
         V1Red red = new V1Red(words.aaaa().name());
         boolean aaaa = features.on(Feature.AAAA), helicopter = features.on(Feature.HELICOPTER);
         boolean intro = features.on(Feature.INTRO) || features.on(Feature.OAK_FACE) || features.on(Feature.NAMES) || helicopter;
-        // AAAA+ (AaaaPlus) for a player who beat AAAA once: at boot, or from their first win on (the bytes kept here).
-        AtomicBoolean plus = new AtomicBoolean(aaaa && players.aaaaCalls(userId).containsKey("beaten"));
+        // AAAA+ (AaaaPlus) for a player who beat AAAA once; AAAA++ (AaaaPlusPlus) once they beat AAAA+ 11 times.
+        AtomicBoolean plusPlus = new AtomicBoolean(aaaa && (players.aaaaPlusPlusUnlocked(userId) || plusPlusEligible.test(userId)));
+        AtomicBoolean plus = new AtomicBoolean(plusPlus.get() || (aaaa && players.aaaaCalls(userId).containsKey("beaten")));
         AtomicReference<Map<Integer, Integer>> upgrade = new AtomicReference<>(Map.of());
+        AtomicReference<Map<Integer, Integer>> upgradePPFromBase = new AtomicReference<>(Map.of()),
+                upgradePPFromPlus = new AtomicReference<>(Map.of());
         AtomicReference<byte[]> redGfx = new AtomicReference<>();
         AtomicReference<Map<Integer, Integer>> creditsOn = new AtomicReference<>(Map.of()), creditsOff = new AtomicReference<>(Map.of());
-        AtomicBoolean creditsLive = new AtomicBoolean();
+        AtomicReference<Map<Integer, Integer>> creditsPPOn = new AtomicReference<>(Map.of()), creditsPPOff = new AtomicReference<>(Map.of());
+        AtomicBoolean creditsLive = new AtomicBoolean(), creditsPPLive = new AtomicBoolean();
         host.insert(game, cartridges.require(game), files.playerBatterySave(userId, game), rom -> {
             if (aaaa) rom = red.patch(AaaaCalls.patch(rom, AaaaCalls.stage(players.aaaaCalls(userId)), brand, words.aaaa()));
             if (features.on(Feature.CREDITS)) rom = Credits.patch(rom, words.credits());
@@ -915,12 +946,21 @@ public class PlayerConsoles {
             rom = CableClubRooms.patch(rom); // last of the chain: it takes zeros the others left
             if (!aaaa) return rom;
             byte[] reloaded = red.plus(rom); // its own bank tails, after everything else
+            byte[] reloadedPP = red.plusPlus(rom);
             redGfx.set(AaaaPlus.gfx(rom));
-            byte[] out = plus.get() ? reloaded : rom;
+            byte[] out = plusPlus.get() ? reloadedPP : plus.get() ? reloaded : rom;
             if (!plus.get()) upgrade.set(AaaaPlus.firstWin(rom, reloaded));
-            byte[] withCredits = AaaaPlus.credits(out, features.on(Feature.CREDITS) ? words.credits() : null);
+            if (!plusPlus.get()) {
+                upgradePPFromBase.set(AaaaPlus.diff(rom, reloadedPP));
+                upgradePPFromPlus.set(AaaaPlus.diff(reloaded, reloadedPP));
+            }
+            String named = features.on(Feature.CREDITS) ? words.credits() : null;
+            byte[] withCredits = AaaaPlus.credits(out, named);
             creditsOn.set(AaaaPlus.diff(out, withCredits));
             creditsOff.set(AaaaPlus.diff(withCredits, out));
+            byte[] withCreditsPP = AaaaPlusPlus.credits(reloadedPP, named);
+            creditsPPOn.set(AaaaPlus.diff(reloadedPP, withCreditsPP));
+            creditsPPOff.set(AaaaPlus.diff(withCreditsPP, reloadedPP));
             return out;
         });
         if (aaaa) {
@@ -930,22 +970,44 @@ public class PlayerConsoles {
                 host.patchRom(upgrade.get());
                 plus.set(true);
                 aaaaPlusOn.remove(userId);
+        aaaaPlusPlusOn.remove(userId);
+            };
+            Runnable turnOnPP = () -> {
+                if (plusPlus.get()) return;
+                Map<Integer, Integer> patch = plus.get() ? upgradePPFromPlus.get() : upgradePPFromBase.get();
+                if (patch.isEmpty()) return;
+                host.patchRom(patch);
+                plus.set(true);
+                plusPlus.set(true);
+                aaaaPlusOn.remove(userId);
+        aaaaPlusPlusOn.remove(userId);
+                aaaaPlusPlusOn.remove(userId);
             };
             if (!plus.get()) aaaaPlusOn.put(userId, turnOn);
-            // A win over AAAA+ is "beaten-plus"; the first win over AAAA turns AAAA+ on in the running cartridge.
+            if (!plusPlus.get()) aaaaPlusPlusOn.put(userId, turnOnPP);
+            // A win over AAAA++ is "beaten-plus-plus", AAAA+ is "beaten-plus"; the first win over AAAA turns AAAA+ on.
             host.afterFrame(AaaaCalls.battles(outcome -> {
-                String told = plus.get() && "beaten".equals(outcome) ? "beaten-plus" : outcome;
+                String told = !"beaten".equals(outcome) ? outcome
+                        : plusPlus.get() ? "beaten-plus-plus"
+                        : plus.get() ? "beaten-plus" : outcome;
                 battleListeners.forEach(l -> l.accept(userId, told));
                 if ("beaten".equals(outcome)) turnOn.run();
-                // the credits that roll after a win over AAAA+: inverted, naming CREDITS_NAME, until the next battle
                 if ("beaten-plus".equals(told) && !creditsOn.get().isEmpty() && !creditsLive.getAndSet(true))
                     host.patchRom(creditsOn.get());
+                if ("beaten-plus-plus".equals(told) && !creditsPPOn.get().isEmpty() && !creditsPPLive.getAndSet(true))
+                    host.patchRom(creditsPPOn.get());
             }));
-            host.afterFrame(AaaaPlus.untilNextBattle(creditsLive::get, () -> {
+            host.afterFrame(AaaaPlus.untilNextBattle(() -> creditsLive.get() || creditsPPLive.get(), () -> {
                 if (creditsLive.getAndSet(false)) host.patchRom(creditsOff.get());
+                if (creditsPPLive.getAndSet(false)) host.patchRom(creditsPPOff.get());
             }));
-            if (redGfx.get() != null) host.afterFrame(AaaaPlus.hook(plus::get, redGfx.get(),
-                    () -> Thread.ofVirtual().start(() -> players.markAaaaPlusSeen(userId))));
+            host.afterFrame(AaaaPlusPlus.creditsGlitch(creditsPPLive::get));
+            if (redGfx.get() != null) {
+                host.afterFrame(AaaaPlus.hook(() -> plus.get() && !plusPlus.get(), redGfx.get(),
+                        () -> Thread.ofVirtual().start(() -> players.markAaaaPlusSeen(userId))));
+                host.afterFrame(AaaaPlusPlus.hook(plusPlus::get, redGfx.get(),
+                        () -> Thread.ofVirtual().start(() -> players.markAaaaPlusPlusSeen(userId))));
+            }
         }
         host.afterFrame(PokecenterDig.patientReceptionist(host::isLinked));
         host.afterFrame(BattleFoe.hook(reading -> foeListeners.forEach(l -> l.accept(userId, reading))));

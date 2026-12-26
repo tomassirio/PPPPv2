@@ -4,7 +4,7 @@
 
 import { api } from '#lib/api.ts';
 import { autoOpen } from '#lib/autoOpen.svelte.ts';
-import { countdown, eol, stirs } from '#lib/eol.svelte.ts';
+import { countdown, eol, glitch, stirs } from '#lib/eol.svelte.ts';
 
 export type Grant = { gift: string; name: string; quantity: number; pokemon: boolean };
 export type Tier = 'common' | 'rare' | 'epic' | 'legendary';
@@ -34,7 +34,7 @@ const key = (user: string) => `pppp.daily:${user}`;
 
 /** Opens the dialog when today counted and this browser has not shown this day yet. */
 export function maybeShow(user: string) {
-	if (!autoOpen.daily || eol.open || stirs.open || countdown.open) return; // the season's notices first: they call this again once closed
+	if (!autoOpen.daily || eol.open || stirs.open || glitch.open || countdown.open) return; // the season's notices first: they call this again once closed
 	const d = daily.data;
 	if (!d?.today) return;
 	try {

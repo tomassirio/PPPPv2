@@ -127,6 +127,8 @@ public class ProgressTracker {
         this.cartridges = cartridges;
         this.repo = repo;
         this.events = events;
+        consoles.plusPlusEligible(userId -> players.aaaaPlusPlusUnlocked(userId) || repo.plusWins(userId).size() >= AaaaPlus.REWARDS.size());
+        consoles.glitchedGhosts(userId -> has(userId, "aaaa-plus-plus"));
         // Red's win is told by the battle hook as the battle ends: the save's flag flips only seconds before the credits
         // (which swap the WRAM bank out), so a once-a-second reading rarely saw it in his room.
         consoles.onBattle((userId, outcome) -> {
@@ -138,7 +140,11 @@ public class ProgressTracker {
             if ("beaten-plus".equals(outcome)) { // AAAA+: every win counts, the nth pays out the nth reward
                 int n = repo.savePlusWin(userId, System.currentTimeMillis(), team);
                 unlockNow(userId, "aaaa-plus");
-                if (n >= AaaaPlus.REWARDS.size()) unlockNow(userId, "aaaa-plus-all");
+                if (n >= AaaaPlus.REWARDS.size()) {
+                    unlockNow(userId, "aaaa-plus-all");
+                    players.markAaaaPlusPlusUnlocked(userId);
+                    consoles.aaaaPlusPlus(userId);
+                }
                 String reward = AaaaPlus.reward(n);
                 if (reward != null) gifts.add(userId, AaaaPlus.GIFT + n, 1);
                 Map<String, Object> win = new HashMap<>(Map.of("user", userId, "number", n, "total", AaaaPlus.REWARDS.size()));
@@ -147,6 +153,18 @@ public class ProgressTracker {
                     win.put("dex", AaaaPlus.DEX.get(n - 1));
                 }
                 events.publishEvent(new LiveEvent("AAAA_PLUS_WIN", win));
+            }
+            if ("beaten-plus-plus".equals(outcome)) { // AAAA++: Lv 121 glitched summit boss; first win pays out Shiny Porygon2
+                int n = repo.savePlusPlusWin(userId, System.currentTimeMillis(), team);
+                unlockNow(userId, "aaaa-plus-plus");
+                Map<String, Object> win = new HashMap<>(Map.of("user", userId, "number", n));
+                if (n == 1) {
+                    gifts.add(userId, AaaaPlusPlus.GIFT, 1);
+                    win.put("reward", AaaaPlusPlus.REWARD);
+                    win.put("dex", AaaaPlusPlus.REWARD_DEX);
+                    win.put("shiny", true);
+                }
+                events.publishEvent(new LiveEvent("AAAA_PLUS_PLUS_WIN", win));
             }
         });
     }
@@ -263,6 +281,12 @@ public class ProgressTracker {
                 n++;
                 out.add(new HallOfFameEntry(user, HallOfFameEntry.AAAA_PLUS, n, win.getKey(), win.getValue(),
                         AaaaPlus.reward(n), AaaaPlus.reward(n) == null ? null : AaaaPlus.DEX.get(n - 1)));
+            }
+            n = 0;
+            for (var win : repo.plusPlusWins(user).entrySet()) {
+                n++;
+                out.add(new HallOfFameEntry(user, HallOfFameEntry.AAAA_PLUS_PLUS, n, win.getKey(), win.getValue(),
+                        n == 1 ? AaaaPlusPlus.REWARD : null, n == 1 ? AaaaPlusPlus.REWARD_DEX : null));
             }
         }
         out.sort(Comparator.comparingLong(HallOfFameEntry::at).reversed()

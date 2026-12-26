@@ -158,7 +158,8 @@ public class MysteryGifts {
             for (String next : gifts.all(id)) {
                 String[] parts = next.split(":");
                 GiftMon.Spec plus = AaaaPlus.spec(parts[0]);
-                Gift gift = plus != null ? new Gift(parts[0], plus.species() + " (Lv " + plus.level() + ")", 1, true)
+                if (plus == null) plus = AaaaPlusPlus.spec(parts[0]);
+                Gift gift = plus != null ? new Gift(parts[0], (plus.shiny() ? "Shiny " : "") + plus.species() + " (Lv " + plus.level() + ")", 1, true)
                         : CATALOG.stream().filter(g -> g.id().equals(parts[0])).findFirst().orElse(null);
                 int quantity = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
                 if (gift == null) { // retired from the catalog: dropped

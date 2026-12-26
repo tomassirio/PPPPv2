@@ -9,12 +9,12 @@
 	import { loadPrefs } from '#lib/audio.ts';
 	import { chime } from '#lib/teaser.ts';
 
-	type Win = { user: string; number: number; total: number; reward?: string; dex?: number };
+	type Win = { user: string; number: number; total?: number; reward?: string; dex?: number; shiny?: boolean; plusPlus?: boolean };
 	let win = $state<Win | null>(null);
 	let dialog = $state<HTMLDialogElement>();
 
-	$effect(() =>
-		on('AAAA_PLUS_WIN', (w: Win) => {
+	$effect(() => {
+		const celebrate = (w: Win) => {
 			if (w.user !== session.me?.id) return;
 			win = w;
 			if (loadPrefs().on) {
@@ -22,8 +22,13 @@
 				chime([[392, 0.12], [523.3, 0.12], [659.3, 0.12], [784, 0.24], [659.3, 0.12], [784, 0.12], [1046.5, 0.7]], 0.07);
 			}
 			buzz([40, 40, 40, 40, 120, 60, 200]);
-		})
-	);
+		};
+		const offs = [
+			on('AAAA_PLUS_WIN', (w: Win) => celebrate(w)),
+			on('AAAA_PLUS_PLUS_WIN', (w: Win) => celebrate({ ...w, plusPlus: true }))
+		];
+		return () => offs.forEach((off) => off());
+	});
 	$effect(() => {
 		if (win && dialog && !dialog.open) dialog.showModal();
 	});
@@ -37,9 +42,9 @@
 {#if win}
 	<dialog bind:this={dialog} class="aaaa-win" aria-labelledby="aaaa-win-title" onclose={() => (win = null)}
 		onclick={(e) => e.target === dialog && close()}>
-		<div class="card">
-			<p class="kicker">Mt. Silver</p>
-			<h2 id="aaaa-win-title">AAAA+ defeated!</h2>
+		<div class="card" class:glitch={win.plusPlus}>
+			<p class="kicker">{win.plusPlus ? 'Mt. Silver · 0x79' : 'Mt. Silver'}</p>
+			<h2 id="aaaa-win-title">{win.plusPlus ? 'AAAA++ defeated!' : 'AAAA+ defeated!'}</h2>
 			<p class="count">Win #{win.number}</p>
 			<div class="stage" aria-hidden={!win.reward}>
 				<div class="rays"></div>
@@ -47,20 +52,29 @@
 					<img class="reward" src="/api/v1/game/icons/{win.dex}.png" alt={win.reward} width="112" height="112" />
 					{#each Array(10) as _, i (i)}<span class="spark" style="--i:{i}"></span>{/each}
 				{:else}
-					<img class="reward bow" src="/api/v1/hall-of-fame/aaaa-plus.png" alt="AAAA+" width="112" height="112" />
+					<img class="reward bow" src="/api/v1/hall-of-fame/{win.plusPlus ? 'aaaa-plus-plus' : 'aaaa-plus'}.png" alt={win.plusPlus ? 'AAAA++' : 'AAAA+'} width="112" height="112" />
 				{/if}
 			</div>
-			{#if win.reward}
+			{#if win.plusPlus}
+				{#if win.reward}
+					<p class="got"><strong>Shiny {win.reward} ✦</strong> is yours!</p>
+					<p class="fine">Lv 50 · knows Tri Attack · arriving in your party or a PC box · your live ghost now glitches</p>
+				{:else}
+					<p class="got">0x79 broken again. <strong>AAAA++ glitches before you.</strong></p>
+				{/if}
+			{:else if win.reward}
 				<p class="got"><strong>{win.reward}</strong> is yours!</p>
 				<p class="fine">Lv 10 · arriving in a moment in your party, or in a PC box if it's full · 1 in 8192 it's shiny</p>
 			{:else}
 				<p class="got">Every reward is yours. <strong>AAAA+ bows to you.</strong></p>
 			{/if}
-			<ol class="balls" aria-label="{Math.min(win.number, win.total)} of {win.total} rewards won">
-				{#each Array(win.total) as _, i (i)}
-					<li class:won={i < win.number} class:now={i === win.number - 1}></li>
-				{/each}
-			</ol>
+			{#if win.total}
+				<ol class="balls" aria-label="{Math.min(win.number, win.total)} of {win.total} rewards won">
+					{#each Array(win.total) as _, i (i)}
+						<li class:won={i < win.number} class:now={i === win.number - 1}></li>
+					{/each}
+				</ol>
+			{/if}
 			<button type="button" class="claim" onclick={close}>{win.reward ? 'Claim!' : 'GG'}</button>
 		</div>
 	</dialog>
@@ -88,6 +102,15 @@
 		border: 2px solid #ff3355;
 		box-shadow: 0 0 0 4px rgb(255 51 85 / 0.2), 0 0 48px rgb(255 30 60 / 0.55);
 		animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+	}
+	.card.glitch {
+		background: linear-gradient(160deg, #140826, #080612 60%, #1c081a);
+		border-color: #10f0e0;
+		box-shadow: 0 0 0 4px rgb(16 240 224 / 0.2), 0 0 48px rgb(255 32 80 / 0.55);
+	}
+	.card.glitch h2 {
+		color: #10f0e0;
+		text-shadow: 2px 0 #ff2050, -2px 0 #10f0e0, 0 2px 0 #000;
 	}
 	.kicker {
 		margin: 0;

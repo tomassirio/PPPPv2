@@ -226,7 +226,10 @@ public class Ghosts {
             int sx = SCREEN_X + s.x - x, sy = SCREEN_Y + s.y - y;
             if (other.equals(userId) || !here.equals(s.map) || !sees(userId, other, here) || sx <= -SIZE || sx >= SCREEN_W
                     || sy <= -SIZE || sy >= SCREEN_H) return;
-            if (s.sprite != null) ghosts.add(new Drawn(s.sprite, sx, sy));
+            if (s.sprite != null) {
+                int[] pic = glitched.test(other) ? glitchSprite(s.sprite, (int) ((System.currentTimeMillis() / 120) & 7)) : s.sprite;
+                ghosts.add(new Drawn(pic, sx, sy));
+            }
             seen.add(new OnScreen(other, sx, sy));
         });
         return List.copyOf(seen);
@@ -328,9 +331,15 @@ public class Ghosts {
 
     /** Who is at the other end of a player's link cable (null: none): PlayerConsoles here, the link sessions on the brain. */
     private volatile Function<String, String> peers = user -> null;
+    /** Players who beat AAAA++: their live ghost sprite renders with a MissingNo.-style glitch. */
+    private volatile java.util.function.Predicate<String> glitched = user -> false;
 
     public void peers(Function<String, String> peers) {
         this.peers = peers;
+    }
+
+    public void glitched(java.util.function.Predicate<String> glitched) {
+        this.glitched = glitched;
     }
 
     /** Everyone sees everyone on a map, but in a link room only their own partner. */
@@ -378,6 +387,32 @@ public class Ghosts {
                         | mix(c & 0xFF, under & 0xFF);
             }
         }
+    }
+
+    /**
+     * MissingNo.-style glitch on a 16x16 ghost sprite for players who beat AAAA++: keeps the silhouette recognizable
+     * while shifting 3 horizontal scanline bands and tinting alternating glitch rows with cyan/magenta static.
+     */
+    static int[] glitchSprite(int[] sprite, int phase) {
+        int[] out = new int[SIZE * SIZE];
+        int bandA = (phase * 2 + 2) % SIZE;
+        int bandB = (phase * 3 + 7) % SIZE;
+        int bandC = (phase * 5 + 11) % SIZE;
+        for (int row = 0; row < SIZE; row++) {
+            int shift = row == bandA ? 2 : row == bandB ? -2 : row == bandC ? 1 : 0;
+            for (int col = 0; col < SIZE; col++) {
+                int srcCol = col - shift;
+                int c = srcCol >= 0 && srcCol < SIZE ? sprite[row * SIZE + srcCol] : 0;
+                if (c != 0) {
+                    if (row == bandA) c = 0xFF000000 | (((col + phase) & 1) == 0 ? 0xFF2050 : 0x10F0E0);
+                    else if (row == bandB) c = 0xFF000000 | (~c & 0xFFFFFF);
+                } else if (col >= SIZE - 2 && (row == bandA || row == bandC) && ((row + col + phase) & 1) == 0) {
+                    c = 0xFF10F0E0; // MissingNo. edge static pixel
+                }
+                out[row * SIZE + col] = c;
+            }
+        }
+        return out;
     }
 
     private static int mix(int top, int under) {

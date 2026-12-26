@@ -270,7 +270,8 @@ class ScoreboardApiTest {
                 .andExpect(jsonPath("$.achievements[?(@.id == 'champion-of-johto')].name").value(org.hamcrest.Matchers.contains("Champion of Johto")))
                 .andExpect(jsonPath("$.achievements[?(@.hidden == true)].id").value(org.hamcrest.Matchers.containsInAnyOrder(
                         "the-silent-summit", "full-house", "low-level", "perfect-specimen", "pokerus", "shining-legend",
-                        "lone-wolf", "grand-collector", "millionaire", "aaaa-plus", "aaaa-plus-all", "gotta-catch-em-all")));
+                        "lone-wolf", "grand-collector", "millionaire", "aaaa-plus", "aaaa-plus-all", "aaaa-plus-plus",
+                        "gotta-catch-em-all")));
         mvc.perform(get("/api/v1/players/gold@x.y/achievements").with(misty))
                 .andExpect(jsonPath("$.achievements[?(@.id == 'the-silent-summit')].name").value(org.hamcrest.Matchers.contains((Object) null)));
 
@@ -324,6 +325,24 @@ class ScoreboardApiTest {
         redis.opsForHash().put("pibs:player:misty@x.y", "aaaaPlusSeen", "1");
         mvc.perform(get("/api/v1/hall-of-fame").with(misty))
                 .andExpect(jsonPath("$.plus").value(true))
+                .andExpect(jsonPath("$.plusPlus").value(false))
                 .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS')].user").value(org.hamcrest.Matchers.contains("gold@x.y")));
+    }
+
+    @Test
+    @Order(7)
+    void aaaaPlusPlusStaysHiddenUntilUnlockedOrSeen() throws Exception {
+        progressRepo.savePlusPlusWin("gold@x.y", 2000, List.of());
+        var misty = user("misty@x.y").roles("PLAYER");
+        mvc.perform(get("/api/v1/hall-of-fame").with(misty))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plusPlus").value(false))
+                .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS_PLUS')]").isEmpty());
+        mvc.perform(get("/api/v1/hall-of-fame/aaaa-plus-plus.png").with(misty)).andExpect(status().isNotFound());
+        redis.opsForHash().put("pibs:player:misty@x.y", "aaaaPlusPlus", "1");
+        mvc.perform(get("/api/v1/hall-of-fame").with(misty))
+                .andExpect(jsonPath("$.plusPlus").value(true))
+                .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS_PLUS')].user").value(org.hamcrest.Matchers.contains("gold@x.y")))
+                .andExpect(jsonPath("$.entries[?(@.kind == 'AAAA_PLUS_PLUS')].reward").value(org.hamcrest.Matchers.contains("Porygon2")));
     }
 }

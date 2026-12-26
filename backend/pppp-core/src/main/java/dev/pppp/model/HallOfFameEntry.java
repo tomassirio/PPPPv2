@@ -11,7 +11,7 @@ import java.util.List;
  */
 public record HallOfFameEntry(String user, String kind, int number, long at, List<Mon> team, String reward,
                               Integer rewardDex) {
-    public static final String ELITE_FOUR = "ELITE_FOUR", RED = "RED", AAAA_PLUS = "AAAA_PLUS";
+    public static final String ELITE_FOUR = "ELITE_FOUR", RED = "RED", AAAA_PLUS = "AAAA_PLUS", AAAA_PLUS_PLUS = "AAAA_PLUS_PLUS";
 
     public HallOfFameEntry(String user, String kind, int number, long at, List<Mon> team) {
         this(user, kind, number, at, team, null, null);

@@ -68,6 +68,16 @@ class DevLoginController {
         return why == null ? "ok: walk up and press A" : why;
     }
 
+    /** AAAA++ locally: unlocks AAAA++ for the player, turns it on in their running console, and warps below Red. */
+    @GetMapping("/dev/aaaa-pp")
+    String aaaaPlusPlus(@RequestParam String user) {
+        String id = user.toLowerCase(Locale.ROOT);
+        redis.opsForHash().putIfAbsent("pibs:player:" + id, "call:beaten", Long.toString(System.currentTimeMillis()));
+        redis.opsForHash().putIfAbsent("pibs:player:" + id, "aaaaPlusPlus", Long.toString(System.currentTimeMillis()));
+        String why = (String) consoles.call(id, "dev.aaaaPlusPlus", null);
+        return why == null ? "ok: walk up and press A (AAAA++)" : why;
+    }
+
     /** Drops a running console's party to 1 HP: walk into tall grass, lose, black out, and a bloodstain is left. */
     @GetMapping("/dev/faint")
     String faint(@RequestParam String user) {
