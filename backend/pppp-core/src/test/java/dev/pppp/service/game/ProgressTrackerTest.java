@@ -465,6 +465,9 @@ class ProgressTrackerTest {
         verify(consoles).onBattle(battle.capture());
         battle.getValue().accept(ASH, "beaten");
         assertThat(tracker.unlockedBy("the-silent-summit")).isEqualTo(1);
+        battle.getValue().accept(ASH, "beaten-plus");
+        battle.getValue().accept(ASH, "beaten-plus-plus");
+        assertThat(tracker.scoreboard().getFirst().medals()).contains("the-silent-summit", "aaaa-plus", "aaaa-plus-plus");
     }
 
     /** The Cable Club steps from a reading: a starter, then Mr. Pokémon's Mystery Egg, then the egg given to Elm. */

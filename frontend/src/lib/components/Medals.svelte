@@ -1,12 +1,16 @@
 <script lang="ts">
-	// Medals beside a Pib's name: the Elite Four (Hall of Fame, gold), Red on Mt. Silver (silver), only once earned,
+	// Medals beside a Pib's name: the Elite Four (bronze), then Mt. Silver's trainer: AAAA (silver), AAAA+ (gold)
+	// and AAAA++ (glitched), only once earned,
 	// and the longest run at #1 on the scoreboard of anyone (violet, a gold crown; it moves when someone beats it). ids: the achievement ids they hold (others are ignored); size: the medal's height in px.
 	import { board } from '#lib/board.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	let { ids = [], size = 30 }: { ids?: string[]; size?: number } = $props();
 	// Mt. Silver's trainer is Red until the viewer has beaten him themselves (no spoiler; as /hall-of-fame's rival).
-	const beat = $derived(board.rows.find((r) => r.userId === session.me?.id)?.medals?.includes('the-silent-summit') ?? false);
+	// Nor are AAAA+ and AAAA++ named to anyone who has not beaten them.
+	const mine = $derived(board.rows.find((r) => r.userId === session.me?.id)?.medals ?? []);
+	const beat = $derived(mine.includes('the-silent-summit'));
+	const secret = (id: string, name: string) => (mine.includes(id) ? `Beat ${name} on Mt. Silver` : '??? on Mt. Silver');
 
 	// Pixel art on a 14x20 grid, [x, y, w, h, part]: a striped ribbon, its clasp, the disc's rim, face, shade and shine,
 	// then an emblem (a star; Mt. Silver's snowy peak).
@@ -19,6 +23,18 @@
 	];
 	const STAR: Px[] = [[6, 11, 2, 2, 'em'], [3, 13, 8, 1, 'em'], [4, 14, 6, 1, 'em'], [5, 15, 4, 1, 'em'], [4, 16, 2, 1, 'em'], [8, 16, 2, 1, 'em']];
 	const PEAK: Px[] = [[6, 12, 2, 1, 'snow'], [5, 13, 4, 1, 'em'], [6, 13, 2, 1, 'snow'], [4, 14, 6, 1, 'em'], [3, 15, 8, 2, 'em']];
+	// AAAA+: the peak with his two red eyes in it.
+	const EYES: Px[] = [...PEAK, [5, 15, 1, 1, 'gem'], [8, 15, 1, 1, 'gem']];
+	// AAAA++: the same medal cut into rows, some torn sideways (row -> px), with stray blocks. Each row's class (t0-t3)
+	// lets the style jerk it about. tools/eol-report/build.py draws the same one, still.
+	const TORN: Record<number, number> = { 3: -1, 4: -1, 10: 2, 11: 2, 14: -2, 17: 1 };
+	const NOISE: Px[] = [[0, 5, 3, 1, 'cy'], [11, 2, 3, 1, 'mg'], [9, 11, 3, 1, 'cy'], [2, 13, 3, 1, 'mg'], [10, 16, 3, 1, 'mg'], [1, 17, 2, 1, 'cy']];
+	const GLITCH: Px[] = [
+		...[...BASE, ...EYES].flatMap(([x, y, w, h, part]) =>
+			Array.from({ length: h }, (_, i): Px => [x + (TORN[y + i] ?? 0), y + i, w, 1, `${part} t${((y + i) >> 1) % 4}`])
+		),
+		...NOISE
+	];
 	const CROWN: Px[] = [
 		[3, 11, 1, 1, 'em'], [6, 11, 2, 1, 'em'], [10, 11, 1, 1, 'em'], [3, 12, 2, 1, 'em'], [6, 12, 2, 1, 'em'],
 		[9, 12, 2, 1, 'em'], [3, 13, 8, 3, 'em'], [5, 14, 1, 1, 'gem'], [8, 14, 1, 1, 'gem'], [6, 14, 2, 1, 'snow']
@@ -26,6 +42,8 @@
 	const MEDALS = $derived([
 		{ id: 'champion-of-johto', kind: 'e4', label: 'Champion: beat the Elite Four', px: [...BASE, ...STAR] },
 		{ id: 'the-silent-summit', kind: 'red', label: `Beat ${beat ? 'AAAA' : 'Red'} on Mt. Silver`, px: [...BASE, ...PEAK] },
+		{ id: 'aaaa-plus', kind: 'plus', label: secret('aaaa-plus', 'AAAA+'), px: [...BASE, ...EYES] },
+		{ id: 'aaaa-plus-plus', kind: 'glitch', label: secret('aaaa-plus-plus', 'AAAA++'), px: GLITCH },
 		{ id: 'longest-reign', kind: 'reign', label: 'Longest reign at #1 of anyone', px: [...BASE, ...CROWN] }
 	]);
 	const shown = $derived(MEDALS.filter((m) => ids.includes(m.id)));
@@ -69,11 +87,11 @@
 	}
 	/* Pixel art with a soft glow in its metal and a twinkle on the disc now and then. */
 	.medal {
-		--metal: #f5c842;
-		--deep: #7a4a00;
-		--shade: #d39a16;
-		--shine: #fff6c8;
-		--em: #a86a00;
+		--metal: #d08a4e;
+		--deep: #4f2609;
+		--shade: #a5602b;
+		--shine: #ffd9b0;
+		--em: #6f380f;
 		--rbn: #2f62d6;
 		--rbn2: #f4f6ff;
 		position: relative;
@@ -103,6 +121,52 @@
 		--em: #5b6573;
 		--rbn: #c8242b;
 		--rbn2: #1b1b20;
+	}
+	.m-plus {
+		--metal: #f5c842;
+		--deep: #7a4a00;
+		--shade: #d39a16;
+		--shine: #fff6c8;
+		--em: #8a5400;
+		--rbn: #1b1b20;
+		--rbn2: #f5c842;
+	}
+	.m-plus .twinkle {
+		animation-delay: 3s;
+	}
+	.m-glitch {
+		--metal: #3a2a5c;
+		--deep: #0c0716;
+		--shade: #241640;
+		--shine: #29e6ff;
+		--em: #ff2fd0;
+		--rbn: #ff2fd0;
+		--rbn2: #29e6ff;
+		/* Its colours come apart to either side. */
+		filter: drop-shadow(var(--s) 0 0 rgb(41 230 255 / 0.75)) drop-shadow(calc(var(--s) * -1) 0 0 rgb(255 47 208 / 0.75));
+	}
+	.m-glitch svg {
+		overflow: visible;
+	}
+	.cy { fill: #29e6ff; }
+	.mg { fill: #ff2fd0; }
+	.m-glitch .cy, .m-glitch .mg { animation: medal-noise 2.6s steps(1) infinite; }
+	.m-glitch .mg { animation-delay: -1.1s; }
+	.t0 { animation: medal-tear 2.6s steps(1) infinite; }
+	.t1 { animation: medal-tear 3.4s steps(1) -1s infinite reverse; }
+	.t3 { animation: medal-tear 4.2s steps(1) -2s infinite; }
+	@keyframes medal-tear {
+		0%, 100% { transform: none; }
+		70% { transform: translateX(2px); }
+		76% { transform: translateX(-2px); }
+		82% { transform: translateX(1px); }
+		88% { transform: none; }
+	}
+	@keyframes medal-noise {
+		0%, 100% { opacity: 1; }
+		40% { opacity: 0; }
+		65% { opacity: 1; transform: translate(-2px, 1px); }
+		80% { opacity: 1; transform: translate(2px, -2px); }
 	}
 	.m-reign {
 		--metal: #b9a3ff;
@@ -152,7 +216,7 @@
 		box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.twinkle { animation: none; }
+		.twinkle, .m-glitch rect { animation: none; }
 		.medal { transition: none; }
 	}
 </style>
