@@ -529,8 +529,9 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   Chart `workers.enabled` (off) adds StatefulSet `ppppv2-backend-worker` (3 replicas, on by repo variable PPPP_WORKERS; one per node by required
   anti-affinity, `workers.consolesEach` 6 as their PPPP_CONSOLES_MAX) and makes the backend pod the brain; needs
   PPPP_WORKERS_SECRET in `ppppv2-backend-env`; on in prod by repo variable PPPP_WORKERS=true. Metric `pppp_workers`.
-- Done: medals beside a Pib's name (`Medals.svelte`, pixel art): gold for the Elite Four (`champion-of-johto`), silver
-  for AAAA on Mt. Silver (`the-silent-summit`), only once earned. `ScoreRow.medals` (`ScoreRow.MEDALS` they hold);
+- Done: medals beside a Pib's name (`Medals.svelte`, pixel art): bronze for the Elite Four (`champion-of-johto`), silver
+  for AAAA on Mt. Silver (`the-silent-summit`), gold for AAAA+ (`aaaa-plus`), a glitched one for AAAA++ (`aaaa-plus-plus`;
+  both labelled "??? on Mt. Silver" to viewers who don't hold them), only once earned; the End of Life Report draws the same (build.py). `ScoreRow.medals` (`ScoreRow.MEDALS` they hold);
   shown on the profile, Your run, the /play Scoreboard tab and /scoreboard (podium and table).
 - Done: reigns at #1 (`Reigns`, brain only, every 10 s `pppp.jobs.reigns`: the scoreboard's first row with points; `ReignRepository`:
   hash `pibs:reign` {user, since}, sorted set `pibs:reigns` "user|from|to" by end, `pppp.retention.reigns` 40d, hash

@@ -182,7 +182,7 @@ export type ScoreRow = {
 	trainerName?: string | null;
 	/** Gold/Silver/Crystal: 0-2 the steps towards the Cable Club opening, 3 open; -1 or absent: another game. */
 	cableClub?: number;
-	/** Medals held: 'champion-of-johto' (the Elite Four), 'the-silent-summit' (Red), 'longest-reign' (longest run at #1). */
+	/** Medals held: 'champion-of-johto' (the Elite Four), 'the-silent-summit' (Red), 'aaaa-plus', 'aaaa-plus-plus', 'longest-reign' (longest run at #1). */
 	medals?: string[];
 };
 export type MonStatus = 'PSN' | 'PAR' | 'SLP' | 'BRN' | 'FRZ' | 'FNT';

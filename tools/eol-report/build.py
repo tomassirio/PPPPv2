@@ -84,16 +84,23 @@ _BASE = [(2,0,4,7,'rb'),(8,0,4,7,'rb'),(3,0,2,7,'rb2'),(9,0,2,7,'rb2'),(4,7,6,1,
          (4,9,6,1,'face'),(2,10,10,8,'face'),(4,18,6,1,'face'),(4,17,8,1,'sh'),(11,12,1,5,'sh'),(3,10,3,1,'hi'),(2,11,1,3,'hi')]
 _STAR = [(6,11,2,2,'em'),(3,13,8,1,'em'),(4,14,6,1,'em'),(5,15,4,1,'em'),(4,16,2,1,'em'),(8,16,2,1,'em')]
 _PEAK = [(6,12,2,1,'snow'),(5,13,4,1,'em'),(6,13,2,1,'snow'),(4,14,6,1,'em'),(3,15,8,2,'em')]
+_EYES = _PEAK + [(5,15,1,1,'gem'),(8,15,1,1,'gem')]
+# AAAA++'s, torn row by row (Medals.svelte's GLITCH)
+_TORN = {3: -1, 4: -1, 10: 2, 11: 2, 14: -2, 17: 1}
+_GLITCH = [(x + _TORN.get(y + i, 0), y + i, w, 1, c) for x, y, w, h, c in _BASE + _EYES for i in range(h)] + [
+    (0,5,3,1,'cy'),(11,2,3,1,'mg'),(9,11,3,1,'cy'),(2,13,3,1,'mg'),(10,16,3,1,'mg'),(1,17,2,1,'cy')]
 _CROWN = [(3,11,1,1,'em'),(6,11,2,1,'em'),(10,11,1,1,'em'),(3,12,2,1,'em'),(6,12,2,1,'em'),(9,12,2,1,'em'),(3,13,8,3,'em'),(5,14,1,1,'gem'),(8,14,1,1,'gem'),(6,14,2,1,'snow')]
 _PAL = {
-    "e4": dict(face="#f5c842", rim="#7a4a00", sh="#d39a16", hi="#fff6c8", em="#a86a00", rb="#2f62d6", rb2="#f4f6ff", snow="#fff", gem="#e0314b"),
+    "e4": dict(face="#d08a4e", rim="#4f2609", sh="#a5602b", hi="#ffd9b0", em="#6f380f", rb="#2f62d6", rb2="#f4f6ff", snow="#fff", gem="#e0314b"),
     "red": dict(face="#d9dee6", rim="#3d4450", sh="#a3acb9", hi="#ffffff", em="#5b6573", rb="#c8242b", rb2="#1b1b20", snow="#fff", gem="#e0314b"),
+    "plus": dict(face="#f5c842", rim="#7a4a00", sh="#d39a16", hi="#fff6c8", em="#8a5400", rb="#1b1b20", rb2="#f5c842", snow="#fff", gem="#e0314b"),
+    "glitch": dict(face="#3a2a5c", rim="#0c0716", sh="#241640", hi="#29e6ff", em="#ff2fd0", rb="#ff2fd0", rb2="#29e6ff", snow="#fff", gem="#e0314b", cy="#29e6ff", mg="#ff2fd0"),
     "reign": dict(face="#b9a3ff", rim="#2e1d66", sh="#8a6fe6", hi="#f1ecff", em="#f5c842", rb="#6a3fd4", rb2="#f5c842", snow="#fff", gem="#e0314b"),
 }
 
 
 def medal(kind, h=18):
-    px = _BASE + {"e4": _STAR, "red": _PEAK, "reign": _CROWN}[kind]
+    px = _GLITCH if kind == "glitch" else _BASE + {"e4": _STAR, "red": _PEAK, "plus": _EYES, "reign": _CROWN}[kind]
     pal = _PAL[kind]
     rects = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{hh}" fill="{pal[c]}"/>' for x, y, w, hh, c in px)
     return f'<svg class="medal" viewBox="0 0 14 20" width="{h*0.7:.1f}" height="{h}" shape-rendering="crispEdges">{rects}</svg>'
@@ -105,6 +112,10 @@ def medals(p, h=18):
         out.append(medal("e4", h))
     if "the-silent-summit" in p["achIds"]:
         out.append(medal("red", h))
+    if "aaaa-plus" in p["achIds"]:
+        out.append(medal("plus", h))
+    if "aaaa-plus-plus" in p["achIds"]:
+        out.append(medal("glitch", h))
     if p["name"] == REIGN:
         out.append(medal("reign", h))
     return f'<span class="medals">{"".join(out)}</span>' if out else ""
