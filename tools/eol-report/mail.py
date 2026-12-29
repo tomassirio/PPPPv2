@@ -1,7 +1,8 @@
 """
 Mails the report: every page as a picture in the email itself (out/pages/, from render.py) and the PDF attached.
 TO=a@b.c mails only that address (a test). Without TO it mails every Pib on the scoreboard in out/dump.json who is
-still allowlisted and not banned, once each: out/mailed.txt keeps who got it, so a rerun only retries the failures.
+still allowlisted, not banned and really played (Trainer Score 50+, as for a card in the report; EOL_ALSO_MAIL, a
+comma-separated list of addresses, gets it whatever the score), once each: out/mailed.txt keeps who got it, so a rerun only retries the failures.
 Through Brevo's SMTP relay as the backend does (pppp.mail); PPPP_MAIL_PASSWORD is the SMTP key from sops.
 """
 import json, os, smtplib, ssl, time
@@ -19,7 +20,11 @@ else:
     d = json.load(open("dump.json"))
     v = lambda k: (d.get(k) or {}).get("value")
     allowed, bans = v("allowlist") or {}, set(v("bans") or [])
-    to = [u for u, _ in v("pibs:scoreboard") or [] if u in allowed and u not in bans]
+    also = {u.strip().lower() for u in os.environ.get("EOL_ALSO_MAIL", "").split(",")}
+    played = lambda u: int((v("pibs:trainer:" + u) or {}).get("score") or 0) >= 50
+    pibs = [u for u, _ in v("pibs:scoreboard") or [] if u in allowed and u not in bans]
+    to = [u for u in pibs if played(u) or u in also]
+    print(len(pibs) - len(to), "barely played: not mailed")
     mailed_file = "mailed.txt"
 mailed = set(open(mailed_file).read().split()) if mailed_file and os.path.exists(mailed_file) else set()
 

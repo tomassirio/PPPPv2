@@ -2,14 +2,14 @@
 #
 # At 31 Dec 2026 17:00 Argentina (20:00 UTC) the backend copies Redis to /data/eol/snapshot.json (EndOfService). This
 # runs a quarter of an hour later: it waits for that copy, builds the report from it with the game's art (a backend
-# on the runner with the ROMs from the volume) and mails it to every Pib on the final scoreboard. Who got it is kept
+# on the runner with the ROMs from the volume) and mails it to every Pib on the final scoreboard who really played (mail.py). Who got it is kept
 # in /data/eol/mailed.txt, so a rerun only retries the failures; the PDF is kept as /data/eol/report.pdf.
 #
 # Run it by hand to rehearse (the defaults): mode "test" mails only EOL_TEST_TO, source "live" builds from today's
 # Redis. A snapshot run before the end stops at once.
 # The log is public (public repo): nothing here prints players' addresses, and no artifact is uploaded.
 # Environment "eol" (no reviewer, so the scheduled run needs no approval): KUBECONFIG_CONTENT,
-# TWINGATE_SERVICE_KEY, PPPP_MAIL_PASSWORD, EOL_TEST_TO, from turing-pi-server's config/github/PPPPv2.yaml.
+# TWINGATE_SERVICE_KEY, PPPP_MAIL_PASSWORD, EOL_TEST_TO, EOL_ALSO_MAIL, from turing-pi-server's config/github/PPPPv2.yaml.
 name: End of Life Report
 
 on:
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test: mail only EOL_TEST_TO. everyone: every Pib on the scoreboard (once each)."
+        description: "test: mail only EOL_TEST_TO. everyone: every Pib who really played (once each)."
         type: choice
         options: [test, everyone]
         default: test
@@ -127,12 +127,14 @@ jobs:
         env:
           PPPP_MAIL_PASSWORD: ${{ secrets.PPPP_MAIL_PASSWORD }}
           TEST_TO: ${{ secrets.EOL_TEST_TO }}
+          EOL_ALSO_MAIL: ${{ secrets.EOL_ALSO_MAIL }} # barely played, mailed all the same
         run: |
           cd tools/eol-report
           if [ "$MODE" = test ]; then
             [ -n "$TEST_TO" ] || { echo "::error::EOL_TEST_TO is empty"; exit 1; }
             TO="$TEST_TO" SUBJECT="[Test] PPPPv2: End of Life Report" .venv/bin/python -I mail.py
           else
+            [ -n "$EOL_ALSO_MAIL" ] || echo "::warning::EOL_ALSO_MAIL is empty: nobody under the score cutoff is mailed. Set it and rerun."
             .venv/bin/python -I mail.py || failed=1
             # Kept on the volume even when some failed: a rerun mails only those not in it.
             on_pod() { kubectl -n "$NAMESPACE" exec -i "$POD" -- "$@"; }
