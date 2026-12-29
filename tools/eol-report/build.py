@@ -422,11 +422,41 @@ DESC = {a["name"]: a["description"] for a in json.load(open("ach.json"))["achiev
 DESC = {n: aaaa(d) for n, d in DESC.items()}
 rarest = "".join(f'''<div class="ach">{ach_img(n)}<b>{E(n)}</b><span>{pts} pts</span><em>{E(DESC.get(n, ""))}</em>
   <small>{", ".join(un(w) for w in who)}<i>{c / len(P) * 100:.0f}% of Pibs</i></small></div>''' for n, pts, c, who in S["achievements"]["rarest"][:6])
-never = ", ".join(E(n) for n in S["achievements"]["never"] if n)
+CATALOGUE = {a["id"]: a for a in json.load(open("ach.json"))["achievements"]}
+never = sorted((CATALOGUE[a] for a in S["achievements"]["never"]), key=lambda a: -a["points"])
+
+
+def ball(rarity):
+    """A tier's ball, as on the site (RarityBall.svelte): Poké, Great, Ultra, Master, GS."""
+    top, bottom, mark = {
+        "common": ("#e3350d", "#f4f4f4", ""),
+        "uncommon": ("#3a6fd8", "#f4f4f4", '<path d="M7 6.5q3 3 3 8M25 6.5q-3 3-3 8" stroke="#e3350d" stroke-width="2.6" fill="none"/>'),
+        "rare": ("#2b2b2b", "#f4f4f4", '<path d="M6 7h5v7H8zM26 7h-5v7h3z" fill="#f2c94c"/>'),
+        "epic": ("#7a3fb5", "#f4f4f4", '<circle cx="8.5" cy="9.5" r="2.4" fill="#e87bb8"/><circle cx="23.5" cy="9.5" r="2.4" fill="#e87bb8"/><path d="M12.5 11V5.5l3.5 3.5 3.5-3.5V11" stroke="#fff" stroke-width="1.6" fill="none" stroke-linejoin="round"/>'),
+        "legendary": ("#e2b23a", "#c4c9cf", '<text x="16" y="12" text-anchor="middle" font-size="7" font-weight="700" font-family="sans-serif" fill="#5a4300">GS</text>'),
+    }[rarity]
+    return f'''<svg class="ball" viewBox="0 0 32 32"><path d="M2 16a14 14 0 0 1 28 0z" fill="{top}"/><path d="M2 16a14 14 0 0 0 28 0z" fill="{bottom}"/>{mark}
+      <path d="M2 16h28" stroke="#1d1f1c" stroke-width="2.4"/><circle cx="16" cy="16" r="14" fill="none" stroke="#1d1f1c" stroke-width="2"/><circle cx="16" cy="16" r="4.2" fill="{bottom}" stroke="#1d1f1c" stroke-width="2"/></svg>'''
+
+
+def never_cards(secret):
+    """The achievements nobody earned: the open ones, or the secret ones (hidden until earned) and what they were."""
+    return "".join(f'''<div class="nv r-{a["rarity"]}">{ach_img(a["name"])}<div><b>{E(a["name"])}</b><p>{E(aaaa(a["description"]))}</p>
+      <span>{a["rarity"].capitalize()} · {a["points"]} pts</span></div>{ball(a["rarity"])}</div>''' for a in never if bool(a["hidden"]) == secret)
+
+
+secrets, opens = never_cards(True), never_cards(False)
+never_page = f'''<section class="page">
+  <h2>Nobody ever got</h2>
+  <p class="lead">{f"{len(never)} of the {len(CATALOGUE)} achievements were never earned by any Pib." if never else f"Nothing: all {len(CATALOGUE)} achievements were earned by somebody."}</p>
+  {f'<h3>In plain sight</h3><div class="nvs">{opens}</div>' if opens else ""}
+  {f'<h3>The secret ones</h3><p class="sub" style="margin-bottom:3mm">Hidden until somebody earned them. Nobody did, so here is what they were.</p><div class="nvs">{secrets}</div>' if secrets else ""}
+  <div class="foot"><span>PPPPv2 · End of Life Report</span><span>6</span></div>
+</section>'''
 
 places = S["blackouts"]["places"]
 foe0, nfoe0 = S["blackouts"]["foes"][0]
-foe0 = "Whitney's Miltank" if foe0 == "Leader Whitney" else foe0
+foe0 = "Whitney's Miltank" if foe0 == "Leader Whitney" else aaaa(foe0)
 
 
 def room(m):
@@ -606,7 +636,14 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 /* misc */
 .ach {{ display:grid; grid-template-columns: 12mm 1fr auto; column-gap: 3mm; border-bottom: 1px solid var(--line); padding: 1.5mm 0 }}
 .ach img {{ grid-row: 1/4; width: 12mm; height: 12mm; align-self: center; object-fit: contain; image-rendering: pixelated }}
-.ach img.inv {{ filter: invert(1) }}
+.ach img.inv, .nv img.inv {{ filter: invert(1) }}
+.nvs {{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 3mm; margin-bottom: 6mm }}
+.nv {{ --r: #8fa39a; display:flex; gap: 4mm; align-items:center; background: var(--panel); border: 1.5px solid var(--r); border-radius: 3mm; padding: 3mm 4mm }}
+.nv.r-uncommon {{ --r: #5cbf63 }} .nv.r-rare {{ --r: #5b9bf0 }} .nv.r-epic {{ --r: #b07ce8 }} .nv.r-legendary {{ --r: #f2b53c }}
+.nv img {{ width: 16mm; height: 16mm; flex:none; object-fit: contain; image-rendering: pixelated }}
+.nv p {{ margin: .5mm 0 1mm; color: var(--mute); font-size: 8pt; line-height: 1.35 }}
+.nv span {{ color: var(--r); font-weight: 700; font-size: 7.5pt }}
+.nv .ball {{ width: 8mm; height: 8mm; flex:none; margin-left:auto }}
 .ach span {{ font-weight:700; color: var(--gold) }}
 .ach em {{ grid-column: 2/4; font-style: normal; color: var(--mute); font-size: 8pt; margin: .3mm 0 .6mm }}
 .ach small {{ grid-column: 2/4; display:flex; justify-content: space-between; font-size: 7.5pt }}
@@ -774,7 +811,7 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
 
 <section class="page">
   <h2>Pain</h2>
-  <p class="lead">{S["blackouts"]["total"]} blackouts, each one a bloodstain on the map. {foe0} alone sent {nfoe0} Pibs back to the Pokémon Center.</p>
+  <p class="lead">{S["blackouts"]["total"]} blackouts, each one a bloodstain on the map. {foe0} alone sent Pibs back to the Pokémon Center {nfoe0} times.</p>
   <div class="cols">
     <div><h3>Blacked out the most</h3>{bars(S["blackouts"]["by"][:8], cls="red")}</div>
     <div><h3>Deadliest foes</h3>{bars(S["blackouts"]["foes"][:8], cls="red", icon=foe_icon)}</div>
@@ -784,11 +821,12 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
   <p class="lead">{fmt(S["achievements"]["total"])} achievements unlocked from a catalogue of {S["achievements"]["catalog"]}.</p>
   <div class="cols">
     <div><h3>Rarest unlocked</h3>{rarest}</div>
-    <div><h3>Nobody ever got</h3><p class="sub" style="font-size:8.5pt;line-height:1.6">{never}</p>
-      <h3>Most common</h3>{bars(S["achievements"]["common"][:5], cls="gold")}</div>
+    <div><h3>Most common</h3>{bars(S["achievements"]["common"][:5], cls="gold")}</div>
   </div>
   <div class="foot"><span>PPPPv2 · End of Life Report</span><span>5</span></div>
 </section>
+
+{never_page}
 
 <section class="page">
   <h2>Together</h2>
@@ -815,7 +853,7 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
     <div><h3>Pibs active per day</h3><div class="panel">{col_chart([v for _, v in active], [k[8:] for k, _ in active], h=60, w=320, color="var(--violet)")}</div></div>
   </div>
   <div class="konami"><img class="face" src="{ASSETS}/konami-face.webp" alt=""><div><div class="pix">{S["konami"]} Pibs</div><div class="code"><span class="arr">↑ ↑ ↓ ↓ ← → ← →</span> B A</div><small>entered the Konami code, sat through the opera and got the prima donna: a shiny Jigglypuff that knows Sing.</small></div><img class="mon" src="img/shiny39.png" alt=""></div>
-  <div class="foot"><span>PPPPv2 · End of Life Report</span><span>6</span></div>
+  <div class="foot"><span>PPPPv2 · End of Life Report</span><span>7</span></div>
 </section>
 '''
 
@@ -826,9 +864,9 @@ for pi, chunk in enumerate(pages_cards):
     html_out += f'''<section class="page"><h2>The Pibs{" (cont.)" if pi else ""}</h2>
     {'<p class="lead">Everyone who scored 50 or more, in scoreboard order.</p>' if pi == 0 else ''}
     <div class="cards">{"".join(chunk)}</div>{extra}
-    <div class="foot"><span>PPPPv2 · End of Life Report</span><span>{7+pi}</span></div></section>'''
+    <div class="foot"><span>PPPPv2 · End of Life Report</span><span>{8+pi}</span></div></section>'''
 
-html_out += f'''{best_page(7 + len(pages_cards))}<section class="page closing">
+html_out += f'''{best_page(8 + len(pages_cards))}<section class="page closing">
   <div class="trio">{mon(250)}{mon(249)}{mon(245)}</div>
   <h1>Thanks for<br>playing</h1>
   <div class="tally">{"".join(f'<div><b>{v}</b><span>{l}</span></div>' for v, l in ((len(played), "Pibs"), (ndays, "days"), (len(caught), "species caught"), (len(champions), "Champions")))}</div>

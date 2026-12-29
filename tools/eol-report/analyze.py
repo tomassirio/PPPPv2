@@ -72,7 +72,7 @@ for k in d:
     if k.startswith("pibs:achievements:"):
         for a in v(k): own[a]+=1
 nplayers=len([p for p in players if p["score"]>0])
-S["achievements"]=dict(total=sum(own.values()),catalog=len(cat),never=[cat[a]["name"] for a in cat if a not in own and not cat[a].get("hidden")],
+S["achievements"]=dict(total=sum(own.values()),catalog=len(cat),never=[a for a in cat if a not in own],
   rarest=sorted([(cat[a]["name"],cat[a]["points"],n,[nm(k.split(":",2)[2]) for k in d if k.startswith("pibs:achievements:") and a in v(k)]) for a,n in own.items() if a in cat],key=lambda x:(x[2],-x[1]))[:8],
   common=[(cat[a]["name"],n) for a,n in own.most_common(5) if a in cat])
 # each Pib's rarest achievements and the dates of their run (the best Pib's page)
