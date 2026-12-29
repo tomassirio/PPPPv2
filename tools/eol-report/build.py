@@ -144,6 +144,7 @@ for c in champions:
     e4wins.setdefault(c, 1)
 redwins = {n: h["red"] for n, h in S["hof"].items() if h["red"]}
 pluswins = {n: h.get("plus", 0) for n, h in S["hof"].items() if h.get("plus")}  # AAAA+ (2.3.0), counted apart from Red
+ppwins = {n: h["plusplus"] for n, h in S["hof"].items() if h.get("plusplus")}  # AAAA++: when each win was, oldest first
 REWARDS = ["Bulbasaur", "Charmander", "Squirtle", "Omanyte", "Kabuto", "Articuno", "Zapdos", "Moltres", "Mewtwo", "Mew", "Celebi"]
 caught = {int(k): v for k, v in S["dex"]["caught"].items()}
 seen = set(S["dex"]["seen"]) | set(caught)
@@ -413,7 +414,7 @@ days = [d for d in S["eventsByDay"] if d[0] >= START.strftime("%m-%d")]
 active = list(S["active"].items())
 
 champ_rows = "".join(
-    f'<tr><td>{day(at)}</td><td><div class="who">{av(n)}<b>{un(n)}</b></div></td><td class="num">{e4wins.get(n,1)}</td><td class="num">{redwins.get(n,"—")}</td><td class="num">{pluswins.get(n,"—")}</td></tr>'
+    f'<tr><td>{day(at)}</td><td><div class="who">{av(n)}<b>{un(n)}</b></div></td><td class="num">{e4wins.get(n,1)}</td><td class="num">{redwins.get(n,"—")}</td><td class="num">{pluswins.get(n,"—")}</td><td class="num">{len(ppwins.get(n, [])) or "—"}</td></tr>'
     for n, at, _ in S["halloffame"])
 
 DESC = {a["name"]: a["description"] for a in json.load(open("ach.json"))["achievements"] if a["name"]}
@@ -446,12 +447,14 @@ big = [
 ]
 
 plus_total = sum(pluswins.values())
-plus_who = ", ".join(f"{un(n)} ×{c}" for n, c in sorted(pluswins.items(), key=lambda x: -x[1]))
 plus_best = max(pluswins, key=pluswins.get) if pluswins else None
-plus_line = (f"<b>{plus_total} {'win' if plus_total == 1 else 'wins'}: {plus_who}</b><small>the reloaded AAAA on Mt. Silver, Lv 100 and all shiny. Each win paid out a Pokémon no Pib had caught; {un(plus_best)} claimed {min(pluswins[plus_best], len(REWARDS))} of {len(REWARDS)}.</small>"
+plus_line = (f"<b>{plus_total} {'win' if plus_total == 1 else 'wins'} by {len(pluswins)} {'Pib' if len(pluswins) == 1 else 'Pibs'}</b><small>the reloaded AAAA on Mt. Silver, Lv 100 and all shiny. Each win paid out a Pokémon no Pib had caught; {un(plus_best)} claimed {min(pluswins[plus_best], len(REWARDS))} of {len(REWARDS)}.</small>"
              if pluswins else "<b>Undefeated</b><small>the reloaded AAAA waited on Mt. Silver, Lv 100 and all shiny, from 21 December. No Pib ever beat him.</small>")
-plus_box = f'''<div class="callout" style="margin-bottom:4mm"><img src="img/red.png" alt="" style="filter:invert(1)"><div><div class="pix" style="font-size:12pt">AAAA+</div>{plus_line}</div></div>'''
-lone_box = f'''<div class="callout" style="margin-bottom:4mm"><img src="img/red.png" alt=""><div><div class="pix" style="font-size:12pt">Lone Wolf</div><b>{", ".join(un(n) for n in lone)} {medal("red", 16)}</b><small>beat AAAA on Mt. Silver with one Pokémon in the party.{" Only one Pib ever unlocked it." if len(lone) == 1 else ""}</small></div></div>''' if lone else ""
+plus_box = f'''<div class="callout"><img src="img/red.png" alt="" style="filter:invert(1)"><div><div class="pix" style="font-size:12pt">AAAA+</div>{plus_line}</div></div>'''
+pp_line = ("<b>" + ", ".join(f"{un(n)} ×{len(w)}" for n, w in sorted(ppwins.items(), key=lambda x: x[1][0])) + f"</b> {medal('glitch', 16)}<small>the glitched AAAA, Lv 121, who only shows up after 11 wins over AAAA+. {un(min(ppwins, key=lambda n: ppwins[n][0]))} got there first, on {day(min(w[0] for w in ppwins.values()))}.</small>"
+           if ppwins else "<b>Undefeated</b><small>the glitched AAAA, Lv 121, who only shows up after 11 wins over AAAA+. No Pib ever beat him.</small>")
+pp_box = f'''<div class="callout"><img src="img/red.png" alt="" style="filter:invert(1) hue-rotate(90deg)"><div><div class="pix" style="font-size:12pt">AAAA++</div>{pp_line}</div></div>'''
+lone_box = f'''<div class="callout"><img src="img/red.png" alt=""><div><div class="pix" style="font-size:12pt">Lone Wolf</div><b>{", ".join(un(n) for n in lone)} {medal("red", 16)}</b><small>beat AAAA on Mt. Silver with one Pokémon in the party.{" Only one Pib ever unlocked it." if len(lone) == 1 else ""}</small></div></div>''' if lone else ""
 
 html_out = f'''<!doctype html><html><head><meta charset="utf-8"><title>PPPPv2 · End of Life Report</title>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -482,6 +485,11 @@ table.std td:nth-child(2) {{ white-space: normal }}
 table.std .sub {{ font-size: 7pt }}
 table.std .owspr {{ width: 24px; height: 24px; image-rendering: pixelated; margin-right: 1.2mm }}
 .tpic {{ width: 16px; height: 16px }}
+.hof table.std th.num {{ text-align: right }}
+.hof table.std td {{ padding-top: 0.8mm; padding-bottom: 0.8mm }}
+.summit {{ display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3mm; margin: 4mm 0 2mm }}
+.summit .callout {{ padding: 3mm; gap: 2mm; align-items: flex-start }}
+.summit .callout img {{ width: 9mm; height: auto }} .summit .callout b {{ font-size: 8pt }} .summit .callout small {{ font-size: 7pt }}
 table.std .medals svg {{ width: 8px; height: 12px }}
 .num {{ text-align:right; font-variant-numeric: tabular-nums }}
 .sub {{ font-size: 7.5pt; color: var(--mute) }}
@@ -737,14 +745,11 @@ svg .lbl {{ font: 600 8.5px Inter; fill: var(--ink) }}
       <div class="callout">{mon(250)}<div><div class="pix">{S["longestReign"]["hours"]:.0f}h</div><b>{un(S["longestReign"]["user"])} {medal("reign", 16)}</b><small>held #1 without a break. {un(P[0]["name"])} wears the crown at shutdown.</small></div></div>
     </div>
   </div>
-  <h2 style="margin-top:9mm">Hall of Fame</h2>
-  <div class="cols">
-    <table class="std"><thead><tr><th>First became Champion</th><th>Pib</th><th class="num">E4 wins</th><th class="num">AAAA</th><th class="num">AAAA+</th></tr></thead><tbody>{champ_rows}</tbody></table>
-    <div>
-      {plus_box}
-      {lone_box}
-      <p class="sub">{sum(e4wins.values())} Elite Four runs in total; {e4best} alone walked the Indigo Plateau {e4wins.get(e4best)} times. AAAA fell {sum(redwins.values())} times, to {", ".join(redwins)}.</p>
-    </div>
+  <h2 style="margin-top:7mm">Hall of Fame</h2>
+  <div class="hof">
+    <table class="std"><thead><tr><th>First became Champion</th><th>Pib</th><th class="num">E4 wins</th><th class="num">AAAA</th><th class="num">AAAA+</th><th class="num">AAAA++</th></tr></thead><tbody>{champ_rows}</tbody></table>
+    <div class="summit">{plus_box}{pp_box}{lone_box}</div>
+      <p class="sub">{sum(e4wins.values())} Elite Four runs in total; {e4best} alone walked the Indigo Plateau {e4wins.get(e4best)} times. AAAA fell {sum(redwins.values())} times, to {len(redwins)} Pibs.</p>
   </div>
   <div class="foot"><span>PPPPv2 · End of Life Report</span><span>3</span></div>
 </section>

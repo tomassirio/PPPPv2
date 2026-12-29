@@ -82,8 +82,9 @@ for p in players:
     u=p["id"]; ach=v("pibs:achievements:"+u) or {}
     p["rarest"]=[(cat[a]["name"],cat[a]["points"],own[a]) for a in sorted((a for a in ach if a in cat),key=lambda a:(own[a],-cat[a]["points"]))[:5]]
     plus=[int(f[5:]) for f in v("pibs:halloffame:"+u) or {} if f.startswith("plus:")]
+    plusplus=[int(f[9:]) for f in v("pibs:halloffame:"+u) or {} if f.startswith("plusplus:")]
     p["dates"]=sorted([(int(t),l) for l,t in [("First badge",nth(u,"BADGE",1)),("All 16 badges",nth(u,"BADGE",16)),("Champion of Johto",nth(u,"HALL_OF_FAME",1)),
-      ("Beat AAAA on Mt. Silver",ach.get("the-silent-summit")),("Beat AAAA+",min(plus,default=None)),("100th species",nth(u,"CAUGHT",100)),("200th species",nth(u,"CAUGHT",200))] if t])
+      ("Beat AAAA on Mt. Silver",ach.get("the-silent-summit")),("Beat AAAA+",min(plus,default=None)),("Beat AAAA++",min(plusplus,default=None)),("100th species",nth(u,"CAUGHT",100)),("200th species",nth(u,"CAUGHT",200))] if t])
 # blackouts
 bo=[json.loads(m) for m,_ in v("pibs:blackouts")]
 S["blackouts"]=dict(total=len(bo),by=collections.Counter(nm(b["user"]) for b in bo).most_common(),
@@ -119,6 +120,6 @@ S["calls"]=collections.Counter(f for k in d if k.startswith("pibs:player:") for 
 S["konami"]=sum(1 for k in d if k.startswith("pibs:player:") and "konamiGift" in v(k))
 S["sprites"]=collections.Counter((v(k) or {}).get("sprite") for k in d if k.startswith("pibs:player:"))
 S["games"]=collections.Counter(p["game"] for p in players)
-S["hof"]={nm(k.split(":",2)[2]):dict(e4=max([int(f[3:]) for f in v(k) if f.startswith("e4:")] or [0]),red=len([f for f in v(k) if f.startswith("red:")]),plus=len([f for f in v(k) if f.startswith("plus:")])) for k in d if k.startswith("pibs:halloffame:")}
+S["hof"]={nm(k.split(":",2)[2]):dict(e4=max([int(f[3:]) for f in v(k) if f.startswith("e4:")] or [0]),red=len([f for f in v(k) if f.startswith("red:")]),plus=len([f for f in v(k) if f.startswith("plus:")]),plusplus=sorted(int(f[9:]) for f in v(k) if f.startswith("plusplus:"))) for k in d if k.startswith("pibs:halloffame:")}
 json.dump(S,open("stats.json","w"),ensure_ascii=False,default=str,indent=1)
 print(len(players), "players")

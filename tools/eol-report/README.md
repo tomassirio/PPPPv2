@@ -10,7 +10,8 @@ Everything it writes goes to `out/` (gitignored: it holds players' emails, chat 
 
 At 31 Dec 2026 17:00 Argentina (20:00 UTC) the brain copies all of Redis once to `/data/eol/snapshot.json`
 (`EndOfService`); play goes on, but only that copy counts. At 20:15 UTC the workflow `.github/workflows/eol-report.yml`
-waits for it, builds this report from it and mails it to every Pib on the final scoreboard (`mail.py`: each page as a
+waits for it, builds this report from it and mails it to every Pib on the final scoreboard with a Trainer Score of 50+, plus the
+addresses in the secret `EOL_ALSO_MAIL` (`mail.py`: each page as a
 picture in the email, the PDF attached; who got it in `/data/eol/mailed.txt`, the PDF kept as `/data/eol/report.pdf`).
 Rehearse it from the Actions tab: mode `test` mails only `EOL_TEST_TO`, source `live` uses today's Redis.
 
@@ -18,7 +19,7 @@ By hand, from the copy:
 
     kubectl --context turing -n ppppv2 exec ppppv2-backend-0 -- cat /data/eol/snapshot.json > out/snapshot.json
     SNAPSHOT=$PWD/out/snapshot.json tools/eol-report/report.sh
-    TO=you@example.com PPPP_MAIL_PASSWORD=... .venv/bin/python -I mail.py   # without TO: everyone, once each
+    TO=you@example.com PPPP_MAIL_PASSWORD=... .venv/bin/python -I mail.py   # without TO: everyone who really played, once each
 
 ## Before running
 
