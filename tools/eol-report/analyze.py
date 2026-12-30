@@ -35,7 +35,7 @@ for u,score in sb:
       johto=bits(c.get("johtoBadges")),kanto=bits(c.get("kantoBadges")),hours=round(hours,1),playTime=pt,days=days,
       party=[dict(n=m["species"] if not m.get("egg") else 253,name=m["name"],nick=m.get("nickname"),lv=m["level"],shiny=m.get("shiny"),tier=m.get("tier"),item=m.get("item"),moves=m.get("moves") or []) for m in c.get("party",[])],
       location=c.get("location"),ach=len(ach),achPoints=sum(cat.get(a,{}).get("points",0) for a in ach),caught=caught,seen=seen,
-      hatched=h.get("hatched",0),trades=h.get("trades",0),linkWins=h.get("linkWins",0),linkLosses=h.get("linkLosses",0),shinies=len(h.get("shinies",[])),points=pts[u],
+      hatched=h.get("hatched",0),trades=h.get("trades",0),linkWins=h.get("linkWins",0),linkLosses=h.get("linkLosses",0),rematches=int((v("pibs:rematches") or {}).get(u,0)),shinies=len(h.get("shinies",[])),points=pts[u],
       sprite=(v("pibs:player:"+u) or {}).get("sprite"),
       badgeNames=[b for b in (prog.get("badges") or "").split("|") if b], level=int(prog.get("level") or 0), hof=prog.get("hallOfFame")=="true",
       achPts=int(score)%10000, achIds=list(ach)))

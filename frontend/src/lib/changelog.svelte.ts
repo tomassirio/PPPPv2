@@ -6,6 +6,11 @@ export type Release = { version: string; date: string; items: string[] };
 
 export const CHANGELOG: Release[] = [
 	{
+		version: '2.3.15',
+		date: '2026-12-30',
+		items: ['Link battles: only your first win against each Pib each day (UTC) gives points. Rematches still count in your record. Everyone’s past rematches were recounted the same way.']
+	},
+	{
 		version: '2.3.12',
 		date: '2026-12-27',
 		items: ['The Elite Four medal is now bronze, and Mt. Silver has two more medals to give. One of them does not look right.']

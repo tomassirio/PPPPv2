@@ -72,7 +72,7 @@ def badges_img(p, cls=""):
 
 def point_parts(p):
     return {"Species caught": 10 * p["caught"], "Badges": 100 * len(p["badgeNames"]), "Achievements": p["achPoints"],
-            "Hall of Fame": 500 if p["hof"] else 0, "Species seen": 2 * p["seen"], "Link battles won": 25 * p["linkWins"],
+            "Hall of Fame": 500 if p["hof"] else 0, "Species seen": 2 * p["seen"], "Link battles won": 25 * max(0, p["linkWins"] - p.get("rematches", 0)),
             "Level milestones": 5 * (p["level"] // 10)}
 
 

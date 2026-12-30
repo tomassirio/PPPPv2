@@ -351,6 +351,10 @@ Screen mock-ups: https://claude.ai/artifact/BJrZcj9MsEe7sN9m6odiMa.
   over it, which once glued unsaved play onto an older save and lost a Pokémon on Reset), so Reset cannot undo it; a
   full saved party refuses the trade and makes an arrival wait; the game must have been saved once, and no Pokémon holding Mail. Achievements `wonder-sent` (2) and `wonder-received` (5),
   category Link, unlocked as it happens (`ProgressTracker.unlockNow`).
+- Done: link win points. Only the first win over each Pib a day (`pppp.days.zone`) pays its 25 (`ProgressTracker.battles`);
+  rematches go to the feed at 0 points and count in hash `pibs:rematches` (user -> n), which `scoreboard()` takes off
+  the save's wins; the link record and `colosseum-regular` still count every win. `ProgressRepository.unpayRematches`
+  (brain, at start and every 10 min) rewrites older paid rematches in `pibs:events` to 0 with one script, ids kept.
 - Done: link history. `LinkHistoryRepository` (Redis list `pibs:linklog:{userId}`, newest first, 200): BATTLE (WIN/LOSS
   from the save's link record, both teams as last read), TRADE (a new OT+DVs in a trade room, and what left), WONDER
   (sent / received / arrived); battles from before it are filled in once from the stream's LINK_WIN (`pibs:linklog:filled:`).

@@ -10,9 +10,12 @@ import dev.pppp.model.ScoreEvent;
 import dev.pppp.model.TrainerCard;
 import dev.pppp.model.TrainerLog;
 import dev.pppp.model.TrainerScore;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +31,7 @@ import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -39,11 +43,12 @@ import org.springframework.stereotype.Repository;
  * ever seen, eggs hatched, trades, the Elite Four run, link battle record); "pibs:scoreboard", the ranking: a sorted set of user ids by
  * trainer score x 10,000 + achievement points (every player who picked a game is a member, from 0);
  * "pibs:events", the activity stream {user, type, detail, points, at} capped at ~10,000 entries.
+ * "pibs:rematches": user id -> link battles won that paid nothing ({@link #unpayRematches}).
  * "pibs:halloffame:{userId}": Hall of Fame dates and wins over Red (below).
  */
 @Repository
 public class ProgressRepository {
-    static final String SCOREBOARD = "pibs:scoreboard", EVENTS = "pibs:events";
+    static final String SCOREBOARD = "pibs:scoreboard", EVENTS = "pibs:events", REMATCHES = "pibs:rematches";
 
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
@@ -189,7 +194,63 @@ public class ProgressRepository {
                             "type", e.type(), "detail", e.detail(), "points", Integer.toString(e.points()),
                             "at", Long.toString(e.at()))),
                     XAddOptions.maxlen(keepEvents).approximateTrimming(true));
+            if (e.type().equals("LINK_WIN") && e.points() == 0) ops.opsForHash().increment(REMATCHES, e.user(), 1);
         }
+    }
+
+    /** User id -> link battles won that paid no points: rematches against a Pib already beaten that day. */
+    public Map<String, Integer> rematches() {
+        Map<String, Integer> out = new HashMap<>();
+        redis.<String, String>opsForHash().entries(REMATCHES).forEach((user, n) -> out.put(user, Integer.parseInt(n)));
+        return out;
+    }
+
+    /**
+     * Rewrites the stream with the given entries' points at 0, ids and order kept, and counts them as rematches; an
+     * entry already at 0 is not counted again. Built beside the stream and renamed over it, all in one script, so
+     * nothing appended meanwhile is lost.
+     */
+    private static final RedisScript<Long> UNPAY = RedisScript.of("""
+            local unpaid = {}
+            for _, id in ipairs(ARGV) do unpaid[id] = true end
+            local n = 0
+            redis.call('DEL', KEYS[3])
+            for _, entry in ipairs(redis.call('XRANGE', KEYS[1], '-', '+')) do
+                local id, f = entry[1], entry[2]
+                if unpaid[id] then
+                    local user, points
+                    for i = 1, #f, 2 do
+                        if f[i] == 'user' then user = f[i + 1] elseif f[i] == 'points' then points = i + 1 end
+                    end
+                    if f[points] ~= '0' then
+                        f[points] = '0'
+                        redis.call('HINCRBY', KEYS[2], user, 1)
+                        n = n + 1
+                    end
+                end
+                redis.call('XADD', KEYS[3], id, unpack(f))
+            end
+            if redis.call('EXISTS', KEYS[3]) == 1 then redis.call('RENAME', KEYS[3], KEYS[1]) end
+            return n
+            """, Long.class);
+
+    /**
+     * Takes back the points of every link battle won against a Pib already beaten that day (days as zone has them) and
+     * returns how many there were. Wins with no known opponent keep theirs. Safe to run again.
+     */
+    public long unpayRematches(ZoneId zone) {
+        List<MapRecord<String, Object, Object>> records = redis.opsForStream().range(EVENTS, Range.unbounded());
+        if (records == null) return 0;
+        Set<List<Object>> paid = new HashSet<>();
+        List<String> again = new ArrayList<>();
+        for (MapRecord<String, Object, Object> r : records) {
+            ScoreEvent e = event(r);
+            if (!e.type().equals("LINK_WIN") || e.points() == 0 || e.detail().isEmpty()) continue;
+            if (!paid.add(List.of(e.user(), e.detail(), Instant.ofEpochMilli(e.at()).atZone(zone).toLocalDate())))
+                again.add(r.getId().getValue());
+        }
+        if (again.isEmpty()) return 0;
+        return redis.execute(UNPAY, List.of(EVENTS, REMATCHES, EVENTS + ":rewrite"), again.toArray());
     }
 
     /** Removes the player's progress, achievements, Trainer Score, history, rank and every activity entry of theirs. */
@@ -284,6 +345,7 @@ public class ProgressRepository {
         redis.delete(List.of(key(userId), achievementsKey(userId), trainerKey(userId), historyKey(userId),
                 MILESTONES + userId, HALL_OF_FAME + userId));
         redis.opsForZSet().remove(SCOREBOARD, userId);
+        redis.opsForHash().delete(REMATCHES, userId);
         List<MapRecord<String, Object, Object>> all = redis.opsForStream().range(EVENTS, Range.unbounded());
         if (all == null) return;
         // ponytail: scans the whole stream (capped at ~10,000); fine for a rare admin action.
