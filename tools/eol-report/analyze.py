@@ -75,16 +75,6 @@ nplayers=len([p for p in players if p["score"]>0])
 S["achievements"]=dict(total=sum(own.values()),catalog=len(cat),never=[a for a in cat if a not in own],
   rarest=sorted([(cat[a]["name"],cat[a]["points"],n,[nm(k.split(":",2)[2]) for k in d if k.startswith("pibs:achievements:") and a in v(k)]) for a,n in own.items() if a in cat],key=lambda x:(x[2],-x[1]))[:8],
   common=[(cat[a]["name"],n) for a,n in own.most_common(5) if a in cat])
-# each Pib's rarest achievements and the dates of their run (the best Pib's page)
-def nth(u,kind,n):
-    t=sorted(f["at"] for f in ev if f["user"]==u and f["type"]==kind); return t[n-1] if len(t)>=n else None
-for p in players:
-    u=p["id"]; ach=v("pibs:achievements:"+u) or {}
-    p["rarest"]=[(cat[a]["name"],cat[a]["points"],own[a]) for a in sorted((a for a in ach if a in cat),key=lambda a:(own[a],-cat[a]["points"]))[:5]]
-    plus=[int(f[5:]) for f in v("pibs:halloffame:"+u) or {} if f.startswith("plus:")]
-    plusplus=[int(f[9:]) for f in v("pibs:halloffame:"+u) or {} if f.startswith("plusplus:")]
-    p["dates"]=sorted([(int(t),l) for l,t in [("First badge",nth(u,"BADGE",1)),("All 16 badges",nth(u,"BADGE",16)),("Champion of Johto",nth(u,"HALL_OF_FAME",1)),
-      ("Beat AAAA on Mt. Silver",ach.get("the-silent-summit")),("Beat AAAA+",min(plus,default=None)),("Beat AAAA++",min(plusplus,default=None)),("100th species",nth(u,"CAUGHT",100)),("200th species",nth(u,"CAUGHT",200))] if t])
 # blackouts
 bo=[json.loads(m) for m,_ in v("pibs:blackouts")]
 S["blackouts"]=dict(total=len(bo),by=collections.Counter(nm(b["user"]) for b in bo).most_common(),
