@@ -29,6 +29,9 @@ import dev.pppp.service.CartridgeService;
 import dev.pppp.service.PlayerConsoles;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -40,6 +43,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -68,7 +72,7 @@ import org.springframework.stereotype.Service;
 public class ProgressTracker {
     /** Points per event; placeholders. */
     static final int BADGE = 100, CAUGHT = 10, SEEN = 2, LEVEL_MILESTONE = 5, HALL_OF_FAME = 500;
-    static final int LINK_WIN = 25; // per link battle won (the save's record), added to the activity points
+    static final int LINK_WIN = 25; // the first link battle won against each Pib a day; rematches that day pay nothing
     /** The party's highest level scores each time it passes a multiple of this. */
     static final int LEVEL_STEP = 10;
     /** How often the battery save is flushed and read (ms); in the Battle Tower, whose win lasts a short while. */
@@ -107,6 +111,10 @@ public class ProgressTracker {
     private final Map<String, Long> sramReadAt = new ConcurrentHashMap<>(); // poll thread only
     private Set<String> online = Set.of(); // poll thread only
 
+    /** pppp.days.zone: where the day of a paid link win starts. */
+    private final ZoneId zone;
+    private final boolean brain;
+
     private final LinkHistoryRepository history;
     /** AAAA+ rewards go out as Mystery Gifts. */
     private final GiftRepository gifts;
@@ -116,6 +124,8 @@ public class ProgressTracker {
                            LinkHistoryRepository history, ReignRepository reigns, GiftRepository gifts,
                            PpppProperties props) {
         this.gifts = gifts;
+        this.zone = props.days().zone();
+        this.brain = props.workers().role().servesWeb();
         this.reigns = reigns;
         this.sramEvery = props.progress().batteryEvery().toMillis();
         this.sramEveryInTower = props.progress().batteryEveryInTower().toMillis();
@@ -542,17 +552,44 @@ public class ProgressTracker {
      * battle, the winner's, naming the loser; losses only count in the record (the loser's game reports them too, and
      * two entries for one battle read twice in the feed). detail: the opponent's user id (on the cable now, else the
      * last one there, else their only partner ever), or "" when unknown. At most a few per read, so an old save's first
-     * read does not flood the feed.
+     * read does not flood the feed. Only the first win over a Pib each day (pppp.days.zone) pays: beating the same one
+     * again and again was free points.
      */
     private List<ScoreEvent> battles(String userId, TrainerLog was, TrainerLog now, long at) {
         String partner = consoles.linkedWith(userId);
         if (partner == null) partner = lastPartner.get(userId);
         if (partner == null) partner = now.partners().size() == 1 ? now.partners().iterator().next() : "";
         List<ScoreEvent> out = new ArrayList<>();
+        if (now.linkWins() <= was.linkWins()) return out;
+        boolean paid = !partner.isEmpty() && beatenToday(userId, partner, at);
         for (int i = was.linkWins(); i < Math.min(now.linkWins(), was.linkWins() + 3); i++) {
-            out.add(new ScoreEvent(userId, "LINK_WIN", partner, LINK_WIN, at));
+            out.add(new ScoreEvent(userId, "LINK_WIN", partner, paid ? 0 : LINK_WIN, at));
+            paid = !partner.isEmpty();
         }
         return out;
+    }
+
+    private boolean beatenToday(String userId, String partner, long at) {
+        LocalDate today = day(at);
+        return repo.newestOfType("LINK_WIN").stream()
+                .anyMatch(e -> e.user().equals(userId) && partner.equals(e.detail()) && day(e.at()).equals(today));
+    }
+
+    private LocalDate day(long at) {
+        return Instant.ofEpochMilli(at).atZone(zone).toLocalDate();
+    }
+
+    /**
+     * Takes back what rematches were paid before they stopped counting (brain only). Runs again now and then: a console
+     * worker still on the older version during a deploy pays them once more.
+     */
+    @Scheduled(fixedDelay = 10, timeUnit = TimeUnit.MINUTES)
+    public void unpayRematches() {
+        if (!brain) return;
+        long n = repo.unpayRematches(zone);
+        if (n == 0) return;
+        log.info("Link battle rematches: took back the points of {}", n);
+        events.publishEvent(new LiveEvent("SCOREBOARD_CHANGED", scoreboard()));
     }
 
     /** Updates and stores the player's {@link TrainerLog} with this reading. */
@@ -828,13 +865,14 @@ public class ProgressTracker {
         Set<String> running = awake.get(); // "online": playing now; a paused console is offline
         List<ScoreRow> rows = new ArrayList<>();
         String reignHolder = reigns.holder(System.currentTimeMillis());
+        Map<String, Integer> rematches = repo.rematches();
         for (String userId : repo.ranking()) {
             Progress p = awarded.computeIfAbsent(userId, repo::progress);
             TrainerScore t = trainers.computeIfAbsent(userId, repo::trainer);
             Map<String, Long> a = unlocked.computeIfAbsent(userId, repo::achievements);
             TrainerCard c = cards.computeIfAbsent(userId, repo::card);
             TrainerLog log = logs.computeIfAbsent(userId, repo::log);
-            int linkPoints = log == null ? 0 : log.linkWins() * LINK_WIN;
+            int linkPoints = log == null ? 0 : Math.max(0, log.linkWins() - rematches.getOrDefault(userId, 0)) * LINK_WIN;
             rows.add(new ScoreRow(userId, points(p) + linkPoints, p.badges().size(), p.caught().size(), p.seen().size(),
                     consoles.game(userId), running.contains(userId), t.score(), t.title(), t.grade(), points(a),
                     a.size(), members(c), c.location(), c.playTime(), c.johtoBadges(), c.kantoBadges(), c.trainerName(),

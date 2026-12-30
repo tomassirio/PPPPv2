@@ -357,6 +357,40 @@ class ProgressTrackerTest {
     }
 
     @Test
+    void onlyTheFirstWinOverAPibEachDayPays() throws Exception {
+        var tracker = goldTracker();
+        tracker.sramEvery = 0;
+        byte[] sav = new byte[0x8000 + 44];
+        sav[0x2008] = 99; // saved once (sCheckValue1)
+        int wins = 0x31BB; // sLinkBattleWins, low byte
+        when(consoles.batterySave(ASH)).thenAnswer(i -> sav.clone());
+        when(consoles.isAwake(ASH)).thenReturn(true);
+        when(consoles.linkedWith(ASH)).thenReturn("misty@x.y");
+        when(repo.newestOfType("LINK_WIN")).thenAnswer(i -> feed.stream().filter(e -> e.type().equals("LINK_WIN")).toList());
+        when(repo.rematches()).thenAnswer(i -> Map.of(ASH,
+                (int) feed.stream().filter(e -> e.type().equals("LINK_WIN") && e.points() == 0).count()));
+        long yesterday = System.currentTimeMillis() - 86_400_000L;
+        feed.add(new ScoreEvent(ASH, "LINK_WIN", "misty@x.y", 25, yesterday)); // another day: today's first still pays
+        twice(tracker);
+        twice(tracker);
+
+        sav[wins] = 2; // two in one reading
+        twice(tracker);
+        sav[wins] = 3; // and one more later
+        twice(tracker);
+        assertThat(scored().stream().filter(s -> s.startsWith("LINK_WIN")))
+                .containsExactly("LINK_WIN misty@x.y +25", "LINK_WIN misty@x.y +0", "LINK_WIN misty@x.y +0");
+        assertThat(tracker.scoreboard().getFirst().points()).isEqualTo(25);
+        assertThat(tracker.scoreboard().getFirst().link().wins()).isEqualTo(3); // the record keeps them all
+
+        when(consoles.linkedWith(ASH)).thenReturn("brock@x.y"); // someone else
+        sav[wins] = 4;
+        twice(tracker);
+        assertThat(scored()).contains("LINK_WIN brock@x.y +25");
+        assertThat(tracker.scoreboard().getFirst().points()).isEqualTo(50);
+    }
+
+    @Test
     void versusCountsTheWinsBetweenTwoPibs() {
         when(repo.newestOfType("LINK_WIN")).thenReturn(List.of(
                 new ScoreEvent(ASH, "LINK_WIN", "misty@x.y", 25, 3),
