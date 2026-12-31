@@ -504,6 +504,28 @@ class ProgressTrackerTest {
         assertThat(tracker.scoreboard().getFirst().medals()).contains("the-silent-summit", "aaaa-plus", "aaaa-plus-plus");
     }
 
+    /** Low Level allows up to Lv 80 against Lv 121 AAAA++, while staying at Lv 60 for Red / AAAA+. */
+    @Test
+    void lowLevelAllowsUpToLevel80AgainstAaaaPlusPlus() throws Exception {
+        var tracker = goldTracker();
+        gold.event(1890, false);
+        gold.mon(0, 20, 81, Gen2Ram.PLAYER_ID);
+        twice(tracker);
+        var battle = ArgumentCaptor.<BiConsumer<String, String>>captor();
+        verify(consoles).onBattle(battle.capture());
+        battle.getValue().accept(ASH, "beaten-plus-plus");
+        assertThat(tracker.has(ASH, "rattata-rules")).isTrue();
+        assertThat(tracker.has(ASH, "lone-wolf")).isTrue();
+        assertThat(tracker.has(ASH, "low-level")).isFalse();
+
+        gold.mon(0, 20, 80, Gen2Ram.PLAYER_ID);
+        twice(tracker);
+        battle.getValue().accept(ASH, "beaten-plus");
+        assertThat(tracker.has(ASH, "low-level")).isFalse();
+        battle.getValue().accept(ASH, "beaten-plus-plus");
+        assertThat(tracker.has(ASH, "low-level")).isTrue();
+    }
+
     /** The Cable Club steps from a reading: a starter, then Mr. Pokémon's Mystery Egg, then the egg given to Elm. */
     @Test
     void theCableClubOpensOnceElmHasTheMysteryEgg() {
