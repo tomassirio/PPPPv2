@@ -177,6 +177,9 @@ public class ProgressTracker {
                 }
                 events.publishEvent(new LiveEvent("AAAA_PLUS_PLUS_WIN", win));
             }
+            if (save != null && ("beaten".equals(outcome) || "beaten-plus".equals(outcome) || "beaten-plus-plus".equals(outcome))) {
+                Achievements.earnedAtRed(save, "beaten-plus-plus".equals(outcome)).forEach(id -> unlockNow(userId, id));
+            }
         });
     }
 

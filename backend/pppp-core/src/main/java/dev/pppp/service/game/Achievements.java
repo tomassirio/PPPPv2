@@ -108,6 +108,7 @@ public final class Achievements {
     static final int[] GSC_OBTAINABLE = IntStream.rangeClosed(1, 251).filter(d -> d > 9 && (d < 138 || d > 142)
             && (d < 144 || d > 146) && d != 150 && d != 151 && d != 251).toArray();
     static final int DRATINI = 147, DRAGONITE = 149;
+    static final int LOW_LEVEL_MAX = 60, LOW_LEVEL_PLUS_PLUS_MAX = 80;
 
     static {
         // Story. Badge bits: wJohtoBadges in the order of pret constants/engine_flags.asm (ZEPHYRBADGE .. RISINGBADGE).
@@ -210,9 +211,9 @@ public final class Achievements {
                         && "clean".equals(m.log().eliteFour()));
         when("speedrunner", "Challenge", "Speedrunner", "Enter the Hall of Fame under 6:00 play time", 25,
                 "at the Hall of Fame wGameTimeHours is under 6", atHallOfFame(s -> s.playHours() < 6));
-        when("low-level", "Challenge", "Low Level", "Defeat Red with no Pokémon above Lv 60", 50,
-                "at Red's defeat no party member is above Lv 60",
-                atRed(s -> !s.party().isEmpty() && s.party().stream().allMatch(m -> m.level() <= 60)));
+        when("low-level", "Challenge", "Low Level", "Defeat Red with no Pokémon above Lv 60 (Lv 80 for AAAA++)", 50,
+                "at Red's defeat no party member is above Lv 60 (Lv 80 for AAAA++)",
+                atRed(s -> !s.party().isEmpty() && s.party().stream().allMatch(m -> m.level() <= LOW_LEVEL_MAX)));
         when("mono-type", "Challenge", "Mono-Type", "Become Champion with a party sharing one type", 25,
                 "at the Hall of Fame every party member shares a type (types from the ROM's base data)",
                 atHallOfFame(Achievements::monoType));
@@ -469,6 +470,21 @@ public final class Achievements {
     /** {@link #earned(Moment)} with nothing logged and no battery save read. */
     static List<String> earned(Gen2Save before, Gen2Save now) {
         return earned(new Moment(before, now, TrainerLog.EMPTY, null));
+    }
+
+    /**
+     * Summit-party achievements evaluated from the battle hook (Red, AAAA+, AAAA++): AAAA++ keeps Red unhidden so
+     * EVENT_RED_IN_MT_SILVER never flips, and Red/AAAA+ flip it only seconds before credits. Low Level allows up to
+     * Lv 80 against Lv 121 AAAA++.
+     */
+    static List<String> earnedAtRed(Gen2Save save, boolean plusPlus) {
+        if (save == null) return List.of();
+        List<String> out = new ArrayList<>();
+        if (save.party().stream().anyMatch(m -> m.species() == RATICATE || m.species() == FURRET)) out.add("rattata-rules");
+        if (save.partyCount() == 1 && save.party().size() == 1) out.add("lone-wolf");
+        int cap = plusPlus ? LOW_LEVEL_PLUS_PLUS_MAX : LOW_LEVEL_MAX;
+        if (!save.party().isEmpty() && save.party().stream().allMatch(m -> m.level() <= cap)) out.add("low-level");
+        return out;
     }
 
     static Set<Integer> phoneNumbers(boolean crystal) {
