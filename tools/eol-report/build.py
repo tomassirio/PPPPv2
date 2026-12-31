@@ -242,7 +242,7 @@ def badge_row(p):
 
 def table():
     rows = []
-    for i, p in enumerate(P):
+    for i, p in enumerate(P[3:], 3):
         if p["score"] < 50:
             continue
         party = "".join(mon(m["n"], "tiny", m["name"]) for m in p["party"])
@@ -469,7 +469,7 @@ html_out = f'''<!doctype html><html><head><meta charset="utf-8"><title>PPPPv2 ·
   --c-gold:#d2aa2e; --c-silver:#b9c1c9; --c-crystal:#7ccbe0; }}
 * {{ box-sizing:border-box; margin:0; padding:0 }}
 body {{ font: 10pt/1.4 Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg); -webkit-print-color-adjust: exact; print-color-adjust: exact }}
-.page {{ width:210mm; height:297mm; background: var(--bg); position:relative; overflow:hidden; page-break-after: always; padding: 16mm 15mm 14mm }}
+.page {{ width:210mm; height:297mm; background: var(--bg); position:relative; overflow:hidden; page-break-after: always; padding: 16mm 15mm 16mm }}
 .page:last-child {{ page-break-after: auto }}
 h1,h2,.pix {{ font-family: "Press Start 2P", monospace; font-weight:400 }}
 h2 {{ font-size: 13pt; margin-bottom: 4mm; color: var(--gold) }}
